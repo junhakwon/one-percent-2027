@@ -144,7 +144,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 renderer.shadowMap.enabled = !lite; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1b2233);
-const camera = new THREE.PerspectiveCamera(45, 1, .03, 200);
+const camera = new THREE.PerspectiveCamera(45, 1, .3, 120);
 const MAXANI = renderer.capabilities.getMaxAnisotropy();
 
 scene.add(new THREE.HemisphereLight(0xffffff, 0x8f8270, 1.15));
@@ -180,7 +180,8 @@ const walls = A.GOALS.map((g, k) => {
   const frame = mesh(new THREE.BoxGeometry(BW + .16, BH + .16, .06), M(0x8a5a2b, { roughness: .7 }), grp, 0, BY, -.15);
   const cv = document.createElement('canvas'); cv.width = BCW; cv.height = BCH;
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = MAXANI;
-  const board = mesh(new THREE.PlaneGeometry(BW, BH), new THREE.MeshStandardMaterial({ map: tex, roughness: .9, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .12 }), grp, 0, BY, -.185, false);
+  // board sits 1.5cm proud of the frame + polygonOffset, so it never z-fights with the frame on low-precision phone depth buffers
+  const board = mesh(new THREE.PlaneGeometry(BW, BH), new THREE.MeshStandardMaterial({ map: tex, roughness: .9, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .12, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), grp, 0, BY, -.195, false);
   board.rotation.y = Math.PI; board.receiveShadow = true; board.userData.wall = k;
   return { g, k, grp, w, frame, board, cv, ctx: cv.getContext('2d'), tex, cut: 0, flash: 0, n: 0 };
 });
@@ -561,7 +562,11 @@ const cine = { mode: null, stage: null, u: 1, look: new THREE.Vector3(), blend: 
 const cp = new THREE.Vector3(), cl = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 function startCine(m) { if (!m) return; if (wallOpen >= 0) closeWall(true); cine.mode = m; cine.stage = 'tube'; cine.u = 1; cine.look.copy(cam.tgt); cine.blend = 0; }
 function endCine() { if (!cine.mode) return; cine.mode = null; cine.blend = 1; cine.pos.copy(camera.position); cine.lookEnd.copy(cine.look); }
-function fovTick(dt) { const f = cine.mode === 'pov' && cine.stage === 'tube' ? 72 : 45; if (Math.abs(camera.fov - f) > .05) { camera.fov = lerp(camera.fov, f, REDUCE ? 1 : 1 - Math.exp(-dt * 4)); camera.updateProjectionMatrix(); } }
+function fovTick(dt) {
+  // near plane: tight only while the camera is inside the pipe / close-ups; far in the overview keeps depth precision (no wall flicker)
+  const nearT = cine.mode ? .03 : clamp(camera.position.distanceTo(cam.tgt) * .02, .1, .5);
+  if (Math.abs(camera.near - nearT) > .005) { camera.near = nearT; camera.updateProjectionMatrix(); }
+  const f = cine.mode === 'pov' && cine.stage === 'tube' ? 72 : 45; if (Math.abs(camera.fov - f) > .05) { camera.fov = lerp(camera.fov, f, REDUCE ? 1 : 1 - Math.exp(-dt * 4)); camera.updateProjectionMatrix(); } }
 function cineCam(dt) {
   let snap = false; const st = cine.stage, pov = cine.mode === 'pov';
   if (st === 'tube') { const p = tubeCurve.getPointAt(cine.u), tn = tubeCurve.getTangentAt(cine.u);
