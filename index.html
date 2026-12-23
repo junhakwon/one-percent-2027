@@ -659,7 +659,7 @@ document.addEventListener('click',e=>{
   S.set.lastBackup=today();save();
   if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],title:'1% 2027 백업'}).catch(()=>{});else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click()}render();return}
  if(d.import!=null){$('#impf').click();return}
- if(d.mode!=null){if(M3D)set2D();else if(CAN3D){S.set.mode='3d';save();location.reload()}return}
+ if(d.mode!=null){if(M3D)set2D();else if(CAN3D)go3D();return}
  if(d.lite!=null){S.set.lite=S.set.lite?0:1;save();toast(S.set.lite?'가벼운 그래픽 켬':'가벼운 그래픽 끔');if(M3D)setTimeout(()=>location.reload(),600);else render();return}
  if(!SH)return;
  if(d.dstep){const P=primary(G[SH.g]);setDial(P.k,(+SH.f[P.k]||0)+(+d.dstep)*(P.step||DR[P.k][2]));return}
@@ -700,16 +700,19 @@ function addNote(gid,text){const g=G[gid];const d=today();const f={};if(g.monthl
  if(a0<S.set.daily&&areasOn(d)>=S.set.daily)setTimeout(()=>toast('🔥 오늘의 1% 달성 · 성장 지수 '+series().slice(-1)[0].v.toFixed(2)+'배'),9000);return e}
 /* ===== 3D mode + adapter for room.js ===== */
 const CAN3D=(()=>{try{const c=document.createElement('canvas');return !!(window.WebGLRenderingContext&&(c.getContext('webgl2')||c.getContext('webgl')))}catch(e){return false}})();
-let M3D=CAN3D&&S.set.mode!=='2d';
+/* the office always opens first; 2D lasts only for this session */
+if(S.set.mode){delete S.set.mode;save()}
+let M3D=CAN3D&&!sessionStorage.getItem('onepct.2d');
+function go3D(){sessionStorage.removeItem('onepct.2d');location.reload()}
 function openHolo(tab){document.body.classList.add('holo');setTab('capsule')}
 function closeHolo(){document.body.classList.remove('holo');dispatchEvent(new CustomEvent('onepct:data'))}
-function set2D(){S.set.mode='2d';save();location.reload()}
+function set2D(){sessionStorage.setItem('onepct.2d','1');location.reload()}
 function fallback2D(msg){M3D=false;document.body.classList.remove('m3d','holo');setTab('capsule');sync2DBtn();if(msg)toast(msg)}
-$('#holox').onclick=()=>{if(M3D)closeHolo();else{S.set.mode='3d';save();location.reload()}};
+$('#holox').onclick=()=>{if(M3D)closeHolo();else go3D()};
 function sync2DBtn(){const b=$('#holox');if(!M3D&&CAN3D){document.body.classList.add('back3d');b.textContent='🏢 사무실로';b.setAttribute('aria-label','3D 사무실로 돌아가기')}else{document.body.classList.remove('back3d');b.textContent='↩ 사무실'}}
 window.APP={get S(){return S},save,GOALS,G,Y0,Y1,kr,status,leadCount,actCount,areasOn,dayLogs,logsOf,series,streak,bestStreak,savedIn,monthKey,today,fmtD,diffD,esc,toast,haptic,dayIdx,
  openLog:(g,a)=>{VIEW=today();openLog(g,null,a)},editLog:id=>{const l=S.logs.find(x=>x.id===id);if(l){VIEW=l.d;openLog(l.g,l.id)}},addNote,quickLog,summ,openGoal,openHolo,closeHolo,set2D,fallback2D};
-if(M3D){document.body.classList.add('m3d');if(!S.set.onb)openHolo();else render();setTimeout(()=>{if(!window.__orbitReady&&M3D)fallback2D('3D를 불러오지 못해 2D 모드로 보여요')},12000)}
+if(M3D){document.body.classList.add('m3d');if(!S.set.onb){S.set.onb=1;save()}render();setTimeout(()=>{if(!window.__orbitReady&&M3D)fallback2D('3D를 불러오지 못해 2D 모드로 보여요')},20000)}
 else{render(true);sync2DBtn()}
 if(location.protocol==='https:'&&'serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update()})}).catch(()=>{});let rl=false;const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(rl||!had||SHK)return;rl=true;location.reload()})}
 </script>
