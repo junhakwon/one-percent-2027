@@ -275,7 +275,7 @@ mesh(new THREE.BoxGeometry(.05, .32, .05), metal, desk, 0, .93, -.64);
 mesh(new THREE.BoxGeometry(1.0, .6, .05), M(0x111318, { roughness: .35 }), desk, 0, 1.16, -.66);
 const scrC = document.createElement('canvas'); scrC.width = 512; scrC.height = 300; const sx = scrC.getContext('2d');
 const scrTex = new THREE.CanvasTexture(scrC); scrTex.colorSpace = THREE.SRGBColorSpace;
-const screen = mesh(new THREE.PlaneGeometry(.92, .52), new THREE.MeshBasicMaterial({ map: scrTex, toneMapped: false }), desk, 0, 1.16, -.633, false);
+const screen = mesh(new THREE.PlaneGeometry(.92, .52), new THREE.MeshBasicMaterial({ map: scrTex, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), desk, 0, 1.16, -.625, false);
 function drawScreen(f) {
   sx.fillStyle = '#f3f6fa'; sx.fillRect(0, 0, 512, 300); sx.fillStyle = '#1f6f43'; sx.fillRect(0, 0, 512, 26);
   sx.fillStyle = '#fff'; sx.font = `700 15px ${FONT}`; sx.fillText('분기보고서_최종_진짜최종(3).xlsx', 10, 18);
@@ -381,12 +381,12 @@ function leg(s) {
 W.L = arm(1); W.R = arm(-1); W.LL = leg(1); W.LR = leg(-1);
 W.root.traverse(o => { if (o.isMesh) o.userData.worker = 1; });
 Object.assign(W, { x: SEAT[0], z: SEAT[1], yaw: Math.PI, yawT: Math.PI, state: 'sit', arms: null, carry: false, walking: false, ph: 0 });
-const cur = { py: .55, sp: .04, hx: 0, hy: 0, hz: 0, lx: -.6, lz: .05, lex: -.9, rx: -.6, rz: -.05, rex: -.9, hl: -1.5, hr: -1.5, kl: 1.5, kr: 1.5 };
+const cur = { py: .55, sp: .04, hx: 0, hy: 0, hz: 0, lx: -.6, ly: 0, lz: .05, lex: -.9, rx: -.6, rz: -.05, rex: -.9, hl: -1.5, hr: -1.5, kl: 1.5, kr: 1.5 };
 let idleVar = 'type', idleT = 0, idleN = 0;
 const IDLE = ['type', 'coffee', 'hair', 'type', 'slam', 'type', 'coffee', 'facepalm', 'shake', 'type', 'stretch'];
 const IDLE_SAY = { hair: '으아아 💢', slam: '왜 안 되는 거야!', facepalm: '하… 😩', shake: '#REF!?', stretch: '기지개~ 🙆', coffee: '☕ 후루룩…' };
 function poseTarget(t) {
-  const P = { py: .92, sp: 0, hx: 0, hy: 0, hz: 0, lx: .05, lz: .06, lex: -.12, rx: .05, rz: -.06, rex: -.12, hl: 0, hr: 0, kl: 0, kr: 0 };
+  const P = { py: .92, sp: 0, hx: 0, hy: 0, hz: 0, lx: .05, ly: 0, lz: .06, lex: -.12, rx: .05, rz: -.06, rex: -.12, hl: 0, hr: 0, kl: 0, kr: 0 };
   if (W.state === 'sit') {
     Object.assign(P, { py: .55, sp: .04, hl: -1.5, hr: -1.5, kl: 1.5, kr: 1.5, lx: -.6, rx: -.6, lex: -.9, rex: -.9 });
     const lt = idleT;
@@ -420,7 +420,7 @@ function applyPose(dt, t) {
   const P = poseTarget(t), k = REDUCE ? 1 : 1 - Math.exp(-dt * (W.walking ? 18 : 10));
   for (const key in P) cur[key] = cur[key] == null ? P[key] : lerp(cur[key], P[key], k);
   W.pelvis.position.y = cur.py; W.spine.rotation.x = cur.sp; W.head.rotation.set(cur.hx, cur.hy, cur.hz);
-  W.L.sh.rotation.set(cur.lx, 0, cur.lz); W.L.el.rotation.x = cur.lex; W.R.sh.rotation.set(cur.rx, 0, cur.rz); W.R.el.rotation.x = cur.rex;
+  W.L.sh.rotation.set(cur.lx, cur.ly, cur.lz); W.L.el.rotation.x = cur.lex; W.R.sh.rotation.set(cur.rx, 0, cur.rz); W.R.el.rotation.x = cur.rex;
   W.LL.hip.rotation.x = cur.hl; W.LR.hip.rotation.x = cur.hr; W.LL.kn.rotation.x = cur.kl; W.LR.kn.rotation.x = cur.kr;
   let dy = W.yawT - W.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); W.yaw += dy * (REDUCE ? 1 : 1 - Math.exp(-dt * 9));
   W.root.position.set(W.x, 0, W.z); W.root.rotation.y = W.yaw;
@@ -586,6 +586,7 @@ function cineCam(dt) {
 function updateCam(dt) {
   fovTick(dt);
   if (cine.mode) { cineCam(dt); return; }
+  if (cine.peek) { camera.position.set(...cine.peek[0]); camera.lookAt(...cine.peek[1]); return; } // test hook (ROOM.peek)
   const k = REDUCE ? 1 : 1 - Math.exp(-dt * 4.5);
   if (!drag.on) { cam.tphi += cam.vphi; cam.vphi *= .9; }
   cam.tph = clamp(cam.tph, .35, 1.42); cam.tr = clamp(cam.tr, 5, 40);
@@ -737,7 +738,7 @@ function resize() { renderer.setPixelRatio(dprMax()); renderer.setSize(innerWidt
 addEventListener('resize', resize);
 
 /* ---------- loop ---------- */
-let t = 0, last = performance.now(), scrT = 0, scrF = 0, perfAcc = 0, perfN = 0, perfDone = false;
+let t = 0, last = performance.now(), scrT = 0, scrF = 0, scrF0 = 0, perfAcc = 0, perfN = 0, perfDone = false;
 const paused = () => document.hidden || document.body.classList.contains('holo') || lost || !document.body.classList.contains('m3d');
 function frame(now) {
   requestAnimationFrame(frame);
@@ -752,7 +753,8 @@ function frame(now) {
   if (held === 'scroll') { handsMid(rolled.position); rolled.rotation.y = W.yaw; }
   chair.position.z = lerp(chair.position.z, W.state === 'sit' ? .78 : 1.3, 1 - Math.exp(-dt * 6));
   // monitor error flicker
-  if ((scrT += dt) > .9) { scrT = 0; scrF = (scrF + 1) % 4; drawScreen(scrF); }
+  // spreadsheet for a while, then an error popup for a couple of seconds (was flipping every .9s, read as a glitch)
+  if ((scrT += dt) > (scrF ? 2.4 : 4 + (scrF0 % 3))) { scrT = 0; scrF = scrF ? 0 : 1 + (scrF0++ % 3); drawScreen(scrF); }
   // alarm lamp
   if (alarmT > 0) alarmT -= dt * SPEED;
   lampM.emissiveIntensity = alarmT > 0 ? (Math.sin(t * 22) > 0 ? 3 : .4) : .15;
@@ -770,6 +772,17 @@ function frame(now) {
     placeEl(labelEls[w.k], q, cine.mode || w.cut > .5 || (wallOpen >= 0 && wallOpen !== w.k) ? 0 : 1); });
   if (sayT > 0) { sayT -= dt * SPEED; W.head.getWorldPosition(tmp); tmp.y += .55; placeEl(bWork, proj(tmp), Math.min(1, sayT * 3)); } else bWork.style.opacity = 0;
   if (alarmT > 0) { alarmLamp.getWorldPosition(tmp); tmp.y += .3; placeEl(bAlarm, proj(tmp), 1); } else bAlarm.style.opacity = 0;
+}
+
+/* ---------- little desk photo frame ("HANG IN THERE!" kitten), between the monitor and the phone ---------- */
+{
+  const pf = new THREE.Group(); desk.add(pf); pf.position.set(-.6, .775, -.6); pf.rotation.y = .3;
+  const fw = .13, fh = fw * 497 / 320, wood2 = M(0x6b4423, { roughness: .5 });
+  const tilt = new THREE.Group(); pf.add(tilt); tilt.rotation.x = -.16;
+  mesh(new THREE.BoxGeometry(fw + .03, fh + .03, .014), wood2, tilt, 0, (fh + .03) / 2, 0);
+  const ptex = new THREE.TextureLoader().load('./frame.jpg', () => { /* loaded */ }); ptex.colorSpace = THREE.SRGBColorSpace; ptex.anisotropy = MAXANI;
+  mesh(new THREE.PlaneGeometry(fw, fh), new THREE.MeshStandardMaterial({ map: ptex, roughness: .35, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), tilt, 0, (fh + .03) / 2, .009, false);
+  const leg = mesh(new THREE.BoxGeometry(.03, fh * .8, .008), wood2, pf, 0, fh * .38, -.06, false); leg.rotation.x = .38; // easel stand behind
 }
 
 /* ---------- desk phone: every so often it rings (lover, boss, client, phishing, prank) ---------- */
@@ -792,7 +805,7 @@ const CALLS = [
   { who: '☎️ 02-1234-XXXX', mood: 'phish', lines: ['네 여보세요?', '…서울중앙지검이요?', '제 계좌가 범죄에 연루됐다고요?', '…저 지금 엑셀 하느라 바빠요 😑', '(쾅) 보이스피싱이잖아 🚫'] },
   { who: '❓ 발신자 표시 제한', mood: 'prank', lines: ['여보세요?', '……여보세요?', '누구세요??', '(킥킥 웃음소리) …', '장난전화 하지 마세요! 💢'] },
 ];
-let calling = null, ringing = 0, onEar = false, callT = 25 + Math.random() * 20, lastCall = -1;
+let calling = null, ringing = 0, onEar = false, callT = 8 + Math.random() * 7, lastCall = -1;
 async function startCall(c) {
   if (calling || busy || away || W.state !== 'sit') return;
   if (!c) { let i; do i = Math.floor(Math.random() * CALLS.length); while (i === lastCall); lastCall = i; c = CALLS[i]; }
@@ -803,12 +816,13 @@ async function startCall(c) {
   for (const ln of c.lines) { say(ln, 1.75); await wait(1.9); }
   if (c.mood === 'phish') { sfx.thunk(); A.haptic(20); }
   W.state = 'sit'; W.call = 'pick'; await wait(.35); onEar = false; W.call = null; idleVar = 'type'; idleT = 0;
-  calling = null; callT = 45 + Math.random() * 50;
+  calling = null; callT = 18 + Math.random() * 22;
 }
 function callPose(P, t) {
   const m = W.call;
-  if (m === 'pick') { Object.assign(P, { lx: -1.15, lz: .3, lex: -.6 }); return; }
-  Object.assign(P, { lx: -2.55, lz: .12, lex: -2.45, hz: -.12 });
+  if (m === 'pick') { Object.assign(P, { lx: -1.1, ly: -.1, lz: .15, lex: -1.0 }); return; }
+  // handset at the cheek: upper arm forward at shoulder height, forearm folded up (solved so the hand lands by the ear)
+  Object.assign(P, { lx: -1.72, ly: -.2, lz: -.12, lex: -2.28, hz: -.06 });
   if (m === 'love') { P.sp = -.1; P.hy = Math.sin(t * 1.5) * .22; P.hz = -.28; P.rx = -.45; P.rex = -1.5 + Math.sin(t * 3) * .2; }
   else if (m === 'boss') { P.sp = .3; P.hx = .25 + Math.sin(t * 7) * .15; }
   else if (m === 'bow') { const b = Math.max(0, Math.sin(t * 3.2)); P.sp = .12 + b * .6; P.hx = .2 + b * .2; P.rx = -.25; P.rex = -.35; }
@@ -1013,4 +1027,4 @@ cam.r = 40; cam.tr = 26; cam.ph = .5;
 resize(); cam.tr = overR(); sync(); drawMenu();
 requestAnimationFrame(frame);
 window.__orbitReady = true; document.body.classList.add('orbit-ready');
-window.ROOM = { errand, set cut(v) { cine.force = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, set speed(v) { SPEED = v; } };
+window.ROOM = { errand, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, set speed(v) { SPEED = v; } };
