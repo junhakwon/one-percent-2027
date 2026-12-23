@@ -206,6 +206,10 @@ body.m3d.holo #holo{display:block;animation:holoIn .35s cubic-bezier(.2,.8,.2,1)
 @keyframes holoIn{from{opacity:0;transform:scale(1.04)}}
 body.m3d .holox{display:flex;position:fixed;top:calc(var(--sa-t) + 12px);left:14px;z-index:33;align-items:center;gap:6px;padding:9px 14px;border-radius:99px;background:rgba(125,211,252,.14);border:1px solid rgba(125,211,252,.3);color:#bae6fd;font-weight:750;font-size:14px}
 body.m3d:not(.holo) .holox{display:none}
+body.back3d .holox{display:flex;position:fixed;top:calc(var(--sa-t) + 12px);right:14px;z-index:33;align-items:center;gap:6px;padding:10px 16px;border-radius:99px;background:#fff7df;border:1.5px solid #c89b4a;color:#5a3d12;font-weight:800;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+.tabs{display:none!important}
+.log8{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.log8 button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);font-size:12.5px;font-weight:700}.log8 button span{font-size:22px}.log8 button.on{border-color:var(--gc);background:color-mix(in srgb,var(--gc) 18%,transparent)}
+body:not(.m3d) .wrap{padding-top:calc(var(--sa-t) + 58px)}
 #gl{width:100%;height:100%;display:block;touch-action:none}
 #labels{position:absolute;inset:0;pointer-events:none}
 #labels>*{position:absolute;left:0;top:0;pointer-events:auto;will-change:transform;transition:opacity .25s}
@@ -296,9 +300,6 @@ body.m3d:not(.orbit-ready) .boot{display:grid}
 <div id="orbit" aria-label="3D 목표의 방"></div><div class="boot"><div><i></i>사무실 불 켜는 중</div></div>
 <div id="holo"><button class="holox" id="holox" aria-label="사무실로 돌아가기">↩ 사무실</button><main class="wrap" id="app"></main></div>
 <nav class="tabs" role="tablist" aria-label="화면">
- <button data-tab="ring" class="on" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="2"/></svg>나이테</button>
- <button data-tab="race" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>레이스</button>
- <button data-tab="stars" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>별자리</button>
  <button data-tab="capsule" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 8l9 6 9-6"/></svg>타임캡슐</button>
 </nav>
 <div class="scrim" id="scrim" hidden></div>
@@ -429,126 +430,19 @@ function haptic(n){try{navigator.vibrate&&navigator.vibrate(n||12)}catch(e){}}
 function hexA(h,a){const n=parseInt(h.slice(1),16);return `rgba(${n>>16},${n>>8&255},${n&255},${a})`}
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-let TAB='ring';
+let TAB='capsule';
 function setTab(tb){TAB=tb;const ho=$('#holo');if(ho)ho.scrollTop=0;document.querySelectorAll('.tabs button').forEach(x=>{const on=x.dataset.tab===tb;x.classList.toggle('on',on);x.setAttribute('aria-selected',on)});render(true);scrollTo(0,0)}
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{if(TAB===b.dataset.tab){scrollTo({top:0,behavior:'smooth'});return}setTab(b.dataset.tab)});
-function render(anim){queueMicrotask(()=>dispatchEvent(new CustomEvent('onepct:data')));const el=$('#app');el.innerHTML=({ring:vRing,race:vRace,stars:vStars,capsule:vCapsule})[TAB]();if(anim){el.classList.remove('page');void el.offsetWidth;el.classList.add('page')}
- if(TAB==='ring')mountRing(anim)}
+function render(anim){queueMicrotask(()=>dispatchEvent(new CustomEvent('onepct:data')));const el=$('#app');el.innerHTML=S.set.onb?vCapsule():vOnb();if(anim){el.classList.remove('page');void el.offsetWidth;el.classList.add('page')}}
 
-/* ===== RING (home) ===== */
-const QUOTES=['매일 1%씩 나아지면 1년 뒤 37배가 됩니다.','두 번 연속 빠지지만 마세요. 한 번은 실수, 두 번은 새 습관의 시작이에요.','목표는 방향을 정하고, 매일의 시스템이 결과를 만듭니다.','작은 기록이 쌓이면 증거가 되고, 증거는 자신감이 됩니다.','완벽한 하루보다 빠지지 않는 하루.','오늘의 5분이 내일의 기준이 됩니다.','성장은 한동안 안 보이다가 한 번에 보입니다.','동기는 시작하게 하고, 습관은 계속하게 합니다.','어제의 나보다 1%만.','하기 싫은 날의 한 세트가 가장 큰 1%입니다.','기분이 아니라 계획대로 움직이는 사람이 이깁니다.','측정하는 것은 나아집니다.'];
-function vRing(){
- if(!S.set.onb)return vOnb();
- const t=today(),isT=VIEW===t,ser=series(),cur=ser[ser.length-1].v;
- const a=areasOn(VIEW),T=S.set.daily,pre=t<Y0;
- const dIdx=pre?diffD(t,Y0):diffD(Y0,t)+1;
- let msg;const yest=addD(t,-1);
- if(!isT)msg='📅 '+fmtD(VIEW)+'을 보고 있어요. 이날의 행성을 눌러 빠진 기록을 채울 수 있어요.';
- else if(a===0&&S.logs.length&&areasOn(yest)===0&&areasOn(addD(t,-2))>0)msg='⚠️ 어제 쉬었어요. 오늘 딱 하나만 해도 나이테가 이어져요. 두 번 연속은 피하기!';
- else if(a>=T)msg='🔥 오늘의 1% 달성! 나이테에 오늘이 새겨졌어요. 남은 건 보너스.';
- else if(a>0)msg='좋아요. 행성 '+(T-a)+'개만 더 밝히면 오늘의 1% 완성.';
- else if(!S.logs.length)msg='👋 아래 행성을 눌러 첫 기록을 남겨 보세요. 링이 한 칸씩 채워지며 2027년의 나이테가 자라요.';
- else msg='💬 '+QUOTES[(pd(t).getDate()+pd(t).getMonth())%QUOTES.length];
- const m=monthKey(t),saved=savedIn(m);
- if(isT&&!saved&&pd(t).getDate()>=20&&!pre)msg='💰 이번 달 저축 도장이 아직이에요. 금고를 눌러 기록해요. (한 달에 한 번)';
- let h=`<div class="top"><span class="d">${isT?'오늘 · ':''}${fmtD(VIEW)}</span><span class="dd">${pre?'2027까지 D-'+dIdx:'Day '+dIdx+' / 365'}</span></div>`;
- h+=`<div class="ringbox" id="ringbox" aria-label="2027년 나이테. 손가락으로 돌려 날짜 이동"><canvas id="ring"></canvas>
-  <div class="center"><div><div class="k">성장 지수</div><div class="big num">${cur.toFixed(2)}<small>배</small></div><div class="s num"><b>${a}/${T}</b> 오늘 · 연속 ${streak()}일</div></div></div></div>`;
- h+=`<div class="dayline" id="dayline">${isT?`<span class="muted" style="font-size:12.5px">${pre?'1월 1일부터 나이테가 자라요 · 링을 돌려 날짜 이동':'링을 돌려 지난 날로 이동'}</span>`:`<span>${fmtD(VIEW)} · ${a}개 영역</span><button class="back" data-nav="0">오늘로</button>`}</div>`;
- h+=`<div class="orbs">`+GOALS.map(g=>g.monthly?vaultOrb(g):orb(g)).join('')+`</div>`;
- h+=`<div class="msg">${msg}</div>`;
- if(isT)h+=deadlines();
- if(isT){const f=focusPick();if(f)h+=`<section class="card"><div class="ttl">🎯 오늘의 추천 한 수</div><button class="dl" style="--gc:${f.g.c}" data-actlog="${f.g.id}:${f.i}"><span style="font-size:24px">${f.g.e}</span><span class="tx"><b>${f.g.n}</b>: ${esc(f.why)}<span>추천 행동: ${esc(f.g.acts[f.i])}</span></span><span class="lk">기록 ›</span></button></section>`}
- h+=`<section class="card"><div class="ttl">✍️ ${isT?'오늘의':fmtS(VIEW)+'의'} 한 줄 <small>무엇이 1% 나아졌나요?</small></div><textarea id="jn" class="note" rows="2" style="resize:none" placeholder="예: 풀업 마지막 세트에서 1개 더 했다">${esc(S.days[VIEW]?.note||'')}</textarea></section>`;
- return h}
-function orb(g){const L=dayLogs(VIEW).filter(l=>l.g===g.id);const done=L.length>0;const lc=leadCount(g,VIEW),n=g.lead.n;
- const r=31,C=2*Math.PI*r,gap=4,seg=C/n-gap;let arcs='';
- for(let i=0;i<n;i++)arcs+=`<circle cx="35" cy="35" r="${r}" fill="none" stroke="${i<lc?g.c:'rgba(255,255,255,.12)'}" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="${seg.toFixed(2)} ${(C-seg).toFixed(2)}" stroke-dashoffset="${(-i*(C/n)+C/4).toFixed(2)}"/>`;
- const fill=done?`<circle cx="35" cy="35" r="25" fill="url(#og-${g.id})"/><defs><radialGradient id="og-${g.id}" cx=".35" cy=".3"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".35" stop-color="${g.c}"/><stop offset="1" stop-color="${hexA(g.c,.55)}"/></radialGradient></defs>`:`<circle cx="35" cy="35" r="25" fill="rgba(255,255,255,.05)" stroke="rgba(255,255,255,.1)"/>`;
- return `<button class="orb ${done?'done':''}" style="--gc:${g.c}" data-open="${g.id}" aria-label="${g.n}${done?', 오늘 완료':''}, ${g.lead.txt} ${lc}/${n}">
- <span class="o"><svg viewBox="0 0 70 70" style="${done?'filter:drop-shadow(0 0 10px '+hexA(g.c,.6)+')':''}">${fill}${arcs}</svg><span class="e">${g.e}</span>${done?'<span class="tick">✓</span>':''}</span>${g.n}<span class="lc num">주 ${lc}/${n}</span></button>`}
-function vaultOrb(g){const m=monthKey(VIEW),done=savedIn(m);const mon=+m.slice(5);
- return `<button class="orb vault ${done?'done':''}" style="--gc:${g.c}" data-open="money" aria-label="이번 달 저축 ${done?'완료':'아직'}">
- <span class="o"><svg viewBox="0 0 70 70">${done?`<rect x="8" y="8" width="54" height="54" rx="14" fill="#facc15"/>`:`<rect x="8" y="8" width="54" height="54" rx="14" fill="rgba(250,204,21,.08)" stroke="rgba(250,204,21,.45)" stroke-width="2" stroke-dasharray="5 4"/>`}</svg><span class="e" style="${done?'filter:none':''}">${done?'🏦':'💰'}</span>${done?'<span class="tick">✓</span>':''}</span>${mon}월 저축<span class="lc">${done?'도장 완료':'월 1회'}</span></button>`}
+/* ===== onboarding ===== */
+function dayIdx(d){return diffD(Y0,d)}
 function vOnb(){return `<section class="card onb" style="margin-top:20px">
  <div style="font-size:54px;filter:drop-shadow(0 0 18px rgba(125,211,252,.6))">🏢</div><h2>2027, 매일 1%</h2>
- <p>한 해를 하나의 <b>나이테</b>로 기록해요.<br>365일 × 8개 영역, 기록할 때마다 링이 채워져요.</p>
- <ul><li>📜 <b>두루마리</b>에 목표와 한 일을 적으면, 직원이 그 목표의 <b>벽</b>에 붙여요</li><li>⭕ 하루 ${S.set.daily}개 영역 이상이면 <b>+1%</b>, 쉬면 −1%</li><li>👻 <b>레이스</b>: 계획대로 달리는 유령과 경주</li><li>✨ <b>별자리</b>: 만다라트 64개 행동이 별로 빛나요</li><li>💌 <b>타임캡슐</b>: 12월 31일에 열리는 편지</li><li>💰 저축은 매달 1회, 월간 금고에 도장</li></ul>
+ <p>8개의 벽이 있는 사무실에 한 해를 기록해요.<br>벽 하나가 목표 하나예요.</p>
+ <ul><li>📜 <b>두루마리</b>에 목표와 한 일을 적으면, 직원이 그 목표의 <b>벽</b>에 붙여요</li><li>🧱 <b>벽</b>을 누르면 날짜·시간순으로 쌓인 기록 전체</li><li>⭕ 하루 ${S.set.daily}개 영역 이상이면 <b>+1%</b>, 쉬면 −1%</li><li>🗓️ 사무실은 <b>매달 새 테마</b>로 꾸며져요</li><li>💌 <b>타임캡슐</b>: 12월 31일에 열리는 편지와 설정·백업</li></ul>
  <p class="muted" style="font-size:13px">기록은 이 휴대폰에만 저장돼요.</p>
  <button class="big-btn" data-onb>시작하기</button></section>`}
-
-/* ring canvas */
-let RING=null;
-function dayIdx(d){return diffD(Y0,d)}
-function mountRing(anim){const box=$('#ringbox');if(!box)return;const cv=$('#ring');
- const R={cv,ctx:cv.getContext('2d'),sel:Math.max(0,Math.min(NDAYS-1,dayIdx(VIEW<Y0?Y0:VIEW))),rot:0,grow:anim&&!reduce?0:1,cache:null};RING=R;
- const size=()=>{const w=box.clientWidth,dpr=devicePixelRatio||1;cv.width=w*dpr;cv.height=w*dpr;R.w=w;R.dpr=dpr};size();
- R.cache=buildCache();R.rot=R.sel;
- const t0=performance.now();
- (function anim(){if(RING!==R)return;if(R.grow<1){R.grow=Math.min(1,(performance.now()-t0)/900);}drawRing(R);if(R.grow<1)requestAnimationFrame(anim)})();
- // rotate gesture
- let dragging=false,prevA=0,acc=0,startSel=0,moved=false;
- const ang=e=>{const b=cv.getBoundingClientRect();return Math.atan2(e.clientY-b.top-b.height/2,e.clientX-b.left-b.width/2)};
- cv.addEventListener('pointerdown',e=>{if(today()<Y0)return;dragging=true;moved=false;prevA=ang(e);acc=0;startSel=R.sel;cv.setPointerCapture(e.pointerId)});
- cv.addEventListener('pointermove',e=>{if(!dragging)return;let a=ang(e),d=a-prevA;if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;prevA=a;acc+=d;
-  const step=2*Math.PI/NDAYS;let ns=Math.round(startSel-acc/step);const maxI=Math.min(NDAYS-1,dayIdx(today()));ns=Math.max(0,Math.min(maxI,ns));
-  if(Math.abs(acc)>.04)moved=true;R.rot=startSel-acc/step;R.rot=Math.max(0,Math.min(maxI,R.rot));
-  if(ns!==R.sel){R.sel=ns;haptic(5);const d2=addD(Y0,ns);$('#dayline').innerHTML=`<span>${fmtD(d2)} · ${areasOn(d2)}개 영역</span>`}
-  drawRing(R)});
- const end=()=>{if(!dragging)return;dragging=false;if(!moved)return;const nv=addD(Y0,R.sel);const target=R.sel;const from=R.rot;const t1=performance.now();
-  (function snap(){const k=Math.min(1,(performance.now()-t1)/180);R.rot=from+(target-from)*k;drawRing(R);if(k<1)requestAnimationFrame(snap);else if(nv!==VIEW){VIEW=nv;render()}})()};
- cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
-}
-function buildCache(){const m={};for(const l of S.logs){if(l.d<Y0||l.d>Y1)continue;const i=dayIdx(l.d);(m[i]=m[i]||new Set()).add(l.g)}return m}
-function drawRing(R){const{ctx,w,dpr}=R;if(!w||w<80)return;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,w);
- const cx=w/2,cy=w/2,Ro=w/2-18,Ri=Ro*0.47,bw=(Ro-Ri)/8,step=2*Math.PI/NDAYS;
- const base=-Math.PI/2-R.rot*step;const tIdx=dayIdx(today());
- // tracks
- for(let k=0;k<8;k++){const r=Ri+bw*(k+.5);ctx.beginPath();ctx.arc(cx,cy,r,0,2*Math.PI);ctx.strokeStyle='rgba(255,255,255,.045)';ctx.lineWidth=bw-1.5;ctx.stroke()}
- // selected wedge glow
- ctx.save();ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,Ro+6,-Math.PI/2-step*1.5,-Math.PI/2+step*1.5);ctx.closePath();ctx.fillStyle='rgba(125,211,252,.10)';ctx.fill();ctx.restore();
- // cells
- const lim=Math.floor(NDAYS*R.grow);
- for(const key in R.cache){const i=+key;const off=((i-R.rot)%NDAYS+NDAYS)%NDAYS;if(off>lim&&R.grow<1)continue;
-  const a0=base+i*step,a1=a0+step*0.86;const set=R.cache[key];
-  GOALS.forEach((g,k)=>{if(!set.has(g.id))return;const r0=Ri+bw*k+0.8,r1=Ri+bw*(k+1)-0.8;ctx.beginPath();ctx.arc(cx,cy,r1,a0,a1);ctx.arc(cx,cy,r0,a1,a0,true);ctx.closePath();ctx.fillStyle=g.c;ctx.globalAlpha=i===R.sel?1:.82;ctx.fill()})}
- ctx.globalAlpha=1;
- // future fog
- if(tIdx>=0&&tIdx<NDAYS-1){ctx.beginPath();ctx.arc(cx,cy,Ro+1,base+(tIdx+1)*step,base+NDAYS*step);ctx.arc(cx,cy,Ri-1,base+NDAYS*step,base+(tIdx+1)*step,true);ctx.closePath();ctx.fillStyle='rgba(7,11,24,.35)';ctx.fill()}
- // month ticks + labels
- ctx.font='600 10px Pretendard,system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
- for(let m=0;m<12;m++){const i=dayIdx(Y+'-'+pad(m+1)+'-01');const a=base+i*step;
-  ctx.beginPath();ctx.moveTo(cx+Math.cos(a)*(Ri-3),cy+Math.sin(a)*(Ri-3));ctx.lineTo(cx+Math.cos(a)*(Ro+3),cy+Math.sin(a)*(Ro+3));ctx.strokeStyle='rgba(255,255,255,.16)';ctx.lineWidth=1;ctx.stroke();
-  const am=a+step*15;const nrm=((am+Math.PI/2)%(2*Math.PI)+2*Math.PI)%(2*Math.PI);if(nrm<.16||nrm>2*Math.PI-.16)continue;ctx.fillStyle='rgba(166,174,196,.85)';ctx.fillText((m+1)+'월',cx+Math.cos(am)*(Ro+10),cy+Math.sin(am)*(Ro+10))}
- // today marker
- if(tIdx>=0&&tIdx<NDAYS){const a=base+(tIdx+.43)*step;ctx.beginPath();ctx.arc(cx+Math.cos(a)*(Ro+4),cy+Math.sin(a)*(Ro+4),3.2,0,2*Math.PI);ctx.fillStyle='#7dd3fc';ctx.fill()}
- // pointer
- ctx.beginPath();ctx.moveTo(cx-6,cy-Ro-14+2);ctx.lineTo(cx+6,cy-Ro-14+2);ctx.lineTo(cx,cy-Ro-4);ctx.closePath();ctx.fillStyle='#eef1f8';ctx.fill();
- // inner disc
- const gr=ctx.createRadialGradient(cx,cy,0,cx,cy,Ri-4);gr.addColorStop(0,'rgba(30,48,100,.9)');gr.addColorStop(1,'rgba(10,16,36,.95)');ctx.beginPath();ctx.arc(cx,cy,Ri-4,0,2*Math.PI);ctx.fillStyle=gr;ctx.fill();
- // inner arc of growth: today ring progress
- const a=areasOn(VIEW),T=S.set.daily,p=Math.min(1,a/T);ctx.beginPath();ctx.arc(cx,cy,Ri-9,-Math.PI/2,-Math.PI/2+2*Math.PI*p*R.grow);ctx.strokeStyle='#7dd3fc';ctx.lineWidth=4;ctx.lineCap='round';if(p>0)ctx.stroke();ctx.lineCap='butt'}
-
-function deadlines(){const t=today();const A=id=>logsOf(id);const ap=(a,b)=>logsOf('career',a,b).filter(l=>l.f?.apply).length;
- const L=[
-  {g:'jp',d:Y+'-06-30',t:'JPT 900점 (상반기)',p:kr(G.jp).big,done:maxF(A('jp'),'jpt')>=900},
-  {g:'career',d:Y+'-06-30',t:'상반기 5곳 지원',p:ap(Y0,Y+'-06-30')+'/5곳',done:ap(Y0,Y+'-06-30')>=5},
-  {g:'cn',d:Y+'-08-31',t:'선전 여행 전 100문장',p:fmtN(sumF(A('cn'),'phr'))+'/100',done:!!S.ms['cn.trip']},
-  {g:'swim',d:Y1,t:'수영 대회 25m 완영',p:G.swim.ms.filter(m=>S.ms['swim.'+m.id]).length+'/3 단계',done:!!S.ms['swim.race']},
-  {g:'pull',d:Y1,t:'풀업 연속 25개',p:kr(G.pull).big,done:maxF(A('pull'),'max')>=25},
-  {g:'career',d:Y1,t:'연간 10곳 지원',p:ap(Y0,Y1)+'/10곳',done:ap(Y0,Y1)>=10}
- ].filter(x=>!x.done&&x.d>=t).sort((a,b)=>a.d<b.d?-1:1).slice(0,3);
- if(!L.length)return '';
- return '<section class="card"><div class="ttl">⏳ 다가오는 결승선</div>'+L.map(x=>{const g=G[x.g];return '<button class="dl" data-goal="'+g.id+'" style="--gc:'+g.c+'"><span class="dd num">D-'+diffD(t,x.d)+'</span><span class="tx">'+g.e+' '+esc(x.t)+'<span>'+fmtS(x.d)+'까지, 지금 '+esc(x.p)+'</span></span><span class="muted">›</span></button>'}).join('')+'</section>'}
-function focusPick(){const t=today();let best=null;const wkFrac=(((pd(t).getDay()+6)%7)+1)/7;
- for(const g of GOALS){if(dayLogs(t).some(l=>l.g===g.id))continue;
-  if(g.monthly){if(savedIn(monthKey(t))||pd(t).getDate()<20)continue}
-  const k=kr(g);const behind=g.monthly?1:Math.max(0,g.lead.n*wkFrac-leadCount(g));
-  const gap=(t<Y0?0:(k.exp-Math.min(1,k.pct)))+behind*0.15;
-  if(!best||gap>best.gap){const c=actCount(g);const i=g.monthly?0:c.indexOf(Math.min(...c));
-   const why=g.monthly?'이번 달 저축 도장이 아직이에요.':behind>=1?'이번 주 '+g.lead.txt+' 목표가 비어 있어요.':(t>=Y0&&k.exp>k.pct)?'유령보다 조금 뒤예요. 오늘 한 번이면 따라잡기 시작!':'이번 주 리듬을 이어가요.';
-   best={g,gap,why,i}}}
- return best}
 
 /* ===== sheets ===== */
 let SH=null,SHK=null;
@@ -640,19 +534,6 @@ let ASK=null;
 function ask(title,desc,val,unit,cb){ASK=cb;SHK='ask';openSheet(`<div class="sh-h"><b>${title}</b><button class="x" data-close aria-label="닫기">✕</button></div><p class="sub" style="font-size:14px;margin:0 0 12px;line-height:1.5">${desc}</p>
  <div class="stepper"><input id="askv" inputmode="decimal" value="${val??''}" aria-label="${title}"><span class="u">${unit}</span></div><button class="big-btn" data-askok>저장</button>`);setTimeout(()=>{const i=$('#askv');i&&i.focus()},320)}
 
-/* ===== RACE ===== */
-function vRace(){const ks=GOALS.map(g=>[g,kr(g)]);const pre=today()<Y0;
- const ahead=ks.filter(([g,k])=>Math.min(1,k.pct)>=k.exp).length;
- let h=`<h1>레이스</h1><p class="hsub">👻 유령은 "계획대로라면 오늘 여기"에 있어요. 유령보다 앞서면 순항, 뒤면 따라잡기.</p>`;
- h+=`<div class="sumrow"><div><span>유령 추월</span><b class="num" style="color:#86efac">${pre?'-':ahead+'/8'}</b></div><div><span>이번 주 선행지표</span><b class="num">${DAILY.filter(g=>leadCount(g)>=g.lead.n).length}/7</b></div><div><span>금고 도장</span><b class="num" style="color:#fde047">${new Set(logsOf('money',Y0,Y1).map(l=>l.d.slice(0,7))).size}/12</b></div></div>`;
- h+=`<section class="card">`+ks.map(([g,k])=>{const[st,cl]=status(g,k);const p=Math.max(0,Math.min(1,k.pct)),e=Math.min(1,k.exp);const pos=x=>(3+x*90).toFixed(1)+'%';
-  const ms=(g.ms||[]).filter(m=>m.at).map(m=>`<i class="ms ${S.ms[g.id+'.'+m.id]?'on':''}" style="left:${pos(m.at)}"></i>`).join('');
-  const diff=Math.round((p-e)*100);
-  return `<button class="lane" data-goal="${g.id}" style="--gc:${g.c}"><div class="h"><span>${g.e}</span>${g.n}<span class="muted" style="font-weight:500;font-size:12.5px">${esc(g.t)}</span><span class="pill ${cl}">${st}</span></div>
-  <div class="track"><span class="rail"></span><span class="fill" style="width:${pos(p)}"></span>${ms}<span class="gh" style="left:${pos(e)}" aria-hidden="true">👻</span><span class="me" style="left:${pos(p)}" aria-hidden="true">${g.e}</span><span class="fin" aria-hidden="true">🏁</span></div>
-  <div class="f"><b class="num">${esc(k.big)}</b><span class="num">${pre?esc(k.sub):(diff>=0?'유령보다 +'+diff+'%':'유령까지 '+(-diff)+'%')}</span></div></button>`}).join('')+`</section>`;
- h+=`<section class="card"><div class="ttl">📋 원래 목표 9개 (SMART)</div><div class="sub" style="font-size:13.5px;line-height:1.7">${SMART.map(s=>'• '+s).join('<br>')}</div></section>`;
- return h}
 const SMART=['수영: 2027년 안에 대회 참가, 자유형 25m 완영','러닝: 연중 주 3~4회, 월 120~160km','재테크: 매달 1회 선저축, 연간 목표액 달성','사내 커리어: 제품, 유통, 마케팅 학습 (분기 점검)','독서: 월 1권, 연 12권','풀업: 12월까지 반동 없이 연속 25개','이직: 10개 회사 지원 (상반기 5, 하반기 5)','중국어: 하반기 선전 여행에서 기본 의사소통','일본어: 상반기(6/30) JPT 815 → 900점 이상'];
 function openGoal(gid){const g=G[gid];const k=kr(g),[st,cl]=status(g,k);const A=logsOf(gid).slice().sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:b.t-a.t);const c=actCount(g,30);
  const was=$('#sheet').classList.contains('on')&&SHK==='goal:'+gid;const sc=$('#sheet').scrollTop;
@@ -695,44 +576,10 @@ function goalChart(g){let pts=[],tg=null,unit='',bars=false;const A=logsOf(g.id)
   pts.forEach((p,i)=>{s+=`<circle cx="${X(i)}" cy="${Yv(p[1])}" r="3.5" fill="#10162b" stroke="${g.c}" stroke-width="2"/>`;if(i===n-1||i===0)s+=`<text x="${X(i)}" y="${Yv(p[1])-8}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#eef1f8">${fmtN(p[1])}${unit}</text><text x="${X(i)}" y="${H-5}" text-anchor="middle" font-size="9.5" fill="#7a829a">${fmtS(p[0])}</text>`})}
  return s+'</svg>'}
 
-/* ===== STARS (mandal-art constellation) ===== */
-const ORDER=[0,1,2,7,-1,3,6,5,4];
-let STAR=null;
-function vStars(){const cnt=Object.fromEntries(GOALS.map(g=>[g.id,actCount(g,30)]));const all=Object.fromEntries(GOALS.map(g=>[g.id,actCount(g,9999)]));
- const lit=GOALS.reduce((s,g)=>s+cnt[g.id].filter(Boolean).length,0),ever=GOALS.reduce((s,g)=>s+all[g.id].filter(Boolean).length,0);
- let s=`<svg viewBox="0 0 360 360" role="img" aria-label="만다라트 별자리">`;
- // background dust
- for(let i=0;i<70;i++){const x=(i*97)%360,y=(i*53+i*i)%360;s+=`<circle cx="${x}" cy="${y}" r="${(i%3)*.35+.3}" fill="#fff" opacity="${.08+(i%5)*.04}"/>`}
- // core links
- const pos=p=>[60+(p%3)*120,60+Math.floor(p/3)*120];
- ORDER.forEach((o,p)=>{if(o<0)return;const[x,y]=pos(p);s+=`<line x1="180" y1="180" x2="${x}" y2="${y}" stroke="rgba(255,255,255,.07)" stroke-width="1"/>`});
- ORDER.forEach((o,p)=>{const[cx,cy]=pos(p);
-  if(o<0){s+=`<circle cx="180" cy="180" r="26" fill="rgba(125,211,252,.08)" stroke="rgba(125,211,252,.35)"/><text x="180" y="176" text-anchor="middle" font-size="10" font-weight="800" fill="#eef1f8">2027</text><text x="180" y="190" text-anchor="middle" font-size="8.5" fill="#a6aec4">압도적 성장</text>`;return}
-  const g=GOALS[o];const c=cnt[g.id];
-  for(let i=0;i<8;i++){const ang=-Math.PI/2+i*Math.PI/4;const x=cx+Math.cos(ang)*40,y=cy+Math.sin(ang)*40;const n=c[i];
-   if(n)s+=`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="${g.c}" stroke-width="${Math.min(2.2,.6+n*.25)}" opacity=".55"/>`;
-   if(n&&c[(i+1)%8]){const a2=ang+Math.PI/4;s+=`<line x1="${x}" y1="${y}" x2="${cx+Math.cos(a2)*40}" y2="${cy+Math.sin(a2)*40}" stroke="${g.c}" stroke-width=".8" opacity=".35"/>`}}
-  for(let i=0;i<8;i++){const ang=-Math.PI/2+i*Math.PI/4;const x=cx+Math.cos(ang)*40,y=cy+Math.sin(ang)*40;const n=c[i],ev=all[g.id][i];const r=n?Math.min(6,2.6+n*.45):ev?2.6:2.3;
-   const sel=STAR&&STAR[0]===g.id&&STAR[1]===i;
-   s+=`<g class="st ${n?'lit':''}" data-star="${g.id}:${i}" style="animation-delay:${((i*7+o*3)%10)/3}s"><circle cx="${x}" cy="${y}" r="13" fill="transparent"/>${n?`<circle cx="${x}" cy="${y}" r="${r*2.4}" fill="${g.c}" opacity=".18"/>`:''}<circle cx="${x}" cy="${y}" r="${r}" fill="${n?'#fff':ev?hexA(g.c,.6):'rgba(10,16,36,.9)'}" stroke="${n?g.c:hexA(g.c,.55)}" stroke-width="${n?1.5:1}"/>${sel?`<circle cx="${x}" cy="${y}" r="11" fill="none" stroke="#fff" stroke-width="1.2" stroke-dasharray="2 2"/>`:''}</g>`}
-  s+=`<g class="st" data-goalstar="${g.id}"><circle cx="${cx}" cy="${cy}" r="17" fill="${hexA(g.c,.2)}" stroke="${g.c}" stroke-width="1.5"/><text x="${cx}" y="${cy+5}" text-anchor="middle" font-size="15">${g.e}</text></g>`});
- s+='</svg>';
- let cap;
- if(STAR){const g=G[STAR[0]],i=STAR[1];const n=cnt[g.id][i],ev=all[g.id][i];cap=`<div class="card" style="--gc:${g.c};margin:0"><div class="ttl">${g.e} ${esc(g.acts[i])}</div><p class="sub" style="font-size:13.5px;margin:0 0 10px">최근 30일 ${n}회 · 지금까지 ${ev}회 ${n?'· 빛나는 중 ✨':ev?'· 희미해지는 중':'· 아직 어두운 별'}</p><button class="chip on" data-actlog="${g.id}:${i}">★ 오늘 이 행동 기록하기</button></div>`}
- else cap=`<p class="sub" style="text-align:center;font-size:13.5px;margin:8px 0">별을 누르면 그 행동을 보고, 바로 기록할 수 있어요.</p>`;
- let h=`<h1>별자리</h1><p class="hsub">만다라트 64개 행동이 별이 돼요. 최근 30일에 실행한 별이 밝게 빛나고, 쉬면 다시 희미해져요.</p>`;
- h+=`<div class="sky">${s}</div><div class="cap" id="cap">${cap}</div>`;
- h+=`<div class="sumrow"><div><span>빛나는 별</span><b class="num">${lit}/64</b></div><div><span>밝혀 본 별</span><b class="num">${ever}/64</b></div><div><span>가장 밝은 영역</span><b>${(()=>{const b=GOALS.map(g=>[g,cnt[g.id].reduce((a,b)=>a+b,0)]).sort((a,b)=>b[1]-a[1])[0];return b[1]?b[0].e+' '+b[0].n:'-'})()}</b></div></div>`;
- h+=`<section class="card"><div class="ttl">🌑 아직 어두운 별 <small>30일 기준</small></div>${dark(cnt)}</section>`;
- return h}
-function dark(cnt){const out=[];for(const g of GOALS)cnt[g.id].forEach((n,i)=>{if(!n)out.push([g,i])});
- if(!out.length)return '<p class="sub" style="margin:0">64개 별이 모두 빛나요. 은하 완성!</p>';
- const seed=pd(today()).getDate();const pick=out.map((x,j)=>[x,(j*37+seed*11)%out.length]).sort((a,b)=>a[1]-b[1]).slice(0,5).map(x=>x[0]);
- return `<div class="chips">${pick.map(([g,i])=>`<button class="chip sm" data-actlog="${g.id}:${i}">${g.e} ${esc(g.acts[i])}</button>`).join('')}</div>`}
-
 /* ===== CAPSULE ===== */
 function vCapsule(){const ser=series(),cur=ser[ser.length-1].v;const days=new Set(S.logs.map(l=>l.d)).size;
  let h=`<h1>타임캡슐</h1><p class="hsub">쌓인 기록이 증거가 돼요. 한 해의 끝에서 열어 볼 편지도 여기에.</p>`;
+ if(!M3D){const t=today();h+=`<section class="card"><div class="ttl">📜 오늘 기록 <small>${fmtD(t)} · ${areasOn(t)}/${S.set.daily}</small></div><div class="log8">${GOALS.map(g=>{const on=g.monthly?savedIn(monthKey(t)):dayLogs(t).some(l=>l.g===g.id);return `<button data-open="${g.id}" style="--gc:${g.c}" class="${on?'on':''}"><span>${g.e}</span>${g.n}${on?' ✓':''}</button>`}).join('')}</div></section>`}
  h+=letterCard();
  h+=`<section class="card"><div class="ttl">📈 1% 복리 곡선 <small>${ser.length}일째</small></div>${curve(ser)}
  <div class="legend"><i class="solid" style="border-color:#7dd3fc"></i>나 <i style="border-color:#4ade80"></i>매일 +1% <i style="border-color:#fb7185"></i>매일 −1%</div>
@@ -746,7 +593,7 @@ function vCapsule(){const ser=series(),cur=ser[ser.length-1].v;const days=new Se
  <div class="row first"><span>하루 1% 기준 영역 수</span><select class="sel" id="dailySel" aria-label="하루 기준 영역 수">${[1,2,3,4,5,6,7].map(n=>`<option ${n===S.set.daily?'selected':''}>${n}</option>`).join('')}</select></div>
  <div class="row"><span>월 저축 목표</span><button class="lk" data-setmoney>${S.set.saveM?fmtN(S.set.saveM)+'만원':'설정'}</button></div>
  <div class="row"><span>JPT 시작 점수</span><button class="lk" data-setjpt>${S.set.jptBase}점</button></div>
- <div class="row"><span>화면 모드</span><button class="lk" data-mode>${M3D?'2D로 보기':CAN3D?'3D 궤도로 보기':'3D 미지원 기기'}</button></div>
+ <div class="row"><span>화면 모드</span><button class="lk" data-mode>${M3D?'2D로 보기':CAN3D?'3D 사무실로 보기':'3D 미지원 기기'}</button></div>
  <div class="row"><span>가벼운 그래픽 (저사양)</span><button class="lk" data-lite>${S.set.lite?'켜짐':'꺼짐'}</button></div>
  <div class="row"><span>백업 파일 저장</span><button class="lk" data-export>내보내기</button></div>
  <div class="row"><span>백업에서 복원</span><button class="lk" data-import>불러오기</button></div>
@@ -792,10 +639,9 @@ function celebrate(col){if(reduce)return;const c=$('#conf'),x=c.getContext('2d')
 
 /* ===== events ===== */
 document.addEventListener('click',e=>{
- const st=e.target.closest('[data-star],[data-goalstar]');if(st){if(st.dataset.goalstar){openGoal(st.dataset.goalstar);return}const[g,i]=st.dataset.star.split(':');STAR=[g,+i];haptic(6);render();return}
  const t=e.target.closest('button');if(!t)return;const d=t.dataset;
  if(d.onb!=null){S.set.onb=1;save();if(M3D){closeHolo();render()}else render(true);return}
- if(d.open){openLog(d.open);return}
+ if(d.open){VIEW=today();openLog(d.open);return}
  if(d.nav!=null){VIEW=today();render();return}
  if(d.goal){openGoal(d.goal);return}
  if(d.close!=null){closeSheet();return}
@@ -833,7 +679,7 @@ document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='dailySel'){S.set.daily=+t.value;save();render();return}
  if(t.id==='impf'&&t.files[0]){t.files[0].text().then(s=>{const o=JSON.parse(s);if(!o||!Array.isArray(o.logs))throw 0;if(!confirm('백업('+o.logs.length+'개 기록)으로 지금 기록을 바꿀까요?'))return;localStorage.setItem(KEY,JSON.stringify(o));load();render();toast('복원 완료')}).catch(()=>toast('백업 파일을 읽지 못했어요'));t.value=''}});
 let lastDay=today(),rsT;
-addEventListener('resize',()=>{clearTimeout(rsT);rsT=setTimeout(()=>{if(TAB==='ring'&&!SHK)render()},200)});
+addEventListener('resize',()=>{clearTimeout(rsT);rsT=setTimeout(()=>{if(false)render()},200)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&today()!==lastDay){if(VIEW===lastDay)VIEW=today();lastDay=today();if(!SHK)render()}});
 /* ===== one-tap check (shared by 3D action bar and palette) ===== */
 function quickLog(gid){const g=G[gid];const d=today();const ex=dayLogs(d).filter(l=>l.g===gid);
@@ -855,15 +701,16 @@ function addNote(gid,text){const g=G[gid];const d=today();const f={};if(g.monthl
 /* ===== 3D mode + adapter for room.js ===== */
 const CAN3D=(()=>{try{const c=document.createElement('canvas');return !!(window.WebGLRenderingContext&&(c.getContext('webgl2')||c.getContext('webgl')))}catch(e){return false}})();
 let M3D=CAN3D&&S.set.mode!=='2d';
-function openHolo(tab){document.body.classList.add('holo');setTab(tab||'race')}
+function openHolo(tab){document.body.classList.add('holo');setTab('capsule')}
 function closeHolo(){document.body.classList.remove('holo');dispatchEvent(new CustomEvent('onepct:data'))}
 function set2D(){S.set.mode='2d';save();location.reload()}
-function fallback2D(msg){M3D=false;document.body.classList.remove('m3d','holo');setTab('ring');if(msg)toast(msg)}
-$('#holox').onclick=closeHolo;
+function fallback2D(msg){M3D=false;document.body.classList.remove('m3d','holo');setTab('capsule');sync2DBtn();if(msg)toast(msg)}
+$('#holox').onclick=()=>{if(M3D)closeHolo();else{S.set.mode='3d';save();location.reload()}};
+function sync2DBtn(){const b=$('#holox');if(!M3D&&CAN3D){document.body.classList.add('back3d');b.textContent='🏢 사무실로';b.setAttribute('aria-label','3D 사무실로 돌아가기')}else{document.body.classList.remove('back3d');b.textContent='↩ 사무실'}}
 window.APP={get S(){return S},save,GOALS,G,Y0,Y1,kr,status,leadCount,actCount,areasOn,dayLogs,logsOf,series,streak,bestStreak,savedIn,monthKey,today,fmtD,diffD,esc,toast,haptic,dayIdx,
  openLog:(g,a)=>{VIEW=today();openLog(g,null,a)},editLog:id=>{const l=S.logs.find(x=>x.id===id);if(l){VIEW=l.d;openLog(l.g,l.id)}},addNote,quickLog,summ,openGoal,openHolo,closeHolo,set2D,fallback2D};
-if(M3D){document.body.classList.add('m3d');if(!S.set.onb)openHolo('ring');else render();setTimeout(()=>{if(!window.__orbitReady&&M3D)fallback2D('3D를 불러오지 못해 2D 모드로 보여요')},12000)}
-else render(true);
+if(M3D){document.body.classList.add('m3d');if(!S.set.onb)openHolo();else render();setTimeout(()=>{if(!window.__orbitReady&&M3D)fallback2D('3D를 불러오지 못해 2D 모드로 보여요')},12000)}
+else{render(true);sync2DBtn()}
 if(location.protocol==='https:'&&'serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update()})}).catch(()=>{});let rl=false;const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(rl||!had||SHK)return;rl=true;location.reload()})}
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
