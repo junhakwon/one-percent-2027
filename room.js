@@ -1,0 +1,711 @@
+// 1% 2027 — "The Octagon Office". 8 walls = 8 goals. A frustrated office worker sits at the desk in the middle.
+// You write a scroll (goal + what you did) → it rolls up, rides a pneumatic tube down in a capsule, an alarm rings,
+// the worker opens it, reads it on his desk, scratches his head, walks to that goal's wall and pins it up.
+// Tap a wall to read everything pinned there, by date and time. All data goes through window.APP (index.html).
+import * as THREE from 'three';
+
+const A = window.APP;
+const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TAU = Math.PI * 2;
+const $ = s => document.querySelector(s);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+const lerp = (a, b, t) => a + (b - a) * t;
+const FONT = '-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif';
+const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+
+/* ---------- room geometry ---------- */
+const N = 8, AP = 8.2, H = 3.6, SIDE = 2 * AP * Math.tan(Math.PI / 8);
+const BW = 6.0, BH = 2.66, BY = 1.95, BCW = 1024, BCH = 454, COLS = 6, ROWS = 2, PER = COLS * ROWS;
+const TH = k => Math.PI / 8 + k * Math.PI / 4;                 // wall k direction angle: dir = (sin, cos)
+const dirOf = k => new THREE.Vector3(Math.sin(TH(k)), 0, Math.cos(TH(k)));
+const RING = 2.35, HUB = [-.35, .66], SEAT = [0, .66], STATION = [1.45, -.3], REACH = [1.45, .36];
+
+/* ---------- styles + DOM ---------- */
+const css = document.createElement('style');
+css.textContent = `
+#orbit #gl{width:100%;height:100%;display:block;touch-action:none}
+#rlabels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#rlabels>*{position:absolute;left:0;top:0;will-change:transform;transition:opacity .25s}
+.wl{pointer-events:auto;display:flex;align-items:center;gap:5px;padding:5px 10px;border-radius:99px;background:rgba(255,255,255,.94);color:#1d2333;font:700 12.5px/1 ${FONT};box-shadow:0 4px 14px rgba(0,0,0,.25);border:2px solid var(--gc);white-space:nowrap}
+.wl b{background:var(--gc);color:#fff;border-radius:99px;padding:2px 6px;font-size:11px;min-width:18px;text-align:center}
+.wl.flash{animation:wlf 1.2s ease-out}
+@keyframes wlf{0%{transform:var(--tf) scale(1.5)}100%{transform:var(--tf) scale(1)}}
+.bub{pointer-events:none;padding:7px 11px;border-radius:14px;background:#fff;color:#1d2333;font:700 13.5px/1.2 ${FONT};box-shadow:0 6px 18px rgba(0,0,0,.3);white-space:nowrap;opacity:0}
+.bub::after{content:'';position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:#fff}
+.bub.alarm{background:#ef4444;color:#fff;animation:ring .18s infinite alternate}
+.bub.alarm::after{border-top-color:#ef4444}
+@keyframes ring{to{rotate:6deg}}
+.rm-top{position:absolute;top:calc(var(--sa-t) + 12px);left:14px;right:14px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+.rm-top .l b{display:block;font-size:16px;letter-spacing:-.3px}
+.rm-top .l span{font-size:12px;font-weight:700;color:#bae6fd}
+.rm-top .r{text-align:right;pointer-events:auto}
+.rm-top .r .k{font-size:11px;color:#dbe3f5;font-weight:650}
+.rm-top .r #hIdxV{display:block;font-size:34px;font-weight:850;letter-spacing:-1.2px;line-height:1}
+.rm-top .r span:last-child{font-size:12px;color:#dbe3f5}
+.rm-top .r span:last-child b{font-size:12px;color:#fff}
+.rm-bar{position:absolute;left:0;right:0;bottom:calc(var(--sa-b) + 12px);display:flex;justify-content:center;align-items:center;gap:10px;padding:0 14px}
+.rm-bar button{height:50px;border-radius:16px;background:rgba(255,255,255,.95);color:#1d2333;font:800 15px/1 ${FONT};box-shadow:0 8px 24px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;gap:6px}
+.rm-bar .sq{width:50px;font-size:19px}
+.rm-bar .main{flex:1;max-width:260px;background:linear-gradient(180deg,#fff7df,#f4e3b8);color:#5a3d12;border:1.5px solid #c89b4a}
+.rm-bar .ff{position:absolute;right:14px;bottom:62px;height:38px;padding:0 12px;font-size:13px}
+.rm-bar .ff[hidden]{display:none}
+.rm-menu{position:absolute;left:14px;bottom:calc(var(--sa-b) + 72px);background:#fff;border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.35);padding:6px;min-width:210px}
+.rm-menu[hidden]{display:none}
+.rm-menu button{display:flex;width:100%;gap:10px;align-items:center;padding:12px;border-radius:11px;color:#1d2333;font:650 14.5px/1 ${FONT};text-align:left}
+.rm-menu button:active{background:#eef2f8}
+.rm-scroll{position:absolute;inset:0;z-index:8;display:flex;justify-content:center;align-items:flex-start;padding:calc(var(--sa-t) + 54px) 16px 0;background:rgba(10,14,26,.35);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);transition:background .4s}
+.rm-scroll[hidden]{display:none}
+.rm-scroll.go{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;pointer-events:none}
+.scr{width:100%;max-width:400px;position:relative;transition:transform .7s cubic-bezier(.5,0,.6,1),opacity .7s;animation:scrIn .6s cubic-bezier(.2,.9,.25,1.1)}
+@keyframes scrIn{from{transform:translateY(-30px) scaleY(.2);opacity:0}}
+.rod{height:20px;margin:0 -10px;border-radius:10px;background:linear-gradient(180deg,#a36b2c,#e0a95d 40%,#8a5420);position:relative;z-index:2;box-shadow:0 3px 8px rgba(0,0,0,.35);transition:transform .55s cubic-bezier(.6,0,.4,1)}
+.rod::before,.rod::after{content:'';position:absolute;top:-3px;width:14px;height:26px;border-radius:7px;background:#6b3e12}
+.rod::before{left:-6px}.rod::after{right:-6px}
+.paper{background:linear-gradient(90deg,#f1e2bf,#fbf3df 12%,#fdf7e8 50%,#fbf3df 88%,#f1e2bf);padding:16px 18px 16px;color:#3b2a14;transform-origin:top;transition:transform .55s cubic-bezier(.6,0,.4,1),opacity .4s;box-shadow:inset 0 8px 10px -8px rgba(0,0,0,.35),inset 0 -8px 10px -8px rgba(0,0,0,.35)}
+.paper h3{margin:0;font:800 19px/1.2 ${FONT};letter-spacing:-.4px}
+.paper .sd{margin:3px 0 12px;font-size:12.5px;color:#8a6a3c;font-weight:650}
+.gpick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.gpick button{padding:8px 2px 7px;border-radius:12px;background:rgba(255,255,255,.6);border:1.5px solid #e3cfa5;color:#3b2a14;font:700 12px/1.1 ${FONT};display:flex;flex-direction:column;align-items:center;gap:3px}
+.gpick button span{font-size:20px}
+.gpick button.on{background:#fff;border-color:var(--gc);box-shadow:0 0 0 2px var(--gc)}
+.paper textarea{width:100%;margin-top:12px;min-height:92px;border-radius:12px;border:1.5px solid #e3cfa5;background:rgba(255,255,255,.7);padding:11px 12px;font:500 16px/1.45 ${FONT};color:#2b1d0c;resize:none;outline:none}
+.paper textarea:focus{border-color:#c89b4a;background:#fff}
+.sacts{display:flex;gap:8px;margin-top:10px;align-items:center}
+.sacts .later{padding:12px 14px;border-radius:12px;color:#8a6a3c;font:700 14px/1 ${FONT}}
+.sacts .num{font-size:12.5px;color:#8a6a3c;font-weight:650;text-decoration:underline;padding:6px 2px}
+.sacts .send{margin-left:auto;padding:13px 18px;border-radius:13px;background:#5a3d12;color:#fff7df;font:800 15px/1 ${FONT}}
+.sacts .send:disabled{opacity:.35}
+.rm-wall{position:absolute;left:0;right:0;bottom:0;z-index:7;max-height:58vh;display:flex;flex-direction:column;background:#fff;color:#1d2333;border-radius:24px 24px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.35);animation:wpIn .35s cubic-bezier(.2,.8,.2,1);max-width:560px;margin:0 auto}
+.rm-wall[hidden]{display:none}
+@keyframes wpIn{from{transform:translateY(40%);opacity:0}}
+.wh{padding:16px 18px 10px;border-bottom:1px solid #edf0f5;border-top:5px solid var(--gc);border-radius:24px 24px 0 0}
+.wh .t{display:flex;align-items:center;gap:10px}
+.wh .t .e{font-size:30px}
+.wh .t b{display:block;font-size:19px;letter-spacing:-.4px}
+.wh .t span{font-size:12.5px;color:#6b7280}
+.wh .t .x{margin-left:auto;width:36px;height:36px;border-radius:50%;background:#f1f3f7;color:#6b7280;flex:none;font-size:15px}
+.wh .k{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:#4b5563;flex-wrap:wrap}
+.wh .k b{font-size:17px;color:#111827}
+.wh .k .pill{margin-left:auto}
+.wh .btns{display:grid;grid-template-columns:1.6fr 1fr;gap:8px;margin-top:12px}
+.wh .btns button{padding:12px;border-radius:12px;font:800 14px/1 ${FONT};background:#f1f3f7;color:#1d2333}
+.wh .btns button:first-child{background:var(--gc);color:#fff}
+.wlist{overflow:auto;padding:4px 18px calc(var(--sa-b) + 18px);-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.wlist h4{margin:14px 0 6px;font-size:12.5px;color:#6b7280;font-weight:750;position:sticky;top:0;background:#fff;padding:4px 0}
+.wlist .it{display:flex;gap:12px;width:100%;text-align:left;padding:11px 12px;border-radius:14px;background:#f8f9fb;margin-bottom:6px;color:#1d2333;border-left:4px solid var(--gc)}
+.wlist .it time{font:800 13px/1.4 ui-monospace,monospace;color:#6b7280;flex:none;padding-top:1px}
+.wlist .it p{margin:0;font-size:14.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+.wlist .it small{display:block;margin-top:3px;font-size:12px;color:#6b7280}
+.wlist .none{padding:28px 0;text-align:center;color:#6b7280;font-size:14px;line-height:1.6}
+body.m3d .toast{bottom:calc(var(--sa-b) + 76px)}
+.glfail{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:rgba(5,7,15,.92);z-index:9;padding:30px;color:#fff}
+.glfail[hidden]{display:none}`;
+document.head.appendChild(css);
+
+const root = $('#orbit');
+root.innerHTML = `
+<canvas id="gl" aria-label="8개의 목표 벽이 있는 팔각형 사무실"></canvas>
+<div id="rlabels">${A.GOALS.map((g, k) => `<button class="wl" data-wall="${k}" style="--gc:${g.c}" aria-label="${g.n} 벽 열기"><span>${g.e}</span>${g.n}<b>0</b></button>`).join('')}
+ <div class="bub" id="bWork"></div><div class="bub alarm" id="bAlarm">🔔 띠링!</div></div>
+<div class="rm-top"><div class="l"><b id="hDate"></b><span id="hDay"></span></div>
+ <button class="r" id="hIdx" aria-label="오늘 한눈에"><span class="k">성장 지수</span><b id="hIdxV">1.00×</b><span id="hToday"></span></button></div>
+<div class="rm-bar">
+ <button class="sq" id="bMenu" aria-label="메뉴">☰</button>
+ <button class="main" id="bScroll">📜 두루마리 쓰기</button>
+ <button class="sq" id="bReset" aria-label="처음 시점으로 (R)">⟲</button>
+ <button class="ff" id="bFF" hidden>⏩ 빨리 감기</button>
+</div>
+<div class="rm-menu" id="menu" hidden>
+ <button data-m="race">🏁 레이스</button><button data-m="stars">✨ 만다라트 별자리</button><button data-m="ring">⭕ 오늘 한눈에</button><button data-m="capsule">💌 타임캡슐 · 설정 · 백업</button>
+ <button data-m="alarm" id="mAlarm"></button><button data-m="2d">▦ 2D 모드</button></div>
+<div class="rm-scroll" id="scroll" hidden><div class="scr" id="scr"><div class="rod" id="rodT"></div>
+ <div class="paper" id="paper"><h3>오늘의 두루마리</h3><p class="sd" id="sDate"></p>
+  <div class="gpick" id="gpick">${A.GOALS.map((g, k) => `<button data-g="${k}" style="--gc:${g.c}" aria-pressed="false"><span>${g.e}</span>${g.n}</button>`).join('')}</div>
+  <textarea id="stext" maxlength="500" placeholder="무엇을 했나요? 목표에 한 걸음 다가간 일을 적어요&#10;예) 아침 5km 달림, 생각보다 덜 힘들었음"></textarea>
+  <div class="sacts"><button class="later" id="sLater">나중에</button><button class="num" id="sNum">숫자로 기록</button><button class="send" id="sSend" disabled>📨 보내기</button></div></div>
+ <div class="rod" id="rodB"></div></div></div>
+<section class="rm-wall" id="wallp" hidden></section>
+<div class="glfail" id="glfail" hidden><div><div style="font-size:40px">🛰️</div><b>화면 연결이 끊겼어요</b><p style="color:#a6aec4">기록은 안전해요.</p><button class="big-btn" id="glre">다시 연결</button><button class="big-btn ghost" id="gl2d">2D로 보기</button></div></div>`;
+
+/* ---------- renderer ---------- */
+const canvas = $('#gl');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
+catch (e) { A.fallback2D('3D를 시작하지 못해 2D 모드로 보여요'); throw e; }
+let lite = !!A.S.set.lite || (navigator.hardwareConcurrency || 8) <= 3 || (navigator.deviceMemory || 8) <= 2;
+const dprMax = () => Math.min(devicePixelRatio || 1, lite ? 1.3 : 2);
+renderer.setPixelRatio(dprMax());
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = !lite; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1b2233);
+const camera = new THREE.PerspectiveCamera(45, 1, .1, 200);
+const MAXANI = renderer.capabilities.getMaxAnisotropy();
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8f8270, 1.15));
+const sun = new THREE.DirectionalLight(0xfff1dc, 1.9); sun.position.set(5, 13, 7); sun.castShadow = !lite;
+sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 40 }); sun.shadow.bias = -.0008; sun.shadow.normalBias = .02;
+scene.add(sun);
+const lamp = new THREE.PointLight(0xffe2b0, 6, 9, 2); lamp.position.set(0, 3.1, .2); scene.add(lamp);
+
+const M = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .8, metalness: 0 }, o));
+function mesh(geo, mat, parent, x = 0, y = 0, z = 0, shadow = true) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (shadow) { m.castShadow = true; m.receiveShadow = true; } (parent || scene).add(m); return m; }
+
+/* ---------- floor ---------- */
+const RV = AP / Math.cos(Math.PI / 8);
+mesh(new THREE.CylinderGeometry(RV + .25, RV + .25, .2, 8), M(0xd8c3a0, { roughness: .9 }), scene, 0, -.1, 0).castShadow = false;
+mesh(new THREE.CylinderGeometry(RV * .62, RV * .62, .02, 8), M(0x9aa8bd, { roughness: 1 }), scene, 0, .01, 0).castShadow = false;
+{ // floor planks
+  const g = new THREE.BoxGeometry(.02, .005, RV * 2), m = M(0xbfa47c);
+  for (let x = -RV; x <= RV; x += .9) { const p = mesh(g, m, scene, x, .003, 0, false); p.scale.z = Math.sqrt(Math.max(0, 1 - (x / (RV + .2)) ** 2)); }
+}
+
+/* ---------- walls + cork boards ---------- */
+const cork = (() => { const c = document.createElement('canvas'); c.width = BCW; c.height = BCH; const x = c.getContext('2d');
+  x.fillStyle = '#c9a374'; x.fillRect(0, 0, BCW, BCH);
+  for (let i = 0; i < 5200; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(120,80,40,.22)' : 'rgba(255,235,200,.18)'; x.fillRect(Math.random() * BCW, Math.random() * BCH, 1 + Math.random() * 3, 1 + Math.random() * 2); }
+  return c; })();
+const walls = A.GOALS.map((g, k) => {
+  const th = TH(k), d = dirOf(k), grp = new THREE.Group(); grp.position.copy(d.clone().multiplyScalar(AP + .12)); grp.rotation.y = th; scene.add(grp);
+  const wm = M(0xf4f0e8, { roughness: .95 });
+  const w = mesh(new THREE.BoxGeometry(SIDE + .02, H, .24), wm, grp, 0, H / 2, 0); w.userData.wall = k;
+  mesh(new THREE.BoxGeometry(SIDE, .2, .05), M(g.c, { roughness: .6 }), grp, 0, .1, -.14);
+  mesh(new THREE.BoxGeometry(SIDE, .08, .04), M(g.c, { roughness: .6 }), grp, 0, H - .18, -.14);
+  // board (faces centre: -z of group)
+  const frame = mesh(new THREE.BoxGeometry(BW + .16, BH + .16, .06), M(0x8a5a2b, { roughness: .7 }), grp, 0, BY, -.15);
+  const cv = document.createElement('canvas'); cv.width = BCW; cv.height = BCH;
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = MAXANI;
+  const board = mesh(new THREE.PlaneGeometry(BW, BH), new THREE.MeshStandardMaterial({ map: tex, roughness: .9, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .12 }), grp, 0, BY, -.185, false);
+  board.rotation.y = Math.PI; board.receiveShadow = true; board.userData.wall = k;
+  return { g, k, grp, w, frame, board, cv, ctx: cv.getContext('2d'), tex, cut: 0, flash: 0, n: 0 };
+});
+// corner pillars
+const pillars = Array.from({ length: N }, (_, i) => { const a = i * Math.PI / 4, r = RV + .12;
+  const p = mesh(new THREE.CylinderGeometry(.17, .17, H, 10), M(0xe7e1d6), scene, Math.sin(a) * r, H / 2, Math.cos(a) * r); return p; });
+
+/* ---------- note drawing (canvas) ---------- */
+function hash(s) { let h = 2166136261; for (const ch of String(s)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0); }
+function stamp(l) { const t = l.t ? new Date(l.t) : null; const [y, m, d] = l.d.split('-').map(Number); const dw = DOW[new Date(y, m - 1, d).getDay()];
+  return `${m}/${d} (${dw})` + (t ? ' ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0') : ''); }
+const textOf = (g, l) => (l.note && l.note.trim()) || A.summ(g, l);
+function wrap(x, text, maxW, maxL) {
+  const out = []; let line = '';
+  for (const ch of text.replace(/\s+/g, ' ')) { const t = line + ch; if (x.measureText(t).width > maxW && line) { out.push(line); line = ch.trim() ? ch : ''; if (out.length === maxL) break; } else line = t; }
+  if (out.length < maxL && line) out.push(line);
+  if (out.length === maxL && out.join('').length < text.replace(/\s+/g, ' ').length) out[maxL - 1] = out[maxL - 1].slice(0, -1) + '…';
+  return out;
+}
+function drawNote(x, cx, cy, w, h, l, g, rot, ghost) {
+  x.save(); x.translate(cx, cy); x.rotate(rot);
+  x.shadowColor = 'rgba(60,35,10,.35)'; x.shadowBlur = ghost ? 0 : 8; x.shadowOffsetY = ghost ? 0 : 4;
+  const tints = ['#fffbea', '#fff4c2', '#f3fbe9', '#eef5ff'];
+  x.fillStyle = ghost ? 'rgba(255,248,225,.45)' : tints[hash(l.id) % 4]; x.fillRect(-w / 2, -h / 2, w, h);
+  x.shadowColor = 'transparent';
+  if (!ghost) {
+    x.fillStyle = g.c; x.globalAlpha = .8; x.fillRect(-w * .22, -h / 2 - 7, w * .44, 16); x.globalAlpha = 1;
+    x.fillStyle = '#7a6040'; x.font = `800 ${Math.round(w * .095)}px ${FONT}`; x.textBaseline = 'top';
+    x.fillText(stamp(l), -w / 2 + w * .08, -h / 2 + h * .1);
+    x.fillStyle = '#2a1d0e'; const fs = Math.round(w * .118); x.font = `600 ${fs}px ${FONT}`;
+    wrap(x, textOf(g, l), w * .84, 5).forEach((ln, i) => x.fillText(ln, -w / 2 + w * .08, -h / 2 + h * .25 + i * fs * 1.28));
+  }
+  x.restore();
+}
+const slotRect = i => { const col = i % COLS, row = Math.floor(i / COLS), x0 = 22, y0 = 88, cw = (BCW - 44) / COLS, ch = (BCH - y0 - 12) / ROWS;
+  return { cx: x0 + col * cw + cw / 2, cy: y0 + row * ch + ch / 2, w: cw - 16, h: ch - 16 }; };
+const slotRot = l => ((hash(l.id) % 9) - 4) * .014;
+const pending = new Set();
+const wallLogs = k => A.logsOf(A.GOALS[k].id).filter(l => !pending.has(l.id)).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : (a.t || 0) - (b.t || 0)));
+function drawBoard(k) {
+  const W = walls[k], g = W.g, x = W.ctx, L = wallLogs(k), n = L.length; W.n = n;
+  x.drawImage(cork, 0, 0);
+  // header
+  x.fillStyle = 'rgba(255,255,255,.94)'; x.beginPath(); x.roundRect(18, 14, BCW - 36, 62, 12); x.fill();
+  x.fillStyle = g.c; x.beginPath(); x.roundRect(18, 14, 12, 62, [12, 0, 0, 12]); x.fill();
+  x.fillStyle = '#1d2333'; x.font = `800 34px ${FONT}`; x.textBaseline = 'middle'; x.fillText(`${g.e}  ${g.n}`, 44, 46);
+  const k_ = A.kr(g), pct = Math.round(clamp(k_.pct, 0, 1) * 100);
+  x.font = `700 24px ${FONT}`; x.fillStyle = '#4b5563'; x.textAlign = 'right'; x.fillText(`${n}장 · 진도 ${pct}%`, BCW - 36, 46); x.textAlign = 'left';
+  x.fillStyle = 'rgba(0,0,0,.08)'; x.fillRect(30, 70, BCW - 66, 5); x.fillStyle = g.c; x.fillRect(30, 70, (BCW - 66) * pct / 100, 5);
+  x.textBaseline = 'alphabetic';
+  if (!n) {
+    x.fillStyle = 'rgba(70,45,20,.75)'; x.textAlign = 'center'; x.font = `800 30px ${FONT}`; x.fillText('📭 아직 붙은 기록이 없어요', BCW / 2, 250);
+    x.font = `600 22px ${FONT}`; x.fillText('두루마리를 보내면 직원이 여기에 붙여요', BCW / 2, 292); x.textAlign = 'left';
+  } else {
+    const onPage = ((n - 1) % PER) + 1, page = L.slice(n - onPage);
+    if (n > PER) for (let i = 0; i < PER; i++) { const s = slotRect(i); drawNote(x, s.cx + 5, s.cy + 6, s.w, s.h, { id: 'g' + i }, g, ((i * 7) % 9 - 4) * .02, true); }
+    page.forEach((l, i) => { const s = slotRect(i); drawNote(x, s.cx, s.cy, s.w, s.h, l, g, slotRot(l)); });
+    if (n > PER) { x.fillStyle = 'rgba(90,61,18,.9)'; x.font = `800 20px ${FONT}`; x.textAlign = 'right'; x.fillText(`📚 겹겹이 ${n}장`, BCW - 30, BCH - 14); x.textAlign = 'left'; }
+  }
+  W.tex.needsUpdate = true;
+  labelEls[k].querySelector('b').textContent = n;
+}
+function noteTexture(l, g) {
+  const c = document.createElement('canvas'), s = slotRect(0); c.width = Math.round(s.w * 2.2); c.height = Math.round(s.h * 2.2 + 30);
+  const x = c.getContext('2d'); x.scale(2.2, 2.2); drawNote(x, s.w / 2, s.h / 2 + 7, s.w, s.h, l, g, 0);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = MAXANI; return t;
+}
+const NOTE_W = slotRect(0).w / BCW * BW, NOTE_H = (slotRect(0).h + 14) / BCH * BH;
+
+/* ---------- desk set ---------- */
+const desk = new THREE.Group(); scene.add(desk);
+const wood = M(0x9a7350, { roughness: .6 }), metal = M(0x4b5563, { roughness: .4, metalness: .6 });
+mesh(new THREE.BoxGeometry(2.1, .07, 1.0), wood, desk, 0, .74, -.3);
+for (const [x, z] of [[-1, -.75], [1, -.75], [-1, .15], [1, .15]]) mesh(new THREE.BoxGeometry(.06, .72, .06), metal, desk, x, .36, z);
+mesh(new THREE.BoxGeometry(.5, .5, .9), M(0x7f8b99, { roughness: .5 }), desk, -.72, .46, -.3).scale.set(1, 1, 1);
+mesh(new THREE.BoxGeometry(.22, .03, .16), metal, desk, 0, .79, -.62);
+mesh(new THREE.BoxGeometry(.05, .32, .05), metal, desk, 0, .93, -.64);
+mesh(new THREE.BoxGeometry(1.0, .6, .05), M(0x111318, { roughness: .35 }), desk, 0, 1.16, -.66);
+const scrC = document.createElement('canvas'); scrC.width = 512; scrC.height = 300; const sx = scrC.getContext('2d');
+const scrTex = new THREE.CanvasTexture(scrC); scrTex.colorSpace = THREE.SRGBColorSpace;
+const screen = mesh(new THREE.PlaneGeometry(.92, .52), new THREE.MeshBasicMaterial({ map: scrTex, toneMapped: false }), desk, 0, 1.16, -.633, false);
+function drawScreen(f) {
+  sx.fillStyle = '#f3f6fa'; sx.fillRect(0, 0, 512, 300); sx.fillStyle = '#1f6f43'; sx.fillRect(0, 0, 512, 26);
+  sx.fillStyle = '#fff'; sx.font = `700 15px ${FONT}`; sx.fillText('분기보고서_최종_진짜최종(3).xlsx', 10, 18);
+  sx.strokeStyle = '#cfd6df'; for (let y = 40; y < 300; y += 18) { sx.beginPath(); sx.moveTo(0, y); sx.lineTo(512, y); sx.stroke(); } for (let x = 40; x < 512; x += 70) { sx.beginPath(); sx.moveTo(x, 26); sx.lineTo(x, 300); sx.stroke(); }
+  sx.fillStyle = '#9aa4b1'; sx.font = `12px ${FONT}`; for (let r = 0; r < 13; r++) for (let c = 0; c < 6; c++) if ((r * 7 + c * 3) % 5) sx.fillText(r % 4 === 2 ? '#REF!' : String((r * 37 + c * 91) % 999), 46 + c * 70, 54 + r * 18);
+  if (f) { sx.fillStyle = 'rgba(0,0,0,.25)'; sx.fillRect(0, 0, 512, 300); sx.fillStyle = '#fff'; sx.fillRect(96, 92, 320, 120); sx.fillStyle = '#dc2626'; sx.fillRect(96, 92, 320, 26);
+    sx.fillStyle = '#fff'; sx.font = `800 14px ${FONT}`; sx.fillText('⚠ 응답 없음', 106, 110); sx.fillStyle = '#111'; sx.font = `700 17px ${FONT}`; sx.fillText(['저장할 수 없습니다.', '수식에 오류가 있습니다.', '프로그램이 멈췄습니다.'][f - 1], 116, 152);
+    sx.fillStyle = '#e5e7eb'; sx.fillRect(316, 174, 84, 26); sx.fillStyle = '#111'; sx.font = `700 13px ${FONT}`; sx.fillText('확인', 344, 192); }
+  scrTex.needsUpdate = true;
+}
+drawScreen(1);
+mesh(new THREE.BoxGeometry(.52, .025, .17), M(0x2a2f3a), desk, 0, .79, .02);
+mesh(new THREE.BoxGeometry(.07, .025, .11), M(0x2a2f3a), desk, .4, .79, .03);
+const mug = mesh(new THREE.CylinderGeometry(.05, .045, .11, 16), M(0xffffff, { roughness: .3 }), desk, .7, .83, -.2);
+mesh(new THREE.TorusGeometry(.03, .008, 6, 12), M(0xffffff), mug, .055, 0, 0).rotation.y = Math.PI / 2;
+for (let i = 0; i < 5; i++) mesh(new THREE.BoxGeometry(.3, .012, .4), M(0xffffff, { roughness: .9 }), desk, .62 + (i % 2) * .01, .785 + i * .013, -.55).rotation.y = i * .06;
+mesh(new THREE.CylinderGeometry(.14, .11, .26, 12), M(0xb45309), scene, -1.55, .13, -1.2);
+const plant = mesh(new THREE.IcosahedronGeometry(.28, 0), M(0x3f8f4f, { flatShading: true }), scene, -1.55, .5, -1.2); plant.scale.y = 1.3;
+// chair
+const chair = new THREE.Group(); scene.add(chair); chair.position.set(0, 0, .78);
+const chairM = M(0x2d3748, { roughness: .6 });
+mesh(new THREE.BoxGeometry(.52, .08, .5), chairM, chair, 0, .47, 0); mesh(new THREE.BoxGeometry(.5, .62, .07), chairM, chair, 0, .84, .25);
+mesh(new THREE.CylinderGeometry(.03, .03, .4, 8), metal, chair, 0, .24, 0);
+for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; const leg = mesh(new THREE.BoxGeometry(.04, .03, .3), metal, chair, Math.sin(a) * .15, .04, Math.cos(a) * .15); leg.rotation.y = a; }
+// ceiling lamp shade (floating)
+
+
+/* ---------- pneumatic tube + station ---------- */
+const station = new THREE.Group(); scene.add(station); station.position.set(STATION[0], 0, STATION[1]);
+mesh(new THREE.BoxGeometry(.44, 1.02, .42), M(0xaeb8c4, { roughness: .35, metalness: .5 }), station, 0, .51, 0);
+const hatch = new THREE.Group(); station.add(hatch); hatch.position.set(-.17, .62, .215);
+mesh(new THREE.BoxGeometry(.34, .38, .025), M(0xdde3ea, { roughness: .2, metalness: .3, transparent: true, opacity: .75 }), hatch, .17, 0, 0);
+mesh(new THREE.BoxGeometry(.04, .1, .03), metal, hatch, .3, 0, .02);
+const lampM = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, emissive: 0xff2222, emissiveIntensity: 0 });
+const alarmLamp = mesh(new THREE.SphereGeometry(.07, 16, 12), lampM, station, 0, 1.08, 0);
+const tubeCurve = new THREE.CatmullRomCurve3([[1.45, .62, -.3], [1.45, 1.6, -.3], [1.45, 2.9, -.3], [1.7, 3.9, -1.1], [2.5, 4.7, -3.6], [3.4, 5.6, -6.6], [3.9, 7.6, -9.5], [4.0, 11, -11]].map(p => new THREE.Vector3(...p)));
+const tube = mesh(new THREE.TubeGeometry(tubeCurve, 160, .13, 18, false), new THREE.MeshPhysicalMaterial({ color: 0xe6f6ff, roughness: .05, metalness: 0, transparent: true, opacity: .3, depthWrite: false, clearcoat: 1 }), scene, 0, 0, 0, false);
+for (let u = .06; u < .95; u += .085) { const p = tubeCurve.getPointAt(u), t = tubeCurve.getTangentAt(u); const r = mesh(new THREE.TorusGeometry(.14, .02, 8, 20), metal, scene, p.x, p.y, p.z, false); r.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), t); }
+const cap = new THREE.Group(); scene.add(cap); cap.visible = false;
+mesh(new THREE.CapsuleGeometry(.085, .2, 6, 16), M(0xf59e0b, { roughness: .2, transparent: true, opacity: .85 }), cap, 0, 0, 0);
+const capLid = new THREE.Group(); cap.add(capLid); capLid.position.set(.085, .16, 0);
+mesh(new THREE.SphereGeometry(.088, 16, 10, 0, TAU, 0, Math.PI / 2), M(0x9ca3af, { metalness: .7, roughness: .3 }), capLid, -.085, 0, 0);
+mesh(new THREE.TorusGeometry(.088, .012, 6, 20), M(0x9ca3af, { metalness: .7, roughness: .3 }), cap, 0, -.04, 0).rotation.x = Math.PI / 2;
+const Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
+function setCapU(u) { cap.position.copy(tubeCurve.getPointAt(clamp(u, 0, 1))); cap.quaternion.setFromUnitVectors(Y, tubeCurve.getTangentAt(clamp(u, 0, 1))); }
+
+/* ---------- scroll + note props ---------- */
+const parch = M(0xf3e6c4, { roughness: .9 });
+const rolled = new THREE.Group(); scene.add(rolled); rolled.visible = false;
+mesh(new THREE.CylinderGeometry(.045, .045, .34, 16), parch, rolled, 0, 0, 0).rotation.z = Math.PI / 2;
+for (const s of [-1, 1]) mesh(new THREE.CylinderGeometry(.02, .02, .06, 10), M(0x8a5420), rolled, s * .19, 0, 0).rotation.z = Math.PI / 2;
+const notePlane = new THREE.Mesh(new THREE.PlaneGeometry(NOTE_W, NOTE_H), new THREE.MeshStandardMaterial({ roughness: .9, transparent: true, side: THREE.DoubleSide }));
+notePlane.castShadow = true; notePlane.visible = false; scene.add(notePlane);
+
+/* ---------- the worker ---------- */
+const shirt = M(0xf8f8f6, { roughness: .7 }), pants = M(0x2f3a4f), skin = M(0xf0c6a0, { roughness: .6 }), hairM = M(0x2b2118), shoe = M(0x1a1a1a, { roughness: .4 }), dark = M(0x111111);
+const W = { root: new THREE.Group() }; scene.add(W.root);
+const cyl = (r1, r2, h) => new THREE.CapsuleGeometry((r1 + r2) / 2, h, 4, 12);
+W.pelvis = new THREE.Group(); W.root.add(W.pelvis);
+mesh(new THREE.BoxGeometry(.36, .16, .22), pants, W.pelvis, 0, 0, 0);
+mesh(new THREE.BoxGeometry(.38, .04, .23), dark, W.pelvis, 0, .07, 0);
+W.spine = new THREE.Group(); W.pelvis.add(W.spine); W.spine.position.y = .08;
+mesh(new THREE.BoxGeometry(.42, .54, .24), shirt, W.spine, 0, .29, 0);
+mesh(new THREE.BoxGeometry(.065, .34, .02), M(0xc0392b), W.spine, 0, .3, .125);
+mesh(new THREE.BoxGeometry(.11, .06, .025), M(0xa93226), W.spine, 0, .49, .125);
+mesh(new THREE.BoxGeometry(.03, .03, .01), M(0x60a5fa), W.spine, .12, .42, .125); // badge clip
+mesh(new THREE.BoxGeometry(.08, .1, .01), M(0xffffff), W.spine, .12, .35, .125);
+W.head = new THREE.Group(); W.spine.add(W.head); W.head.position.y = .6;
+mesh(new THREE.CylinderGeometry(.06, .07, .1, 10), skin, W.head, 0, .02, 0);
+mesh(new THREE.SphereGeometry(.16, 24, 18), skin, W.head, 0, .2, 0);
+const hair = mesh(new THREE.SphereGeometry(.168, 24, 14, 0, TAU, 0, Math.PI * .52), hairM, W.head, 0, .22, -.01); hair.rotation.x = -.25;
+for (const s of [-1, 1]) {
+  mesh(new THREE.SphereGeometry(.018, 8, 8), dark, W.head, s * .055, .22, .145, false);
+  const brow = mesh(new THREE.BoxGeometry(.06, .014, .01), hairM, W.head, s * .057, .265, .152, false); brow.rotation.z = s * -.35; // furrowed
+  const lens = mesh(new THREE.TorusGeometry(.035, .007, 6, 16), dark, W.head, s * .057, .22, .158, false);
+  mesh(new THREE.SphereGeometry(.03, 8, 8), skin, W.head, s * .16, .2, 0, false);
+}
+mesh(new THREE.BoxGeometry(.04, .007, .01), dark, W.head, 0, .22, .162, false);
+const mouth = mesh(new THREE.TorusGeometry(.03, .007, 6, 12, Math.PI), dark, W.head, 0, .13, .148, false); // frown
+mesh(new THREE.SphereGeometry(.022, 8, 8), skin, W.head, 0, .18, .16, false);
+function arm(s) {
+  const sh = new THREE.Group(); W.spine.add(sh); sh.position.set(s * .27, .5, 0);
+  mesh(cyl(.06, .055, .2), shirt, sh, 0, -.14, 0);
+  const el = new THREE.Group(); sh.add(el); el.position.y = -.3;
+  mesh(cyl(.052, .046, .18), shirt, el, 0, -.12, 0);
+  const hand = mesh(new THREE.SphereGeometry(.052, 12, 10), skin, el, 0, -.28, 0);
+  return { sh, el, hand };
+}
+function leg(s) {
+  const hip = new THREE.Group(); W.pelvis.add(hip); hip.position.set(s * .1, -.04, 0);
+  mesh(cyl(.075, .068, .32), pants, hip, 0, -.22, 0);
+  const kn = new THREE.Group(); hip.add(kn); kn.position.y = -.44;
+  mesh(cyl(.064, .056, .3), pants, kn, 0, -.2, 0);
+  mesh(new THREE.BoxGeometry(.11, .07, .22), shoe, kn, 0, -.43, .04);
+  return { hip, kn };
+}
+W.L = arm(1); W.R = arm(-1); W.LL = leg(1); W.LR = leg(-1);
+W.root.traverse(o => { if (o.isMesh) o.userData.worker = 1; });
+Object.assign(W, { x: SEAT[0], z: SEAT[1], yaw: Math.PI, yawT: Math.PI, state: 'sit', arms: null, carry: false, walking: false, ph: 0 });
+const cur = { py: .55, sp: .04, hx: 0, hy: 0, hz: 0, lx: -.6, lz: .05, lex: -.9, rx: -.6, rz: -.05, rex: -.9, hl: -1.5, hr: -1.5, kl: 1.5, kr: 1.5 };
+let idleVar = 'type', idleT = 0, idleN = 0;
+const IDLE = ['type', 'hair', 'type', 'slam', 'type', 'facepalm', 'shake', 'type', 'stretch'];
+const IDLE_SAY = { hair: '으아아 💢', slam: '왜 안 되는 거야!', facepalm: '하… 😩', shake: '#REF!?', stretch: '커피… ☕' };
+function poseTarget(t) {
+  const P = { py: .92, sp: 0, hx: 0, hy: 0, hz: 0, lx: .05, lz: .06, lex: -.12, rx: .05, rz: -.06, rex: -.12, hl: 0, hr: 0, kl: 0, kr: 0 };
+  if (W.state === 'sit') {
+    Object.assign(P, { py: .55, sp: .04, hl: -1.5, hr: -1.5, kl: 1.5, kr: 1.5, lx: -.6, rx: -.6, lex: -.9, rex: -.9 });
+    const lt = idleT;
+    if (idleVar === 'type') { P.lex += Math.sin(t * 31) * .09; P.rex += Math.sin(t * 27 + 1) * .09; P.hx = .05 + Math.sin(t * 1.3) * .03; P.hy = Math.sin(t * .7) * .06; }
+    else if (idleVar === 'hair') { Object.assign(P, { lx: -2.75, rx: -2.75, lz: .45, rz: -.45, lex: -1.7 + Math.sin(t * 18) * .25, rex: -1.7 + Math.sin(t * 18 + 1.5) * .25, hx: .25, sp: .15 }); }
+    else if (idleVar === 'slam') { const k = (lt * 1.6) % 1; const up = k < .6; P.lx = P.rx = up ? -1.5 : -.55; P.lex = P.rex = up ? -1.4 : -.7; P.sp = up ? -.05 : .2; P.hx = up ? -.15 : .25; }
+    else if (idleVar === 'facepalm') { Object.assign(P, { rx: -2.15, rex: -2.05, rz: .25, hx: .4, sp: .18 }); P.lex += Math.sin(t * 30) * .05; }
+    else if (idleVar === 'shake') { P.hy = Math.sin(t * 16) * .38; P.hx = .1; }
+    else if (idleVar === 'stretch') { Object.assign(P, { lx: -3.0, rx: -3.0, lz: .2, rz: -.2, lex: -.2, rex: -.2, sp: -.18, hx: -.3 }); }
+  } else {
+    if (W.walking) { const s = Math.sin(W.ph); P.hl = s * .55; P.hr = -s * .55; P.kl = Math.max(0, -Math.sin(W.ph)) * .85 + .05; P.kr = Math.max(0, s) * .85 + .05; P.py = .92 - Math.abs(Math.cos(W.ph)) * .025; P.lx = -s * .45; P.rx = s * .45; }
+    if (W.carry) Object.assign(P, { lx: -1.0, rx: -1.0, lex: -.85, rex: -.85, lz: -.2, rz: .2 });
+    const a = W.arms;
+    if (a === 'reach') Object.assign(P, { lx: -1.45, rx: -1.45, lex: -.15, rex: -.15, lz: -.1, rz: .1, sp: .12 });
+    else if (a === 'read') Object.assign(P, { lx: -.75, rx: -.75, lex: -.55, rex: -.55, sp: .42, hx: .45, lz: .1, rz: -.1 });
+    else if (a === 'scratch') { Object.assign(P, { lx: -.75, lex: -.55, lz: .1, sp: .22, hx: .2, hz: .22, rx: -2.8, rz: -.35, rex: -2.0 + Math.sin(t * 17) * .3 }); }
+    else if (a === 'plaster') Object.assign(P, { lx: -2.45, rx: -2.45, lex: -.25, rex: -.25, lz: -.12, rz: .12, sp: -.06, hx: -.25 });
+    else if (a === 'slap') Object.assign(P, { lx: -2.0, rx: -2.0, lex: -.05, rex: -.05, lz: -.12, rz: .12, sp: .05, hx: -.15 });
+  }
+  return P;
+}
+function applyPose(dt, t) {
+  const P = poseTarget(t), k = REDUCE ? 1 : 1 - Math.exp(-dt * (W.walking ? 18 : 10));
+  for (const key in P) cur[key] = cur[key] == null ? P[key] : lerp(cur[key], P[key], k);
+  W.pelvis.position.y = cur.py; W.spine.rotation.x = cur.sp; W.head.rotation.set(cur.hx, cur.hy, cur.hz);
+  W.L.sh.rotation.set(cur.lx, 0, cur.lz); W.L.el.rotation.x = cur.lex; W.R.sh.rotation.set(cur.rx, 0, cur.rz); W.R.el.rotation.x = cur.rex;
+  W.LL.hip.rotation.x = cur.hl; W.LR.hip.rotation.x = cur.hr; W.LL.kn.rotation.x = cur.kl; W.LR.kn.rotation.x = cur.kr;
+  let dy = W.yawT - W.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); W.yaw += dy * (REDUCE ? 1 : 1 - Math.exp(-dt * 9));
+  W.root.position.set(W.x, 0, W.z); W.root.rotation.y = W.yaw;
+  mouth.rotation.z = W.state === 'sit' && idleVar !== 'stretch' ? 0 : Math.PI; mouth.position.y = mouth.rotation.z ? .145 : .13; // frown at desk, smile when moving
+}
+const handsMid = v => { W.L.hand.getWorldPosition(v); W.R.hand.getWorldPosition(tmp2); return v.add(tmp2).multiplyScalar(.5); };
+const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), tmp3 = new THREE.Vector3();
+
+/* ---------- animation runtime ---------- */
+let SPEED = 1; const anims = [];
+const step = (dur, fn) => new Promise(res => { if (REDUCE) { fn(1); res(); return; } anims.push({ t: 0, dur: Math.max(.001, dur), fn, res }); });
+const wait = s => step(s, () => { });
+function runAnims(dt) { for (let i = anims.length - 1; i >= 0; i--) { const a = anims[i]; a.t += dt * SPEED; const k = Math.min(1, a.t / a.dur); a.fn(k, dt); if (k >= 1) { anims.splice(i, 1); a.res(); } } }
+async function walk(pts) {
+  W.walking = true;
+  for (const [x, z] of pts) {
+    const x0 = W.x, z0 = W.z, d = Math.hypot(x - x0, z - z0); if (d < .02) continue;
+    W.yawT = Math.atan2(x - x0, z - z0);
+    await step(d / 1.55, (k, dt) => { W.x = lerp(x0, x, k); W.z = lerp(z0, z, k); W.ph += (dt || .016) * 9 * SPEED; });
+  }
+  W.walking = false;
+}
+const angOf = (x, z) => Math.atan2(x, z);
+function route(from, to) {
+  let a = angOf(...from), b = angOf(...to), d = Math.atan2(Math.sin(b - a), Math.cos(b - a)); const n = Math.max(1, Math.ceil(Math.abs(d) / .35)), out = [];
+  for (let i = 0; i <= n; i++) { const t = a + d * i / n; out.push([Math.sin(t) * RING, Math.cos(t) * RING]); }
+  out.push(to); return out;
+}
+let sayT = 0, sayTxt = '';
+function say(t, dur = 1.4) { sayTxt = t; sayT = dur; bWork.textContent = t; }
+
+/* ---------- sound (alarm on by default; everything else follows the sound setting) ---------- */
+let ac = null;
+const alarmOn = () => A.S.set.alarm !== 0;
+function actx() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); return ac; } catch (e) { return null; } }
+function beep(f, d, v = .06, type = 'sine', delay = 0) { const c = actx(); if (!c) return; const t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = f;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(c.destination); o.start(t); o.stop(t + d + .05); }
+function noise(d, f0, f1, v = .12, delay = 0) { const c = actx(); if (!c) return; const t = c.currentTime + delay, len = Math.ceil(c.sampleRate * d), b = c.createBuffer(1, len, c.sampleRate), ch = b.getChannelData(0);
+  for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1; const s = c.createBufferSource(); s.buffer = b; const fl = c.createBiquadFilter(); fl.type = 'bandpass'; fl.Q.value = 1.2;
+  fl.frequency.setValueAtTime(f0, t); fl.frequency.exponentialRampToValueAtTime(f1, t + d); const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + d * .3); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  s.connect(fl).connect(g).connect(c.destination); s.start(t); s.stop(t + d); }
+const sfx = {
+  whoosh: () => alarmOn() && noise(1.1, 300, 2400, .1),
+  thunk: () => alarmOn() && (beep(110, .25, .14, 'triangle'), noise(.12, 900, 300, .1)),
+  alarm: () => { if (!alarmOn()) return; for (let i = 0; i < 6; i++) { beep(1318, .13, .07, 'square', i * .16); beep(1568, .13, .05, 'square', i * .16 + .08); } },
+  pop: () => alarmOn() && beep(660, .12, .05, 'sine'),
+  slap: () => alarmOn() && (noise(.14, 2200, 600, .2), beep(180, .12, .08, 'triangle')),
+};
+
+/* ---------- delivery pipeline ---------- */
+const queue = []; let busy = false; const delivered = new Set(A.S.logs.map(l => l.id));
+const DESK_P = new THREE.Vector3(-.45, .79, .02);
+function enqueue(e) { if (delivered.has(e.id)) return; delivered.add(e.id); pending.add(e.id); const k = A.GOALS.findIndex(g => g.id === e.g); if (k >= 0) drawBoard(k); queue.push(e); if (!busy) nextDelivery(); }
+async function nextDelivery() {
+  const e = queue.shift(); if (!e) { busy = false; $('#bFF').hidden = true; SPEED = 1; return; }
+  busy = true; $('#bFF').hidden = REDUCE; try { await deliver(e); } catch (err) { console.error(err); pending.delete(e.id); }
+  resetProps(); nextDelivery();
+}
+function resetProps() { cap.visible = false; rolled.visible = false; notePlane.visible = false; hatch.rotation.y = 0; capLid.rotation.z = 0; W.arms = null; W.carry = false; held = null;
+  if (W.state !== 'sit') { W.x = SEAT[0]; W.z = SEAT[1]; W.yawT = W.yaw = Math.PI; W.state = 'sit'; } walls.forEach(w => drawBoard(w.k)); }
+let held = null; // 'cap' | 'scroll'
+let alarmT = 0;
+async function deliver(e) {
+  const k = A.GOALS.findIndex(g => g.id === e.g), g = A.GOALS[k];
+  const tex = noteTexture(e, g); notePlane.material.map = tex; notePlane.material.needsUpdate = true;
+  // capsule drops down the tube
+  setCapU(1); cap.visible = true; capLid.rotation.z = 0; sfx.whoosh();
+  await step(1.7, u => setCapU(1 - ease(u)));
+  sfx.thunk(); sfx.alarm(); alarmT = 1.8; A.haptic(25); say('…응? 🔔', 1.2);
+  await wait(.7);
+  W.state = 'stand'; await wait(.55);
+  await walk([REACH]); W.yawT = Math.PI; await wait(.25);
+  W.arms = 'reach'; await step(.4, u => hatch.rotation.y = -1.8 * ease(u)); alarmT = 0;
+  const p0 = cap.position.clone(), q0 = cap.quaternion.clone(), q1 = new THREE.Quaternion().setFromUnitVectors(Y, X);
+  await step(.45, u => { handsMid(tmp); cap.position.lerpVectors(p0, tmp, ease(u)); cap.quaternion.slerpQuaternions(q0, q1, u); });
+  held = 'cap'; W.arms = null; W.carry = true; await wait(.25);
+  await step(.35, u => capLid.rotation.z = -2.2 * ease(u)); sfx.pop();
+  held = 'scroll'; rolled.visible = true; handsMid(rolled.position);
+  // empty capsule goes back up
+  const p1 = cap.position.clone(), base = tubeCurve.getPointAt(0);
+  await step(.35, u => { cap.position.lerpVectors(p1, base, ease(u)); capLid.rotation.z = -2.2 * (1 - u); });
+  step(.4, u => hatch.rotation.y = -1.8 * (1 - ease(u)));
+  sfx.whoosh(); step(1.0, u => setCapU(ease(u))).then(() => { cap.visible = false; });
+  // to the desk: plop + read
+  await walk([HUB]); W.yawT = Math.PI; await wait(.15);
+  held = null; const r0 = rolled.position.clone(); await step(.3, u => rolled.position.lerpVectors(r0, DESK_P, ease(u)));
+  rolled.visible = false; notePlane.visible = true; notePlane.position.copy(DESK_P).y += .004; notePlane.rotation.set(-Math.PI / 2, 0, 0); notePlane.scale.set(.42, .001, 1);
+  sfx.pop(); await step(.35, u => notePlane.scale.set(.42, Math.max(.001, .42 * ease(u)), 1));
+  W.arms = 'read'; say('📜 어디 보자…', 1.4); await wait(1.5);
+  W.arms = 'scratch'; say('흠… 🤔', 1.6); await wait(1.7);
+  W.arms = 'read'; say(['아하! 💡', '오, 제법인데? 👍', `${g.e} ${g.n} 벽이군!`][hash(e.id) % 3], 1.1); await wait(.9);
+  // roll it up and carry to the wall
+  notePlane.visible = false; rolled.visible = true; held = 'scroll'; W.arms = null; W.carry = true;
+  if (performance.now() - lastUser > 2500 && mode === 'over') { cam.tphi = TH(k) + Math.PI; }
+  const T = [Math.sin(TH(k)) * (AP - .85), Math.cos(TH(k)) * (AP - .85)];
+  await walk(route(HUB, T)); W.yawT = TH(k); await wait(.3);
+  const exists = A.S.logs.some(l => l.id === e.id);
+  if (!exists) { say('앗, 취소됐네 🙃', 1.4); rolled.visible = false; held = null; pending.delete(e.id); await wait(1.2); }
+  else {
+    W.arms = 'plaster'; await wait(.45);
+    held = null; rolled.visible = false;
+    // slot for this note
+    pending.delete(e.id); const L = wallLogs(k), idx = L.findIndex(l => l.id === e.id), n = L.length, onPage = ((n - 1) % PER) + 1, si = idx - (n - onPage);
+    const s = slotRect(clamp(si, 0, PER - 1)); pending.add(e.id);
+    // board-space → world, computed without the wall's cutaway scale
+    const target = new THREE.Vector3(-(s.cx / BCW - .5) * BW, BY + (.5 - s.cy / BCH) * BH, -.215).applyAxisAngle(Y, TH(k)).add(walls[k].grp.position);
+    const qT = new THREE.Quaternion().setFromAxisAngle(Y, TH(k) + Math.PI).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -slotRot(e)));
+    handsMid(tmp3); notePlane.visible = true; notePlane.scale.set(.5, .5, 1); notePlane.position.copy(tmp3); notePlane.quaternion.copy(qT);
+    const from = tmp3.clone();
+    await step(.32, u => { const q = ease(u); notePlane.position.lerpVectors(from, target, q); const s2 = lerp(.5, 1, q); notePlane.scale.set(s2, s2, 1); });
+    W.arms = 'slap'; sfx.slap(); A.haptic(14);
+    pending.delete(e.id); drawBoard(k); notePlane.visible = false; walls[k].flash = 1;
+    const lb = labelEls[k]; lb.classList.remove('flash'); void lb.offsetWidth; lb.classList.add('flash');
+    say('📌 붙였다!', 1.1); await wait(.55);
+    if (wallOpen === k) renderWall(k);
+  }
+  W.arms = null; W.carry = false; await wait(.25);
+  await walk(route(T, HUB).concat([SEAT])); W.yawT = Math.PI; await wait(.2);
+  W.state = 'sit'; idleVar = 'type'; idleT = 0; await wait(.5);
+}
+
+/* ---------- camera ---------- */
+const cam = { phi: .62, ph: .9, r: 26, tphi: .62, tph: .86, tr: 26, tgt: new THREE.Vector3(0, .9, 0), ttgt: new THREE.Vector3(0, .9, 0), vphi: 0, off: 0 };
+let mode = 'over', wallOpen = -1, lastUser = 0;
+const hfov = () => Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect);
+const overR = () => clamp(4.5 / Math.tan(hfov()), 12, 30);
+function resetCam() { mode = 'over'; cam.tph = .9; cam.tr = overR(); cam.ttgt.set(0, .9, 0); A.haptic(5); }
+function aimWall(k) { mode = 'wall'; cam.tphi = TH(k) + Math.PI; cam.tph = 1.38; cam.tr = clamp(3.1 / Math.tan(hfov()), 7.5, 16) ; const d = dirOf(k); cam.ttgt.set(d.x * (AP - .3), BY + .25, d.z * (AP - .3)); }
+function updateCam(dt) {
+  const k = REDUCE ? 1 : 1 - Math.exp(-dt * 4.5);
+  if (!drag.on) { cam.tphi += cam.vphi; cam.vphi *= .9; }
+  cam.tph = clamp(cam.tph, .35, 1.42); cam.tr = clamp(cam.tr, 5, 40);
+  let dp = cam.tphi - cam.phi; dp = Math.atan2(Math.sin(dp), Math.cos(dp)); cam.phi += dp * k;
+  cam.ph = lerp(cam.ph, cam.tph, k); cam.r = lerp(cam.r, cam.tr, k); cam.tgt.lerp(cam.ttgt, k);
+  const s = Math.sin(cam.ph);
+  camera.position.set(cam.tgt.x + cam.r * s * Math.sin(cam.phi), cam.tgt.y + cam.r * Math.cos(cam.ph), cam.tgt.z + cam.r * s * Math.cos(cam.phi));
+  camera.lookAt(cam.tgt);
+  cam.off = lerp(cam.off, wallOpen >= 0 ? .2 : 0, k);
+  if (cam.off > .002) camera.setViewOffset(innerWidth, innerHeight, 0, cam.off * innerHeight, innerWidth, innerHeight); else if (camera.view && camera.view.enabled) camera.clearViewOffset();
+}
+
+/* ---------- input ---------- */
+const drag = { on: false, x: 0, y: 0, moved: 0, pts: new Map(), pinch: 0 };
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); drag.pts.set(e.pointerId, [e.clientX, e.clientY]); drag.on = true; drag.x = e.clientX; drag.y = e.clientY; drag.moved = 0; $('#menu').hidden = true;
+  if (drag.pts.size === 2) { const [a, b] = [...drag.pts.values()]; drag.pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+canvas.addEventListener('pointermove', e => {
+  if (!drag.pts.has(e.pointerId)) return; drag.pts.set(e.pointerId, [e.clientX, e.clientY]); lastUser = performance.now();
+  if (drag.pts.size === 2) { const [a, b] = [...drag.pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (drag.pinch) cam.tr *= drag.pinch / d; drag.pinch = d; drag.moved += 10; return; }
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
+  if (drag.moved > 8 && wallOpen >= 0) closeWall(true);
+  cam.tphi -= dx * .007; cam.tph -= dy * .004; cam.vphi = -dx * .004;
+});
+const up = e => { drag.pts.delete(e.pointerId); if (drag.pts.size) return; drag.on = false; if (drag.moved < 8 && e.type === 'pointerup') pick(e.clientX, e.clientY); };
+canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+canvas.addEventListener('wheel', e => { e.preventDefault(); cam.tr *= 1 + Math.sign(e.deltaY) * .08; lastUser = performance.now(); }, { passive: false });
+const pickables = walls.flatMap(w => [w.board, w.w]);
+function pick(x, y) {
+  ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+  const hw = ray.intersectObject(W.root, true)[0];
+  const h = ray.intersectObjects(pickables, false).find(h => !walls[h.object.userData.wall].cut);
+  if (hw && (!h || hw.distance < h.distance)) { if (!busy) say(['일하는 중이에요… 😤', '마감이 내일이라고요?!', '두루마리 언제 와요?', '엑셀이 또 멈췄어…'][Math.floor(Math.random() * 4)], 1.6); return; }
+  if (h) openWall(h.object.userData.wall); else if (wallOpen >= 0) closeWall();
+}
+addEventListener('keydown', e => {
+  if (!document.body.classList.contains('m3d') || document.body.classList.contains('holo') || ($('#sheet') && $('#sheet').classList.contains('on'))) return;
+  if (!$('#scroll').hidden) { if (e.key === 'Escape') closeScroll(); else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) sendScroll(); else if (/^[1-8]$/.test(e.key) && e.altKey) pickGoal(+e.key - 1); return; }
+  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === 'n' || e.key === 'N') { e.preventDefault(); openScroll(); }
+  else if (e.key === 'r' || e.key === 'R') { closeWall(); resetCam(); }
+  else if (/^[1-8]$/.test(e.key)) openWall(+e.key - 1);
+  else if (e.key === 'Escape') closeWall();
+  else if (e.key === 'ArrowLeft') cam.tphi -= .3; else if (e.key === 'ArrowRight') cam.tphi += .3;
+});
+
+/* ---------- scroll (write a log) ---------- */
+const scrollEl = $('#scroll'), scr = $('#scr'), paper = $('#paper'), stext = $('#stext'), sSend = $('#sSend');
+let selG = -1;
+function pickGoal(k) { selG = k; document.querySelectorAll('#gpick button').forEach(b => { const on = +b.dataset.g === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); canSend(); A.haptic(5); }
+function canSend() { sSend.disabled = !(selG >= 0 && stext.value.trim()); }
+function openScroll(k) {
+  if (!scrollEl.hidden) return; closeWall(true); $('#menu').hidden = true;
+  scrollEl.classList.remove('go'); scr.style.transition = 'none'; scr.style.transform = ''; scr.style.opacity = ''; paper.style.transform = ''; paper.style.opacity = ''; $('#rodB').style.transform = '';
+  void scr.offsetWidth; scr.style.transition = '';
+  $('#sDate').textContent = A.fmtD(A.today()) + ' · 어떤 벽에 붙일까요?';
+  stext.value = ''; pickGoal(k != null ? k : -1); scrollEl.hidden = false; scr.style.animation = 'none'; void scr.offsetWidth; scr.style.animation = '';
+  setTimeout(() => { if (k != null) stext.focus(); }, 380);
+}
+function closeScroll() { scrollEl.hidden = true; stext.blur(); }
+async function sendScroll() {
+  if (sSend.disabled) return; const g = A.GOALS[selG], text = stext.value.trim(); stext.blur();
+  const e = A.addNote(g.id, text); delivered.add(e.id); pending.add(e.id); drawBoard(selG);
+  actx(); A.haptic(12);
+  // roll up: paper collapses toward the top rod, bottom rod follows
+  const h = paper.offsetHeight; paper.style.transform = 'scaleY(0)'; paper.style.opacity = '.4'; $('#rodB').style.transform = `translateY(${-h - 4}px)`;
+  await new Promise(r => setTimeout(r, REDUCE ? 0 : 560));
+  // fly into the tube mouth
+  const top = tubeCurve.getPointAt(.9).clone().project(camera);
+  const tx = clamp((top.x * .5 + .5) * innerWidth, 30, innerWidth - 30), ty = clamp((-top.y * .5 + .5) * innerHeight, 30, innerHeight - 30);
+  const r = scr.getBoundingClientRect(); scrollEl.classList.add('go');
+  scr.style.transform = `translate(${tx - (r.left + r.width / 2)}px,${ty - (r.top + 12)}px) scale(.12) rotate(-25deg)`; scr.style.opacity = '0';
+  await new Promise(r => setTimeout(r, REDUCE ? 0 : 650));
+  closeScroll();
+  delivered.delete(e.id); pending.delete(e.id); enqueue(e);
+}
+document.getElementById('gpick').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) { pickGoal(+b.dataset.g); stext.focus(); } });
+stext.addEventListener('input', canSend);
+sSend.onclick = sendScroll;
+$('#sLater').onclick = closeScroll;
+$('#sNum').onclick = () => { const k = selG >= 0 ? selG : 0; closeScroll(); A.openLog(A.GOALS[k].id); };
+scrollEl.addEventListener('click', e => { if (e.target === scrollEl) closeScroll(); });
+
+/* ---------- wall panel (everything pinned to a wall) ---------- */
+const wallp = $('#wallp');
+function renderWall(k) {
+  const g = A.GOALS[k], L = A.logsOf(g.id).slice().sort((a, b) => (a.d > b.d ? -1 : a.d < b.d ? 1 : (b.t || 0) - (a.t || 0))), k_ = A.kr(g), [st, cl] = A.status(g, k_);
+  wallp.style.setProperty('--gc', g.c);
+  let h = `<div class="wh"><div class="t"><span class="e">${g.e}</span><div><b>${g.n} 벽</b><span>${A.esc(g.t)}</span></div><button class="x" data-wx aria-label="닫기">✕</button></div>
+   <div class="k"><b>${A.esc(k_.big)}</b><span>· ${L.length}장 붙음</span><span class="pill ${cl}">${st}</span></div>
+   <div class="btns"><button data-wsend>📜 이 벽에 두루마리 보내기</button><button data-wgoal>목표 상세</button></div></div><div class="wlist">`;
+  if (!L.length) h += `<div class="none">아직 이 벽은 비어 있어요.<br>첫 두루마리를 보내면 직원이 붙여 줄 거예요.</div>`;
+  let day = '';
+  for (const l of L) {
+    if (l.d !== day) { day = l.d; const [y, m, d] = l.d.split('-').map(Number); h += `<h4>${m}월 ${d}일 (${DOW[new Date(y, m - 1, d).getDay()]})</h4>`; }
+    const tm = l.t ? new Date(l.t) : null, tt = tm ? String(tm.getHours()).padStart(2, '0') + ':' + String(tm.getMinutes()).padStart(2, '0') : '·';
+    const sm = A.summ(g, l), note = l.note && l.note.trim();
+    h += `<button class="it" data-lid="${l.id}"><time>${tt}</time><div><p>${A.esc(note || sm)}</p>${note && sm !== '완료' ? `<small>${A.esc(sm)}</small>` : ''}${pending.has(l.id) ? '<small>📨 배달 중…</small>' : ''}</div></button>`;
+  }
+  wallp.innerHTML = h + '</div>';
+}
+function openWall(k) { if (k < 0 || k > 7) return; wallOpen = k; renderWall(k); wallp.hidden = false; aimWall(k); A.haptic(6); }
+function closeWall(keepCam) { if (wallOpen < 0) return; wallOpen = -1; wallp.hidden = true; if (!keepCam) resetCam(); else mode = 'over'; }
+wallp.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const k = wallOpen;
+  if (b.dataset.wx != null) closeWall();
+  else if (b.dataset.wsend != null) openScroll(k);
+  else if (b.dataset.wgoal != null) A.openGoal(A.GOALS[k].id);
+  else if (b.dataset.lid) A.editLog(b.dataset.lid);
+});
+
+/* ---------- HUD ---------- */
+const labelEls = [...document.querySelectorAll('.wl')], bWork = $('#bWork'), bAlarm = $('#bAlarm');
+document.getElementById('rlabels').addEventListener('click', e => { const b = e.target.closest('[data-wall]'); if (b) openWall(+b.dataset.wall); });
+$('#bScroll').onclick = () => openScroll();
+$('#bReset').onclick = () => { closeWall(); resetCam(); };
+$('#bFF').onclick = () => { SPEED = SPEED > 1 ? 1 : 3.5; $('#bFF').textContent = SPEED > 1 ? '▶ 보통 속도' : '⏩ 빨리 감기'; };
+$('#hIdx').onclick = () => A.openHolo('ring');
+const menu = $('#menu');
+function drawMenu() { $('#mAlarm').textContent = alarmOn() ? '🔕 알람 소리 끄기' : '🔔 알람 소리 켜기'; }
+$('#bMenu').onclick = () => { drawMenu(); menu.hidden = !menu.hidden; };
+menu.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; const m = b.dataset.m; menu.hidden = true;
+  if (m === 'alarm') { A.S.set.alarm = alarmOn() ? 0 : 1; A.save(); A.toast(alarmOn() ? '🔔 알람 소리 켬' : '🔕 알람 소리 끔'); if (alarmOn()) sfx.pop(); }
+  else if (m === '2d') A.set2D(); else A.openHolo(m); });
+function hud() {
+  const t = A.today(), ser = A.series(), v = ser[ser.length - 1].v, a = A.areasOn(t), T = A.S.set.daily, pre = t < A.Y0;
+  $('#hDate').textContent = A.fmtD(t); $('#hDay').textContent = pre ? '2027까지 D-' + A.diffD(t, A.Y0) : 'Day ' + (A.dayIdx(t) + 1) + ' / 365';
+  $('#hIdxV').textContent = v.toFixed(2) + '×'; $('#hToday').innerHTML = `<b>${a}/${T}</b> 오늘 · 연속 ${A.streak()}일`;
+}
+function sync() { walls.forEach(w => drawBoard(w.k)); hud(); if (wallOpen >= 0) renderWall(wallOpen); }
+addEventListener('onepct:data', sync);
+// detail-sheet / quick logs also travel through the tube
+addEventListener('onepct:logged', e => { const gid = e.detail && e.detail.g; const l = A.S.logs.filter(x => x.g === gid && !delivered.has(x.id)).sort((a, b) => (b.t || 0) - (a.t || 0))[0]; if (l) enqueue(l); });
+
+/* ---------- labels + bubbles projection ---------- */
+function proj(v) { tmp2.copy(v).project(camera); if (tmp2.z > 1) return null; return [(tmp2.x * .5 + .5) * innerWidth, (-tmp2.y * .5 + .5) * innerHeight]; }
+function placeEl(el, q, op, dy = 0) { if (!q || op <= 0) { el.style.opacity = 0; el.style.pointerEvents = 'none'; return; }
+  const tf = `translate(${q[0].toFixed(1)}px,${(q[1] + dy).toFixed(1)}px) translate(-50%,-100%)`; el.style.setProperty('--tf', tf); el.style.transform = tf; el.style.opacity = op; el.style.pointerEvents = el.classList.contains('wl') ? 'auto' : 'none'; }
+
+/* ---------- context loss + resize ---------- */
+let lost = false;
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; $('#glfail').hidden = false; });
+canvas.addEventListener('webglcontextrestored', () => location.reload());
+$('#glre').onclick = () => location.reload(); $('#gl2d').onclick = () => A.set2D();
+function resize() { renderer.setPixelRatio(dprMax()); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); if (mode === 'over' && wallOpen < 0) cam.tr = overR(); }
+addEventListener('resize', resize);
+
+/* ---------- loop ---------- */
+let t = 0, last = performance.now(), scrT = 0, scrF = 0, perfAcc = 0, perfN = 0, perfDone = false;
+const paused = () => document.hidden || document.body.classList.contains('holo') || lost || !document.body.classList.contains('m3d');
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (paused()) { last = now; return; }
+  const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt;
+  if (!perfDone && t > 2) { perfAcc += dt; if (++perfN >= 90) { perfDone = true; if (perfAcc / perfN > .03 && !lite) { lite = true; renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); resize(); } } }
+  runAnims(dt);
+  // idle frustration cycle
+  if (W.state === 'sit') { idleT += dt; if (idleT > (idleVar === 'type' ? 3.4 : 2.2)) { idleT = 0; idleN++; idleVar = IDLE[idleN % IDLE.length]; if (IDLE_SAY[idleVar] && !busy) say(IDLE_SAY[idleVar], 1.6); } }
+  applyPose(dt, t);
+  if (held === 'cap') { handsMid(cap.position); }
+  if (held === 'scroll') { handsMid(rolled.position); rolled.rotation.y = W.yaw; }
+  chair.position.z = lerp(chair.position.z, W.state === 'sit' ? .78 : 1.3, 1 - Math.exp(-dt * 6));
+  // monitor error flicker
+  if ((scrT += dt) > .9) { scrT = 0; scrF = (scrF + 1) % 4; drawScreen(scrF); }
+  // alarm lamp
+  if (alarmT > 0) alarmT -= dt * SPEED;
+  lampM.emissiveIntensity = alarmT > 0 ? (Math.sin(t * 22) > 0 ? 3 : .4) : .15;
+  updateCam(dt);
+  // cutaway: walls whose plane the camera is outside of drop to a low stub
+  const cx = camera.position.x, cz = camera.position.z;
+  walls.forEach(w => { const d = dirOf(w.k), out = cx * d.x + cz * d.z > AP - .2 ? 1 : 0; w.cut = lerp(w.cut, out, REDUCE ? 1 : 1 - Math.exp(-dt * 7));
+    w.grp.scale.y = 1 - w.cut * .92; w.board.visible = w.frame.visible = w.cut < .5;
+    if (w.flash > 0) { w.flash -= dt * .8; w.board.material.emissiveIntensity = .12 + Math.max(0, w.flash) * .5; } });
+  pillars.forEach((p, i) => { const a = walls[(i + 7) % 8], b = walls[i]; const s = 1 - Math.max(a.cut, b.cut) * .92; p.scale.y = s; p.position.y = H * s / 2; });
+  renderer.render(scene, camera);
+  // DOM layer: wall labels, speech bubbles
+  walls.forEach(w => { const d = dirOf(w.k); tmp.set(d.x * (AP - .25), H + .35 - (w.cut * 3), d.z * (AP - .25)); const q = proj(tmp);
+    placeEl(labelEls[w.k], q, w.cut > .5 || (wallOpen >= 0 && wallOpen !== w.k) ? 0 : 1); });
+  if (sayT > 0) { sayT -= dt * SPEED; W.head.getWorldPosition(tmp); tmp.y += .55; placeEl(bWork, proj(tmp), Math.min(1, sayT * 3)); } else bWork.style.opacity = 0;
+  if (alarmT > 0) { alarmLamp.getWorldPosition(tmp); tmp.y += .3; placeEl(bAlarm, proj(tmp), 1); } else bAlarm.style.opacity = 0;
+}
+
+/* ---------- boot ---------- */
+cam.r = 40; cam.tr = 26; cam.ph = .5;
+resize(); cam.tr = overR(); sync(); drawMenu();
+requestAnimationFrame(frame);
+window.__orbitReady = true; document.body.classList.add('orbit-ready');
+if (A.S.set.onb && !document.body.classList.contains('holo')) setTimeout(() => openScroll(), REDUCE ? 0 : 1100);
+else addEventListener('onepct:data', function once() { if (A.S.set.onb && !document.body.classList.contains('holo') && !busy) { removeEventListener('onepct:data', once); setTimeout(() => openScroll(), 500); } });
+window.ROOM = { openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, set speed(v) { SPEED = v; } };

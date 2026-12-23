@@ -242,15 +242,48 @@ body.m3d:not(.holo) .holox{display:none}
 .fbtns{display:grid;grid-template-columns:1.3fr 1fr;gap:8px;margin-top:10px}
 .fbtns .big-btn{margin:0;padding:13px;font-size:15px}
 .fsub{font-size:12px;color:#7a829a;margin:8px 0 0;line-height:1.45}
-.radial{position:absolute;left:50%;bottom:calc(var(--sa-b) + 22px);transform:translateX(-50%);width:66px;height:66px}
-.rb{width:66px;height:66px;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(125,211,252,.35),rgba(12,18,38,.9) 70%);border:1px solid rgba(125,211,252,.45);box-shadow:0 0 30px -6px rgba(125,211,252,.7);display:grid;place-items:center;position:relative;z-index:2;transition:transform .25s}
-.rb span{width:22px;height:22px;border-radius:50%;border:2.5px solid #bae6fd;position:relative;transition:transform .3s}
-.rb span::after{content:'';position:absolute;inset:5px;border-radius:50%;background:#bae6fd}
-.radial.open .rb{transform:rotate(45deg) scale(.92)}
-.ri{position:absolute;left:8px;top:8px;width:50px;height:50px;border-radius:50%;background:rgba(12,18,38,.88);border:1px solid rgba(255,255,255,.16);display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;pointer-events:none;transform:translate(0,0) scale(.4);transition:transform .35s cubic-bezier(.2,1.3,.4,1),opacity .2s;transition-delay:var(--d)}
-.ri span{font-size:19px;line-height:1}
-.ri small{position:absolute;top:53px;font-size:10.5px;font-weight:700;color:#eef1f8;white-space:nowrap;text-shadow:0 1px 6px #000}
-.radial.open .ri{opacity:1;pointer-events:auto;transform:translate(var(--x),var(--y)) scale(1)}
+/* v5: focus field, action bar, palette, minimap */
+#dimmer{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .35s;background:radial-gradient(ellipse at 50% 42%,transparent 18%,rgba(3,5,12,.72) 70%)}
+body.odim #dimmer{opacity:1}
+body.m3d .toast{bottom:calc(var(--sa-b) + 128px)}
+.hud-top .hl{flex-direction:row;align-items:center;gap:10px}
+.hdate{display:flex;flex-direction:column;gap:2px}
+.mini{pointer-events:auto;position:relative;width:64px;height:64px;border-radius:50%;flex:none;padding:0}
+.mini canvas{width:64px;height:64px;display:block}
+.mini span{position:absolute;left:0;right:0;bottom:-15px;text-align:center;font-size:10px;font-weight:800;color:#bae6fd;letter-spacing:.3px}
+.abar{position:absolute;left:0;right:0;bottom:0;padding:8px 10px calc(var(--sa-b) + 10px);background:linear-gradient(180deg,transparent,rgba(5,7,15,.88) 30%);display:flex;flex-direction:column;gap:8px;max-width:560px;margin:0 auto}
+.chipsrow{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
+.qc{position:relative;height:46px;border-radius:14px;background:rgba(14,20,40,.92);border:1px solid rgba(255,255,255,.14);display:grid;place-items:center;font-size:21px;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .12s,background .2s}
+.qc:active{transform:scale(.9)}
+.qc.done{background:color-mix(in srgb,var(--gc) 30%,#0e1428);border-color:var(--gc);box-shadow:0 0 14px -4px var(--gc)}
+.qc i{position:absolute;right:3px;top:1px;font-style:normal;font-size:11px;font-weight:900;color:#fff}
+.qc.hot:not(.done){border-color:#fb7185;animation:hot 1.6s ease-in-out infinite}
+@keyframes hot{50%{box-shadow:0 0 0 2px rgba(251,113,133,.35)}}
+.ctrlrow{display:flex;gap:6px;align-items:stretch}
+.cmdbtn{flex:1;min-width:0;display:flex;align-items:center;gap:6px;padding:0 12px;height:42px;border-radius:13px;background:rgba(14,20,40,.92);border:1px solid rgba(255,255,255,.14);color:#c9d1e6;font-size:13.5px;font-weight:650;white-space:nowrap;overflow:hidden}
+.cmdbtn em{font-style:normal;overflow:hidden;text-overflow:ellipsis}
+.cmdbtn kbd,.cmdk kbd{margin-left:auto;font:700 10.5px/1 ui-monospace,monospace;color:#7a829a;border:1px solid rgba(255,255,255,.16);border-radius:6px;padding:4px 5px}
+.seg{display:flex;background:rgba(14,20,40,.92);border:1px solid rgba(255,255,255,.14);border-radius:13px;padding:3px;flex:none}
+.seg button{padding:0 10px;border-radius:10px;font-size:13px;font-weight:700;color:#a6aec4;height:34px;white-space:nowrap}
+.seg button.on{background:#e6f4ff;color:#0b1020}
+.ib{width:42px;height:42px;flex:none;border-radius:13px;background:rgba(14,20,40,.92);border:1px solid rgba(255,255,255,.14);color:#bae6fd;font-size:19px;font-weight:800}
+.cmdk{position:absolute;inset:0;z-index:6;display:flex;justify-content:center;align-items:flex-start;padding:calc(var(--sa-t) + 70px) 12px 0;background:rgba(3,5,12,.45)}
+.cmdk[hidden]{display:none}
+.cmdbox{width:100%;max-width:520px;background:#0f1630;border:1px solid rgba(125,211,252,.35);border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.6);overflow:hidden;animation:fpIn .2s ease-out}
+.cmdbox input{width:100%;background:transparent;border:0;border-bottom:1px solid rgba(255,255,255,.1);color:#fff;font-size:16px;padding:15px 16px;outline:none}
+.cmdbox ul{list-style:none;margin:0;padding:6px;max-height:min(52vh,420px);overflow:auto}
+.cmdbox li{display:flex;align-items:center;gap:10px;padding:10px 11px;border-radius:11px;cursor:pointer}
+.cmdbox li div{min-width:0}
+.cmdbox li b{display:block;font-size:14.5px;font-weight:700;color:#eef1f8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmdbox li span{display:block;font-size:12px;color:#7a829a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmdbox li.sel{background:rgba(125,211,252,.16)}
+.cmdbox li.none{color:#7a829a;font-size:13.5px;cursor:default}
+.cmdfoot{margin:0;padding:9px 14px;font-size:11px;color:#7a829a;border-top:1px solid rgba(255,255,255,.08);line-height:1.5}
+body.odim .pl:not(.named){filter:saturate(.3)}
+body.m3d .fpanel{bottom:calc(var(--sa-b) + 122px);background:#0e1530;backdrop-filter:none;-webkit-backdrop-filter:none;border-width:1.5px}
+body.m3d .hud-hint{bottom:calc(var(--sa-b) + 126px)}
+.fbtns{grid-template-columns:1.3fr 1fr .8fr}
+@media (max-width:360px){.seg button{padding:0 7px;font-size:12px}.cmdbtn em{display:none}}
 .glfail{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:rgba(5,7,15,.92);z-index:5;padding:30px}
 .glfail p{color:#a6aec4;font-size:14px}
 .boot{position:fixed;inset:0;display:none;place-items:center;z-index:2;color:#7a829a;font-size:13px;letter-spacing:.5px;pointer-events:none}
@@ -260,8 +293,8 @@ body.m3d:not(.orbit-ready) .boot{display:grid}
 </style>
 </head>
 <body>
-<div id="orbit" aria-label="3D 궤도"></div><div class="boot"><div><i></i>궤도 정렬 중</div></div>
-<div id="holo"><button class="holox" id="holox" aria-label="궤도로 돌아가기">↩ 궤도</button><main class="wrap" id="app"></main></div>
+<div id="orbit" aria-label="3D 목표의 방"></div><div class="boot"><div><i></i>사무실 불 켜는 중</div></div>
+<div id="holo"><button class="holox" id="holox" aria-label="사무실로 돌아가기">↩ 사무실</button><main class="wrap" id="app"></main></div>
 <nav class="tabs" role="tablist" aria-label="화면">
  <button data-tab="ring" class="on" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="2"/></svg>나이테</button>
  <button data-tab="race" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>레이스</button>
@@ -389,7 +422,7 @@ function actCount(g,days=30){const c=Array(8).fill(0);const from=addD(today(),-d
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let undoFn=null,tT;
-function toast(msg,undo){$('#tmsg').textContent=msg;undoFn=undo||null;$('#tundo').hidden=!undo;const t=$('#toast');t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),undo?4500:2600)}
+function toast(msg,undo){$('#tmsg').textContent=msg;undoFn=undo||null;$('#tundo').hidden=!undo;const t=$('#toast');t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),undo?6000:2600)}
 $('#tundo').onclick=()=>{if(undoFn){undoFn();undoFn=null;save();render()}$('#toast').classList.remove('on')};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 function haptic(n){try{navigator.vibrate&&navigator.vibrate(n||12)}catch(e){}}
@@ -438,9 +471,9 @@ function vaultOrb(g){const m=monthKey(VIEW),done=savedIn(m);const mon=+m.slice(5
  return `<button class="orb vault ${done?'done':''}" style="--gc:${g.c}" data-open="money" aria-label="이번 달 저축 ${done?'완료':'아직'}">
  <span class="o"><svg viewBox="0 0 70 70">${done?`<rect x="8" y="8" width="54" height="54" rx="14" fill="#facc15"/>`:`<rect x="8" y="8" width="54" height="54" rx="14" fill="rgba(250,204,21,.08)" stroke="rgba(250,204,21,.45)" stroke-width="2" stroke-dasharray="5 4"/>`}</svg><span class="e" style="${done?'filter:none':''}">${done?'🏦':'💰'}</span>${done?'<span class="tick">✓</span>':''}</span>${mon}월 저축<span class="lc">${done?'도장 완료':'월 1회'}</span></button>`}
 function vOnb(){return `<section class="card onb" style="margin-top:20px">
- <div style="font-size:54px;filter:drop-shadow(0 0 18px rgba(125,211,252,.6))">🪐</div><h2>2027, 매일 1%</h2>
+ <div style="font-size:54px;filter:drop-shadow(0 0 18px rgba(125,211,252,.6))">🏢</div><h2>2027, 매일 1%</h2>
  <p>한 해를 하나의 <b>나이테</b>로 기록해요.<br>365일 × 8개 영역, 기록할 때마다 링이 채워져요.</p>
- <ul><li>🪐 <b>행성</b>을 누르고 다이얼을 돌려 기록</li><li>⭕ 하루 ${S.set.daily}개 영역 이상이면 <b>+1%</b>, 쉬면 −1%</li><li>👻 <b>레이스</b>: 계획대로 달리는 유령과 경주</li><li>✨ <b>별자리</b>: 만다라트 64개 행동이 별로 빛나요</li><li>💌 <b>타임캡슐</b>: 12월 31일에 열리는 편지</li><li>💰 저축은 매달 1회, 월간 금고에 도장</li></ul>
+ <ul><li>📜 <b>두루마리</b>에 목표와 한 일을 적으면, 직원이 그 목표의 <b>벽</b>에 붙여요</li><li>⭕ 하루 ${S.set.daily}개 영역 이상이면 <b>+1%</b>, 쉬면 −1%</li><li>👻 <b>레이스</b>: 계획대로 달리는 유령과 경주</li><li>✨ <b>별자리</b>: 만다라트 64개 행동이 별로 빛나요</li><li>💌 <b>타임캡슐</b>: 12월 31일에 열리는 편지</li><li>💰 저축은 매달 1회, 월간 금고에 도장</li></ul>
  <p class="muted" style="font-size:13px">기록은 이 휴대폰에만 저장돼요.</p>
  <button class="big-btn" data-onb>시작하기</button></section>`}
 
@@ -802,7 +835,24 @@ document.addEventListener('change',e=>{const t=e.target;
 let lastDay=today(),rsT;
 addEventListener('resize',()=>{clearTimeout(rsT);rsT=setTimeout(()=>{if(TAB==='ring'&&!SHK)render()},200)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&today()!==lastDay){if(VIEW===lastDay)VIEW=today();lastDay=today();if(!SHK)render()}});
-/* ===== 3D mode + adapter for orbit.js ===== */
+/* ===== one-tap check (shared by 3D action bar and palette) ===== */
+function quickLog(gid){const g=G[gid];const d=today();const ex=dayLogs(d).filter(l=>l.g===gid);
+ if(g.monthly){const m=logsOf('money').find(l=>l.d.startsWith(monthKey(d)));if(m||!S.set.saveM){VIEW=d;openLog(gid);return}}
+ else if(ex.length){VIEW=d;openLog(gid,ex[ex.length-1].id);return}
+ const last=logsOf(gid).slice(-1)[0];const f={};for(const x of g.f)if(!x.opt&&x.type==null){const v=last?.f?.[x.k]??x.p?.[1];if(v!=null)f[x.k]=v}
+ if(g.monthly)f.won=S.set.saveM;
+ const k0=kr(g),v0=series().slice(-1)[0].v,a0=areasOn(d);
+ const e={id:uid(),d,g:gid,f,a:[],note:'',t:Date.now()};S.logs.push(e);save();render();haptic(15);
+ dispatchEvent(new CustomEvent('onepct:logged',{detail:{g:gid}}));
+ const k1=kr(g),v1=series().slice(-1)[0].v,pc=x=>Math.round(Math.max(0,Math.min(1,x))*100);
+ const diff=(pc(k1.pct)!==pc(k0.pct)?' · 진도 '+pc(k0.pct)+'→'+pc(k1.pct)+'%':'')+(v1.toFixed(2)!==v0.toFixed(2)?' · 지수 '+v0.toFixed(2)+'→'+v1.toFixed(2):' · 오늘 '+areasOn(d)+'/'+S.set.daily);
+ const undo=()=>{S.logs=S.logs.filter(l=>l.id!==e.id)};
+ if(a0<S.set.daily&&areasOn(d)>=S.set.daily){celebrate('#7dd3fc');toast('🔥 오늘의 1% 달성'+diff,undo)}else toast(g.e+' '+summ(g,e)+diff,undo)}
+/* scroll note from the 3D room: goal + free text. Numbers stay optional (detail sheet). */
+function addNote(gid,text){const g=G[gid];const d=today();const f={};if(g.monthly&&S.set.saveM&&!savedIn(monthKey(d)))f.won=S.set.saveM;
+ const a0=areasOn(d);const e={id:uid(),d,g:gid,f,a:[],note:String(text||'').trim().slice(0,500),t:Date.now()};S.logs.push(e);save();render();
+ if(a0<S.set.daily&&areasOn(d)>=S.set.daily)setTimeout(()=>toast('🔥 오늘의 1% 달성 · 성장 지수 '+series().slice(-1)[0].v.toFixed(2)+'배'),9000);return e}
+/* ===== 3D mode + adapter for room.js ===== */
 const CAN3D=(()=>{try{const c=document.createElement('canvas');return !!(window.WebGLRenderingContext&&(c.getContext('webgl2')||c.getContext('webgl')))}catch(e){return false}})();
 let M3D=CAN3D&&S.set.mode!=='2d';
 function openHolo(tab){document.body.classList.add('holo');setTab(tab||'race')}
@@ -811,12 +861,12 @@ function set2D(){S.set.mode='2d';save();location.reload()}
 function fallback2D(msg){M3D=false;document.body.classList.remove('m3d','holo');setTab('ring');if(msg)toast(msg)}
 $('#holox').onclick=closeHolo;
 window.APP={get S(){return S},save,GOALS,G,Y0,Y1,kr,status,leadCount,actCount,areasOn,dayLogs,logsOf,series,streak,bestStreak,savedIn,monthKey,today,fmtD,diffD,esc,toast,haptic,dayIdx,
- openLog:(g,a)=>{VIEW=today();openLog(g,null,a)},openGoal,openHolo,closeHolo,set2D,fallback2D};
+ openLog:(g,a)=>{VIEW=today();openLog(g,null,a)},editLog:id=>{const l=S.logs.find(x=>x.id===id);if(l){VIEW=l.d;openLog(l.g,l.id)}},addNote,quickLog,summ,openGoal,openHolo,closeHolo,set2D,fallback2D};
 if(M3D){document.body.classList.add('m3d');if(!S.set.onb)openHolo('ring');else render();setTimeout(()=>{if(!window.__orbitReady&&M3D)fallback2D('3D를 불러오지 못해 2D 모드로 보여요')},12000)}
 else render(true);
 if(location.protocol==='https:'&&'serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update()})}).catch(()=>{});let rl=false;const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(rl||!had||SHK)return;rl=true;location.reload()})}
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module">if(document.body.classList.contains('m3d'))import('./orbit.js').catch(e=>{console.error(e);window.APP.fallback2D('3D를 불러오지 못해 2D 모드로 보여요')});</script>
+<script type="module">if(document.body.classList.contains('m3d'))import('./room.js').catch(e=>{console.error(e);window.APP.fallback2D('3D를 불러오지 못해 2D 모드로 보여요')});</script>
 </body>
 </html>
