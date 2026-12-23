@@ -92,7 +92,12 @@ h1{font-size:26px;letter-spacing:-.6px;margin:6px 0 2px;font-weight:800}
 .mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
 .mblk{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;background:var(--line);padding:2px;border-radius:10px}
 .mc{aspect-ratio:1;border-radius:6px;background:#fff;font-size:9.5px;line-height:1.2;padding:3px 2px;display:grid;place-items:center;text-align:center;overflow:hidden;word-break:keep-all;letter-spacing:-.3px;color:#333;position:relative}
-.mc.core{font-weight:800;font-size:10px;color:#fff}
+.mc.core{font-weight:800;font-size:9px;color:#fff;line-height:1.15}
+.dl{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #f0efe9;font-size:14px;width:100%;text-align:left}
+.dl:first-of-type{border-top:0}
+.dl .dd{font-weight:800;font-size:13px;min-width:50px;color:var(--gc)}
+.dl .tx{flex:1;min-width:0}
+.dl .tx span{display:block;font-size:12px;color:var(--sub)}
 .mc.hub{font-weight:800;font-size:10px}
 .mc .cnt{position:absolute;right:2px;top:1px;font-size:8px;font-weight:800;opacity:.85}
 .legend{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);margin-top:10px;flex-wrap:wrap}
@@ -343,6 +348,7 @@ function vToday(){
    <span class="e" aria-hidden="true">${g.e}</span><span class="n">${g.n}</span><span class="s">${esc(s)}</span>
    <span class="wk" aria-hidden="true">${weekDots(g).map(([d,x])=>`<i class="${d===VIEW?'td':''}" style="${x?'background:'+g.c:''}"></i>`).join('')}</span></button>`}).join('')+`</div>`;
  h+=`<section class="card jr"><div class="ttl">✍️ 오늘의 한 줄 <small>무엇이 1% 나아졌나요?</small></div><textarea id="jn" rows="2" placeholder="예: 풀업 마지막 세트에서 1개 더 했다">${esc(S.days[VIEW]?.note||'')}</textarea></section>`;
+ if(isT)h+=deadlines();
  if(isT){const f=focusPick();if(f)h+=`<section class="card"><div class="ttl">🎯 오늘의 추천 한 수</div><button class="focus" data-actlog="${f.g.id}:${f.i}"><span class="e">${f.g.e}</span><span><b>${f.g.n}</b>: ${esc(f.why)}<br><span class="sub">추천 행동: ${esc(f.g.acts[f.i])}</span></span><span class="go">기록 ›</span></button></section>`}
  return h;
 }
@@ -369,6 +375,17 @@ function focusPick(){const t=today();let best=null;
    const why=k.need?'월 저축 목표부터 정해요.':behindLead>=1?'이번 주 선행지표('+g.lead.txt+')가 비어 있어요.':(t>=Y0&&k.exp>k.pct)?'계획선보다 조금 뒤예요. 오늘 한 번이면 따라잡기 시작!':'이번 주 리듬을 이어가요.';
    best={g,gap,why,i}}}
  return best}
+function deadlines(){const t=today();const A=id=>logsOf(id);
+ const L=[
+  {g:'jp',d:Y+'-06-30',t:'JPT 900점 (상반기)',p:kr(G.jp).big,done:maxF(A('jp'),'jpt')>=900},
+  {g:'career',d:Y+'-06-30',t:'상반기 5곳 지원',p:logsOf('career',Y0,Y+'-06-30').filter(l=>l.f?.apply).length+'/5곳',done:logsOf('career',Y0,Y+'-06-30').filter(l=>l.f?.apply).length>=5},
+  {g:'cn',d:Y+'-08-31',t:'선전 여행 전 100문장',p:fmtN(sumF(A('cn'),'phr'))+'/100',done:!!S.ms['cn.trip']},
+  {g:'swim',d:Y1,t:'수영 대회 25m 완영',p:G.swim.ms.filter(m=>S.ms['swim.'+m.id]).length+'/3 단계',done:!!S.ms['swim.race']},
+  {g:'pull',d:Y1,t:'풀업 연속 25개',p:kr(G.pull).big,done:maxF(A('pull'),'max')>=25},
+  {g:'career',d:Y1,t:'연간 10곳 지원',p:logsOf('career',Y0,Y1).filter(l=>l.f?.apply).length+'/10곳',done:logsOf('career',Y0,Y1).filter(l=>l.f?.apply).length>=10}
+ ].filter(x=>!x.done&&x.d>=t).sort((a,b)=>a.d<b.d?-1:1).slice(0,3);
+ if(!L.length)return '';
+ return '<section class="card"><div class="ttl">⏳ 다가오는 마감</div>'+L.map(x=>{const g=G[x.g];return '<button class="dl" data-goal="'+g.id+'" style="--gc:'+g.c+'"><span class="dd num">D-'+diffD(t,x.d)+'</span><span class="tx">'+g.e+' '+esc(x.t)+'<span>'+fmtS(x.d)+'까지, 지금 '+esc(x.p)+'</span></span><span class="muted">›</span></button>'}).join('')+'</section>'}
 function ringSvg(p){const r=38,c=2*Math.PI*r;return `<svg viewBox="0 0 92 92" width="92" height="92" aria-hidden="true"><circle cx="46" cy="46" r="${r}" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="8"/><circle cx="46" cy="46" r="${r}" fill="none" stroke="#7dd3fc" stroke-width="8" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c*(1-p)).toFixed(1)}" transform="rotate(-90 46 46)" style="transition:stroke-dashoffset .6s"/></svg>`}
 function spark(vals,w,h){if(vals.length<2)return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="${h/2}" x2="${w}" y2="${h/2}" stroke="rgba(255,255,255,.3)" stroke-dasharray="3 4"/></svg>`;
  const v=vals.slice(-90);const mn=Math.min(...v,1),mx=Math.max(...v,1.0001);const X=i=>i/(v.length-1)*w,Yv=x=>h-3-(x-mn)/(mx-mn)*(h-6);
