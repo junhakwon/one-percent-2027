@@ -415,9 +415,9 @@ function poseTarget(t) {
     const lt = idleT;
     if (W.sitAct === 'eat' || W.sitAct === 'eatphone' || W.sitAct === 'sigh') { const b = Math.max(0, Math.sin(t * 2.3));
       if (W.sitAct === 'eat') Object.assign(P, { lx: -.7, lex: -.8, rx: -1.0 - b * 1.05, rex: -1.1 - b * 1.0, rz: .1, hx: .18 - b * .12, sp: .12 });
-      else if (W.sitAct === 'eatphone') Object.assign(P, { lx: -1.25, lex: -1.5, lz: .3, rx: -1.0 - b * .9, rex: -1.1 - b * .9, rz: .08, hx: .3, sp: .1 });
+      else if (W.sitAct === 'eatphone') Object.assign(P, { lx: -.6, rx: -.6, lz: -1.0, rz: 1.0, lex: -1.3, rex: -1.3, hx: .42, sp: .06 });
       else Object.assign(P, { sp: -.12, hx: -.2, lx: -.4, rx: -.4, lex: -.5, rex: -.5 }); }
-    else if (idleVar === 'phone') Object.assign(P, { lx: -1.25, rx: -1.25, lex: -1.5, rex: -1.5 + Math.sin(t * 6) * .04, lz: .28, rz: -.28, hx: .4, sp: -.08, hy: .15 });
+    else if (idleVar === 'phone') { Object.assign(P, { lx: -.6, rx: -.6, lz: -1.0, rz: 1.0, lex: -1.3, rex: -1.3, hx: .42, sp: -.04 }); P.rex += Math.sin(t * 7) * .05; }
     else if (idleVar === 'stare') Object.assign(P, { sp: -.05, hx: -.05, lex: -1.0, rex: -1.0, hy: Math.sin(t * .4) * .05 });
     else if (idleVar === 'mutter') { P.lex += Math.sin(t * 31) * .06; P.rex += Math.sin(t * 27 + 1) * .06; P.hx = .05; P.hy = Math.sin(t * 2.5) * .12; }
     else if (idleVar === 'type') { P.lex += Math.sin(t * 31) * .09; P.rex += Math.sin(t * 27 + 1) * .09; P.hx = .05 + Math.sin(t * 1.3) * .03; P.hy = Math.sin(t * .7) * .06; }
@@ -444,7 +444,7 @@ function poseTarget(t) {
     else if (a === 'shake') Object.assign(P, { lx: -1.5, rx: -1.5, lex: -.1, rex: -.1, sp: .1 + Math.sin(t * 20) * .1 });
     else if (a === 'offer') Object.assign(P, { lx: -1.52, rx: -1.52, lex: -.04, rex: -.04, lz: -.07, rz: .07, sp: .04, hx: -.05 });
     else if (a === 'slap') Object.assign(P, { lx: -2.0, rx: -2.0, lex: -.05, rex: -.05, lz: -.12, rz: .12, sp: .05, hx: -.15 });
-    else if (a === 'phone') Object.assign(P, { lx: -1.25, rx: -1.25, lex: -1.5, rex: -1.5, lz: .28, rz: -.28, hx: .42 });
+    else if (a === 'phone') { Object.assign(P, { lx: -.6, rx: -.6, lz: -1.0, rz: 1.0, lex: -1.3, rex: -1.3, hx: .45 }); P.rex += Math.sin(t * 7) * .05; }
     else if (a === 'tap') Object.assign(P, { rx: -1.3, rex: -.3 + Math.abs(Math.sin(t * 9)) * .25, rz: -.15, sp: .25, hx: .3 });
     else if (a === 'laugh') Object.assign(P, { sp: -.12 + Math.sin(t * 18) * .06, hx: -.3, lx: -.6, lex: -1.3, rx: -.6, rex: -1.3 });
     else if (a === 'point') Object.assign(P, { rx: -1.5, rex: -.1, rz: -.1, hx: .05 });
@@ -677,7 +677,7 @@ const pickables = walls.flatMap(w => [w.board, w.w]);
 function pick(x, y) {
   ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
   if (ray.intersectObjects([phone, handset], true)[0]) { if (!calling && !busy && W.state === 'sit') startCall(); else if (!calling) say('지금은 바빠요! 📵', 1.2); return; }
-  for (const [g2, kind] of [[coolerG, 'cooler'], [vendG, 'vend'], [coffeeG, 'coffee']]) if (ray.intersectObject(g2, true)[0]) { errand(kind).then(ok => { if (!ok) say('지금은 못 가요! 😵', 1.2); }); return; }
+  for (const [g2, kind] of [[coolerG, 'cooler'], [vendG, 'vend'], [coffeeG, 'coffee'], [sodaG, 'soda']]) if (ray.intersectObject(g2, true)[0]) { errand(kind).then(ok => { if (!ok) say('지금은 못 가요! 😵', 1.2); }); return; }
   const hw = ray.intersectObject(W.root, true)[0];
   const h = ray.intersectObjects(pickables, false).find(h => walls[h.object.userData.wall].cut < .5);
   if (hw && (!h || hw.distance < h.distance)) { if (!busy) say(['일하는 중이에요… 😤', '마감이 내일이라고요?!', '두루마리 언제 와요?', '엑셀이 또 멈췄어…'][Math.floor(Math.random() * 4)], 1.6); return; }
@@ -853,9 +853,13 @@ function frame(now) {
 const bPhone = $('#bPhone');
 const phone = new THREE.Group(); desk.add(phone); phone.position.set(-.72, .775, -.36); phone.rotation.y = Math.atan2(.72, 1.02); // keypad faces the worker's seat
 const phM = M(0x1f2937, { roughness: .35 });
-mesh(new THREE.BoxGeometry(.24, .06, .19), phM, phone, 0, .03, 0);
-mesh(new THREE.BoxGeometry(.1, .005, .08), M(0x9ca3af), phone, .05, .062, .03, false);
-const phLed = mesh(new THREE.SphereGeometry(.013, 8, 6), new THREE.MeshStandardMaterial({ color: 0x14532d, emissive: 0x22c55e, emissiveIntensity: 0 }), phone, -.09, .066, .07, false);
+mesh(new THREE.BoxGeometry(.26, .045, .21), phM, phone, 0, .0225, 0);
+{ const kp = new THREE.Group(); phone.add(kp); kp.position.set(.045, .055, .0); kp.rotation.x = .28; // keypad slopes toward the worker
+  mesh(new THREE.BoxGeometry(.15, .03, .19), phM, kp, 0, 0, 0);
+  mesh(new THREE.PlaneGeometry(.13, .17), new THREE.MeshBasicMaterial({ toneMapped: false, map: canvasTex(130, 170, (x, w, h) => { x.fillStyle = '#1f2937'; x.fillRect(0, 0, w, h); x.fillStyle = '#a7f3d0'; x.fillRect(12, 8, 106, 30); x.fillStyle = '#065f46'; x.font = '700 13px ui-monospace,monospace'; x.fillText('LINE 1  10:42', 18, 28);
+    for (let i = 0; i < 12; i++) { const bx = 18 + (i % 3) * 34, by = 50 + Math.floor(i / 3) * 28; x.fillStyle = '#e5e7eb'; x.fillRect(bx, by, 26, 20); x.fillStyle = '#111827'; x.font = '800 13px sans-serif'; x.textAlign = 'center'; x.fillText('123456789*0#'[i], bx + 13, by + 15); x.textAlign = 'left'; } }) }), kp, 0, .0155, 0, false).rotation.x = -Math.PI / 2; }
+mesh(new THREE.BoxGeometry(.075, .03, .21), M(0x111827, { roughness: .35 }), phone, -.085, .055, 0); // cradle
+const phLed = mesh(new THREE.SphereGeometry(.011, 8, 6), new THREE.MeshStandardMaterial({ color: 0x14532d, emissive: 0x22c55e, emissiveIntensity: 0 }), phone, .1, .05, .1, false);
 const handset = new THREE.Group(); scene.add(handset);
 mesh(new THREE.BoxGeometry(.2, .035, .045), phM, handset, 0, 0, 0);
 for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(.055, .05, .06), phM, handset, s * .09, -.012, 0);
@@ -886,19 +890,35 @@ function callPose(P, t) {
   const m = W.call;
   if (m === 'pick') { Object.assign(P, { lx: -1.1, ly: -.1, lz: .15, lex: -1.0 }); return; }
   // handset at the cheek: upper arm forward at shoulder height, forearm folded up (solved so the hand lands by the ear)
-  Object.assign(P, { lx: -1.72, ly: -.2, lz: -.12, lex: -2.28, hz: -.06 });
+  Object.assign(P, { lx: -2.2, ly: -.2, lz: -.1, lex: -2.0, hz: -.06 });
   if (m === 'love') { P.sp = -.1; P.hy = Math.sin(t * 1.5) * .22; P.hz = -.28; P.rx = -.45; P.rex = -1.5 + Math.sin(t * 3) * .2; }
   else if (m === 'boss') { P.sp = .3; P.hx = .25 + Math.sin(t * 7) * .15; }
   else if (m === 'bow') { const b = Math.max(0, Math.sin(t * 3.2)); P.sp = .12 + b * .6; P.hx = .2 + b * .2; P.rx = -.25; P.rex = -.35; }
   else if (m === 'phish') { P.hx = -.05; P.hy = Math.sin(t * .8) * .15; P.sp = .05; }
   else if (m === 'prank') { P.hy = Math.sin(t * 9) * .3; P.hx = .05; }
 }
+const cradleTurn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
+const cordA = new THREE.Vector3(), cordB = new THREE.Vector3(), cordLastA = new THREE.Vector3(), cordLastB = new THREE.Vector3(1e3, 0, 0), cordPts = [], cordN = new THREE.Vector3(), cordS = new THREE.Vector3();
+const coil = new THREE.Mesh(new THREE.BufferGeometry(), M(0x111827, { roughness: .6 })); scene.add(coil); coil.frustumCulled = false; scene.remove(cord);
+function buildCord(onE) {
+  const a = cordA, b = cordB, len = a.distanceTo(b), N = 70; cordPts.length = 0;
+  const mid = a.clone().add(b).multiplyScalar(.5); mid.y += onE ? -Math.min(.12, len * .2) : .03;
+  for (let i = 0; i <= N; i++) { const k = i / N, p = new THREE.Vector3().copy(a).multiplyScalar((1 - k) * (1 - k)).addScaledVector(mid, 2 * (1 - k) * k).addScaledVector(b, k * k);
+    if (Math.abs(p.x) < 1.07 && p.z > -.82 && p.z < .22) p.y = Math.max(p.y, .79); // never through the desk top
+    cordPts.push(p); }
+  // coil: wrap a tight helix around the path
+  const out = []; for (let i = 0; i < cordPts.length; i++) { const p = cordPts[i], q = cordPts[Math.min(i + 1, cordPts.length - 1)], r = cordPts[Math.max(i - 1, 0)];
+    cordN.subVectors(q, r).normalize(); cordS.crossVectors(cordN, UP); if (cordS.lengthSq() < 1e-4) cordS.set(1, 0, 0); cordS.normalize(); const up2 = new THREE.Vector3().crossVectors(cordS, cordN);
+    const k = i / N, rr = k < .06 || k > .94 ? 0 : .008, ang = k * TAU * (onE ? 22 : 10);
+    out.push(p.clone().addScaledVector(cordS, Math.cos(ang) * rr).addScaledVector(up2, Math.sin(ang) * rr)); }
+  coil.geometry.dispose(); coil.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(out), N * 3, .0035, 5, false); }
 function phoneTick(dt, t) {
-  phone.updateWorldMatrix(true, false); cradle.set(-.02, .085, -.02).applyMatrix4(phone.matrixWorld); phone.getWorldQuaternion(cradleQ);
+  phone.updateWorldMatrix(true, false); cradle.set(-.085, .085, 0).applyMatrix4(phone.matrixWorld); phone.getWorldQuaternion(cradleQ); cradleQ.multiply(cradleTurn);
   if (onEar) { W.L.hand.getWorldPosition(handset.position); W.head.getWorldQuaternion(handset.quaternion); handset.quaternion.multiply(qEar); }
   else { handset.position.copy(cradle); handset.quaternion.copy(cradleQ); if (ringing && !REDUCE) { handset.position.y += Math.abs(Math.sin(t * 40)) * .015; handset.rotateZ(Math.sin(t * 55) * .07); } }
-  tmp.set(-.1, .04, -.07).applyMatrix4(phone.matrixWorld);
-  const a = cord.geometry.attributes.position; for (let i = 0; i < CN; i++) { const k = i / (CN - 1); tmp3.lerpVectors(tmp, handset.position, k); tmp3.y -= Math.sin(k * Math.PI) * (onEar ? .28 : .03); a.setXYZ(i, tmp3.x, tmp3.y, tmp3.z); } a.needsUpdate = true;
+  cordA.set(-.12, .02, .1).applyMatrix4(phone.matrixWorld);                       // jack on the base's front-left corner
+  handset.updateMatrixWorld(true); cordB.set(-.1, -.012, 0).applyMatrix4(handset.matrixWorld); // mouthpiece end of the handset
+  if (cordA.distanceToSquared(cordLastA) > 1e-6 || cordB.distanceToSquared(cordLastB) > 1e-6) { cordLastA.copy(cordA); cordLastB.copy(cordB); buildCord(onEar); }
   phLed.material.emissiveIntensity = ringing ? (Math.sin(t * 16) > 0 ? 2.2 : 0) : .25;
   if (!calling && !busy && W.state === 'sit' && scrollEl.hidden) { callT -= dt; if (callT <= 0) startCall(); }
   if (ringing) { phone.getWorldPosition(tmp); tmp.y += .4; placeEl(bPhone, proj(tmp), 1); } else bPhone.style.opacity = 0;
@@ -1380,9 +1400,38 @@ const can = new THREE.Group(); scene.add(can); can.visible = false;
 const canM = M(0xdc2626, { roughness: .3, metalness: .5 });
 mesh(new THREE.CylinderGeometry(.033, .033, .12, 16), canM, can, 0, 0, 0); mesh(new THREE.CylinderGeometry(.03, .033, .012, 16), M(0xd1d5db, { metalness: .8, roughness: .2 }), can, 0, .066, 0);
 // smartphone (held in both hands)
-const smart = new THREE.Group(); scene.add(smart); smart.visible = false;
-mesh(new THREE.BoxGeometry(.075, .15, .01), M(0x111827, { roughness: .3 }), smart, 0, 0, 0);
-mesh(new THREE.PlaneGeometry(.065, .135), new THREE.MeshBasicMaterial({ toneMapped: false, map: canvasTex(65, 135, (x, w, h) => { x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); for (let i = 0; i < 5; i++) { x.fillStyle = ['#f472b6', '#60a5fa', '#fbbf24', '#34d399', '#a78bfa'][i]; x.fillRect(4, 4 + i * 26, w - 8, 18); } }) }), smart, 0, 0, .006, false);
+function makeSmart(caseC) { const g = new THREE.Group(); scene.add(g); g.visible = false;
+  mesh(new THREE.BoxGeometry(.078, .155, .011), M(caseC, { roughness: .35 }), g, 0, 0, 0, false);
+  const tex = canvasTex(96, 192, () => { }); g.userData.ctx = tex.image.getContext('2d'); g.userData.tex = tex; g.userData.app = 0; g.userData.t = Math.random() * 10;
+  mesh(new THREE.PlaneGeometry(.07, .142), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }), g, 0, 0, .0062, false);
+  return g; }
+const smart = makeSmart(0x111827), smartI = makeSmart(0xf472b6);
+const POSTS = ['#f472b6', '#60a5fa', '#fbbf24', '#34d399', '#a78bfa', '#fb923c'];
+function cat(x, cx, cy, r, t) { x.fillStyle = '#f59e0b'; x.beginPath(); x.arc(cx, cy, r, 0, TAU); x.fill(); x.beginPath(); x.moveTo(cx - r * .9, cy - r * .3); x.lineTo(cx - r * .7, cy - r * 1.3); x.lineTo(cx - r * .2, cy - r * .85); x.fill(); x.beginPath(); x.moveTo(cx + r * .9, cy - r * .3); x.lineTo(cx + r * .7, cy - r * 1.3); x.lineTo(cx + r * .2, cy - r * .85); x.fill();
+  x.fillStyle = '#111'; const bl = (t % 3) < .15 ? .15 : 1; x.beginPath(); x.ellipse(cx - r * .35, cy - r * .1, r * .1, r * .14 * bl, 0, 0, TAU); x.ellipse(cx + r * .35, cy - r * .1, r * .1, r * .14 * bl, 0, 0, TAU); x.fill();
+  x.fillStyle = '#f472b6'; x.beginPath(); x.arc(cx, cy + r * .15, r * .09, 0, TAU); x.fill(); x.strokeStyle = '#111'; x.lineWidth = 1.5; x.beginPath(); x.arc(cx - r * .12, cy + r * .28, r * .12, 0, Math.PI); x.arc(cx + r * .12, cy + r * .28, r * .12, 0, Math.PI); x.stroke(); }
+function drawPhone(g, dt) { const u = g.userData; u.t += dt; const x = u.ctx, w = 96, h = 192, t = u.t; if ((u.app = Math.floor(t / 6) % 3) < 0) return;
+  if (u.app === 0) { // feed: posts scroll up
+    x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); const off = (t * 22) % 112;
+    for (let i = 0; i < 3; i++) { const y = 22 + i * 112 - off; x.fillStyle = '#e5e7eb'; x.beginPath(); x.arc(10, y + 6, 5, 0, TAU); x.fill(); x.fillStyle = '#111'; x.fillRect(19, y + 3, 30, 5);
+      const c = POSTS[(i + Math.floor(t * 22 / 112)) % POSTS.length]; x.fillStyle = c; x.fillRect(0, y + 14, w, 72); if ((i + Math.floor(t * 22 / 112)) % 3 === 1) cat(x, w / 2, y + 52, 20, t);
+      x.fillStyle = '#ef4444'; x.font = '16px sans-serif'; x.fillText('♥', 4, y + 102); x.fillStyle = '#111'; x.fillText('💬', 22, y + 102); }
+    x.fillStyle = '#fff'; x.fillRect(0, 0, w, 18); const gr = x.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#f59e0b'); gr.addColorStop(.5, '#ec4899'); gr.addColorStop(1, '#8b5cf6'); x.fillStyle = gr; x.font = 'italic 900 13px serif'; x.fillText('Instaglam', 5, 14); }
+  else if (u.app === 1) { // short-form video: a dancing blob, hearts floating up
+    const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#1e1b4b'); gr.addColorStop(1, '#be185d'); x.fillStyle = gr; x.fillRect(0, 0, w, h);
+    const b = Math.sin(t * 8); x.fillStyle = '#fde047'; x.beginPath(); x.ellipse(w / 2 + b * 8, 96 + Math.abs(b) * -10, 22, 28 - Math.abs(b) * 4, b * .3, 0, TAU); x.fill();
+    x.fillStyle = '#111'; x.beginPath(); x.arc(w / 2 + b * 8 - 8, 88, 3, 0, TAU); x.arc(w / 2 + b * 8 + 8, 88, 3, 0, TAU); x.fill();
+    x.fillStyle = '#ef4444'; x.font = '14px sans-serif'; for (let i = 0; i < 5; i++) { const k = (t * .7 + i / 5) % 1; x.globalAlpha = 1 - k; x.fillText('♥', 74 + Math.sin(k * 9 + i) * 6, 170 - k * 120); } x.globalAlpha = 1;
+    x.fillStyle = '#fff'; x.font = '800 10px sans-serif'; x.fillText('Reels', 6, 14); x.fillText('♥ 12.4K', 58, 186); x.fillRect(0, h - 3, w * ((t % 6) / 6), 3); }
+  else { // video site: a funny cat clip, title, progress
+    x.fillStyle = '#0f0f0f'; x.fillRect(0, 0, w, h); x.fillStyle = '#ff0000'; x.fillRect(4, 4, 16, 11); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(10, 6.5); x.lineTo(16, 9.5); x.lineTo(10, 12.5); x.fill(); x.font = '800 9px sans-serif'; x.fillText('TubeYou', 23, 13);
+    x.fillStyle = '#7dd3fc'; x.fillRect(0, 22, w, 56); x.fillStyle = '#a3e635'; x.fillRect(0, 66, w, 12); const jump = Math.max(0, Math.sin(t * 3)) * 14; cat(x, 30 + (t * 14) % 40, 54 - jump, 13, t);
+    x.fillStyle = '#ef4444'; x.fillRect(0, 78, w * ((t % 6) / 6), 2); x.fillStyle = '#fff'; x.font = '700 8px sans-serif'; x.fillText('고양이 점프 실패 모음 😹', 4, 92); x.fillStyle = '#9ca3af'; x.fillText('조회수 380만회', 4, 103);
+    for (let i = 0; i < 3; i++) { x.fillStyle = POSTS[i + 2]; x.fillRect(4, 112 + i * 26, 34, 20); x.fillStyle = '#d1d5db'; x.fillRect(42, 114 + i * 26, 46, 4); x.fillRect(42, 122 + i * 26, 30, 4); } }
+  u.tex.needsUpdate = true; }
+function holdSmart(g, L, R, head, dt) { // sits on the hands, tilted toward the face
+  L.getWorldPosition(tmp); R.getWorldPosition(tmp2); g.position.copy(tmp).add(tmp2).multiplyScalar(.5); head.getWorldPosition(tmp3); tmp3.y += .2;
+  g.position.y += .045; g.lookAt(tmp3); g.visible = true; if ((g.userData.fr = (g.userData.fr || 0) + dt) > .1) { drawPhone(g, g.userData.fr); g.userData.fr = 0; } }
 
 // microwave meals on the real clock: heat 20 min, eat 40 min (8–9, 12–13, 18–19)
 const meal = { force: null, key: '', stage: 'none', on: false, hour: 12, running: false };
@@ -1435,10 +1484,11 @@ async function mealRun() {
       W.yawT = Math.PI; await wait(.25);
       if (meal.stage === 'hand') { heldR = null; bento.position.set(TABLE[0], .765, TABLE[1] + .2); bento.rotation.set(0, 0, 0); meal.stage = 'table'; }
       W.arms = null; W.state = 'sit'; W.sitAct = 'eat';
+      if (intern.here && !intern.meal && !inter.on && intern.where === 'desk') internMeal();
       const EAT_LINES = [['eat', '잘 먹겠습니다 🙏'], ['eat', '냠냠… 역시 데운 밥이 최고 😋'], ['phone', '밥 먹을 땐 유튜브지 📱'], ['eat', '오늘 반찬 괜찮네?'], ['sigh', '오후 회의 생각하니 체할 것 같다… 😮‍💨'], ['eat', '천천히 먹자, 일은 안 도망가'], ['phone', '(먹방 보면서 먹방 중) 🍜'], ['sigh', '이 시간이 제일 행복해… 🥹']];
       let m = 0;
       while (mealPhase()) {
-        const [act, ln] = EAT_LINES[m++ % EAT_LINES.length]; say(ln, 2);
+        const [act, ln] = EAT_LINES[m++ % EAT_LINES.length]; if (!intern.meal) say(ln, 2);
         W.sitAct = act === 'phone' ? 'eatphone' : act === 'sigh' ? 'sigh' : 'eat'; W.smart = act === 'phone';
         if (!(await holdFor(act === 'phone' ? 10 : 7))) return;
       }
@@ -1460,13 +1510,14 @@ function mealTick(dt, t) {
   const ph = mealPhase();
   if (ph && !meal.on && !away && !busy && !calling && !introOn && W.state === 'sit' && scrollEl.hidden && !queue.length && meal.stage !== 'done') mealRun();
   if (!ph && meal.stage === 'done') meal.stage = 'none';
-  const on = meal.running && ph === 'heat' && meal.stage === 'in';
+  const on = (meal.running && ph === 'heat' && meal.stage === 'in') || intern.heating;
   if (on) turn.rotation.y += dt * 1.6;
   mwInLight.emissiveIntensity = mwGlass.material.emissiveIntensity = on ? .9 + Math.sin(t * 9) * .05 : 0;
-  if ((mwT -= dt) < 0) { mwT = .5; if (on) { const s = heatLeft(); drawLcd(`${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`, true); } else { const d = new Date(); drawLcd(`${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`, false); } }
+  if ((mwT -= dt) < 0) { mwT = .5; if (on) { const s = intern.heating ? Math.max(0, Math.ceil(intern.heatLeft)) : heatLeft(); drawLcd(`${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`, true); } else { const d = new Date(); drawLcd(`${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`, false); } }
   const hot = bento.visible && (meal.stage === 'table' || meal.stage === 'hand');
   bentoSteam.forEach((s, i) => { const k = (t * .4 + i / 3) % 1; s.visible = hot; if (hot) { bento.getWorldPosition(tmp); s.position.set(tmp.x + Math.sin(t * 2 + i) * .03, tmp.y + .08 + k * .3, tmp.z); s.material.opacity = .3 * (1 - k); s.scale.setScalar(.6 + k * 1.5); } });
-  if (W.smart) { handsMid(smart.position); W.head.getWorldPosition(tmp); smart.lookAt(tmp); smart.visible = true; } else smart.visible = false;
+  if (W.smart) holdSmart(smart, W.L.hand, W.R.hand, W.head, dt); else smart.visible = false;
+  if (intern.here && intern.pose === 'phone') holdSmart(smartI, I.L.hand, I.R.hand, I.head, dt); else smartI.visible = false;
   if (can.visible && heldR !== can) can.visible = false;
 }
 async function sodaErrand() {
@@ -1481,7 +1532,7 @@ async function sodaErrand() {
 
 // the intern: sits a little away, mostly napping or doing anything but work
 const INT_DESK = [3.15, .3], INT_SEAT = [3.15, 1.06], INT_STAND = [2.42, 1.12];
-const intern = { here: hash(A.today() + 'intern') % 10 < 4, act: 'nap', actT: 4, x: INT_SEAT[0], z: INT_SEAT[1], yaw: Math.PI, yawT: Math.PI, pose: null, blink: 0, blinkT: 2 };
+const intern = { here: hash(A.today() + 'intern') % 10 < 4, where: 'desk', state: 'sit', walking: false, ph: 0, meal: false, atTable: false, heating: false, heatLeft: 0, act: 'nap', actT: 4, x: INT_SEAT[0], z: INT_SEAT[1], yaw: Math.PI, yawT: Math.PI, pose: null, blink: 0, blinkT: 2 };
 const bIntern = document.createElement('div'); bIntern.className = 'bub'; bIntern.id = 'bIntern'; bWork.parentNode.appendChild(bIntern);
 let sayIT = 0; function sayI(txt, dur = 1.6) { sayIT = dur; bIntern.textContent = '🧑‍🎓 ' + txt; }
 const intG = new THREE.Group(); scene.add(intG); intG.position.set(INT_DESK[0], 0, INT_DESK[1]);
@@ -1552,8 +1603,16 @@ async function throwPlane() { if (!intern.here || intern.act !== 'plane' || inte
   sayI('…추락했다 😅', 1.2); await wait(6); plane.visible = false; }
 function internPose(dt, t) {
   const P = { py: .55, sp: .04, hx: 0, hy: 0, lx: -.6, lz: .05, lex: -.9, rx: -.6, rz: -.05, rex: -.9, hl: -1.5, hr: -1.5, kl: 1.5, kr: 1.5 };
-  const a = intern.pose || intern.act;
-  if (a === 'nap') { Object.assign(P, { sp: .78 + Math.sin(t * 1.4) * .025, hx: .55, lx: -1.3, rx: -1.3, lex: -1.95, rex: -1.95, lz: .55, rz: -.55 }); }
+  const a = intern.pose || (intern.where === 'desk' ? intern.act : null);
+  if (intern.state === 'stand') { Object.assign(P, { py: .92, sp: 0, lx: .05, rx: .05, lz: .06, rz: -.06, lex: -.12, rex: -.12, hl: 0, hr: 0, kl: 0, kr: 0 });
+    if (intern.walking) { const w = Math.sin(intern.ph); P.hl = w * .55; P.hr = -w * .55; P.kl = Math.max(0, -w) * .85 + .05; P.kr = Math.max(0, w) * .85 + .05; P.py = .92 - Math.abs(Math.cos(intern.ph)) * .025; P.lx = -w * .45; P.rx = w * .45; } }
+  if (a === 'stoop') Object.assign(P, { rx: -1.0, rex: -.2, lx: -1.0, lex: -.2, sp: .75, hx: .3 });
+  else if (a === 'carry') Object.assign(P, { lx: -1.0, rx: -1.0, lex: -.85, rex: -.85, lz: -.2, rz: .2 });
+  else if (a === 'drink') Object.assign(P, { rx: -2.0, rex: -2.15, rz: .12, hx: -.35, sp: -.05 });
+  else if (a === 'can') Object.assign(P, { rx: -.95, rex: -.85, rz: .08 });
+  else if (a === 'phone') { Object.assign(P, { lx: -.6, rx: -.6, lz: -1.0, rz: 1.0, lex: -1.3, rex: -1.3, hx: .45 }); P.rex += Math.sin(t * 7) * .05; }
+  else if (a === 'eat') { const b = Math.max(0, Math.sin(t * 2.6 + 1)); Object.assign(P, { lx: -.7, lex: -.8, rx: -1.0 - b * 1.05, rex: -1.1 - b * 1.0, rz: .1, hx: .18 - b * .12, sp: .12 }); }
+  else if (a === 'nap') { Object.assign(P, { sp: .78 + Math.sin(t * 1.4) * .025, hx: .55, lx: -1.3, rx: -1.3, lex: -1.95, rex: -1.95, lz: .55, rz: -.55 }); }
   else if (a === 'game') Object.assign(P, { lx: -1.2, rx: -1.2, lex: -1.35 + Math.sin(t * 22) * .05, rex: -1.35 + Math.sin(t * 19) * .05, lz: .28, rz: -.28, hx: .35 });
   else if (a === 'snack') { const b = Math.max(0, Math.sin(t * 2.4)); Object.assign(P, { rx: -1.0 - b * 1.0, rex: -1.0 - b * 1.1, rz: .1, lx: -1.0, lex: -1.0, lz: .2, hx: .1 - b * .1 }); }
   else if (a === 'video') Object.assign(P, { sp: -.2 + (Math.sin(t * 13) > .6 ? .06 : 0), lx: -2.9, rx: -2.9, lex: -2.3, rex: -2.3, lz: .65, rz: -.65, hx: -.05 });
@@ -1574,7 +1633,7 @@ function internPose(dt, t) {
   I.L.sh.rotation.set(iCur.lx, 0, iCur.lz); I.L.el.rotation.x = iCur.lex; I.R.sh.rotation.set(iCur.rx, 0, iCur.rz); I.R.el.rotation.x = iCur.rex;
   I.LL.hip.rotation.x = iCur.hl; I.LR.hip.rotation.x = iCur.hr; I.LL.kn.rotation.x = iCur.kl; I.LR.kn.rotation.x = iCur.kr;
   if (a === 'spin') intern.yaw += dt * 7; else { let dy = intern.yawT - intern.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); intern.yaw += dy * (1 - Math.exp(-dt * 8)); }
-  I.root.position.set(intern.x, 0, intern.z); I.root.rotation.y = intern.yaw; iChair.userData.seat.rotation.y = intern.yaw - Math.PI;
+  I.root.position.set(intern.x, 0, intern.z); I.root.rotation.y = intern.yaw; if (intern.where === 'desk') iChair.userData.seat.rotation.y = intern.yaw - Math.PI;
   if ((intern.blinkT -= dt) < 0) { intern.blink = .13; intern.blinkT = 2 + Math.random() * 3; } intern.blink -= dt;
   const shut = a === 'nap' || intern.blink > 0; I.eyes.forEach(e => e.scale.y = shut ? .15 : 1);
   I.mouth.rotation.z = a === 'sad' || a === 'bow' ? 0 : Math.PI;
@@ -1593,13 +1652,13 @@ const ASSIGN = [['인턴, 금요일까지 시장 조사 정리해 줄 수 있지
 async function walkToIntern() { W.state = 'stand'; await wait(.45); await walk([HUB, [.55, 1.3], INT_STAND]); W.yawT = Math.atan2(intern.x - W.x, intern.z - W.z); intern.yawT = Math.atan2(W.x - intern.x, W.z - intern.z); await wait(.3); }
 async function talkSeq(lines, wPose, iPose) { for (let i = 0; i < lines.length; i++) { if (i % 2 === 0) { W.arms = wPose ? wPose(i) : null; say(lines[i], 2); } else { intern.pose = iPose ? iPose(i) : 'listen'; sayI(lines[i], 2); } await wait(2.1); } }
 async function interact(kind) {
-  if (inter.on || away || busy || calling || !intern.here) return;
+  if (inter.on || away || busy || calling || !intern.here || intern.meal || intern.where !== 'desk') return;
   inter.on = true; away = true; idleVar = 'type'; idleT = 0;
   const act0 = intern.act;
   try {
     if (kind === 'paper') { W.state = 'stand'; await wait(.4); W.yawT = Math.PI; W.arms = 'reach'; await wait(.5); paperSheet.visible = true; W.carryPaper = true; W.arms = 'offer'; say('이거 좀 맡겨야겠다 📄', 1.3); await wait(.4); }
     await walkToIntern();
-    if (act0 === 'nap' && kind !== 'paper') kind = 'wake';
+    if (act0 === 'nap' && kind !== 'paper' && kind !== 'soda') kind = 'wake';
     intern.act = 'listen';
     if (kind === 'wake') { W.arms = 'tap'; say('인턴…? 인턴!!', 1.4); await wait(1.4); intern.pose = 'jolt'; sayI('안 잤습니다!!! 😳', 1.6); await wait(1.7); intern.pose = 'listen'; W.arms = null; say('…침이나 닦아 😑', 1.6); await wait(1.8); sayI('넵… (쓱쓱) 🫠', 1.4); await wait(1.5); }
     else if (kind === 'joke') { const j = JOKES[Math.floor(Math.random() * JOKES.length)]; await talkSeq(j, i => i === 2 ? 'laugh' : null, i => i === 3 ? 'laugh' : 'listen'); }
@@ -1622,23 +1681,104 @@ async function interact(kind) {
       sayI(['넵! …근데 복사기가 어디 있죠? 😅', '스캔… 넵! (스캔 어떻게 하더라)', '넵!! 다녀오겠습니다 🫡'][Math.floor(Math.random() * 3)], 2); await wait(2.2);
       say('…따라와, 알려 줄게 😮‍💨', 1.6); await wait(1.7);
     }
+    else if (kind === 'soda') {
+      if (act0 === 'nap') { intern.pose = 'jolt'; sayI('네?! 안 잤어요!! 😳', 1.4); await wait(1.4); }
+      say(['인턴, 음료수 한 잔 할래? 내가 쏜다 🥤', '잠 깨러 가자. 음료수 사 줄게 🥤', '5분만 쉬었다 하자, 따라와 🥤'][Math.floor(Math.random() * 3)], 2); intern.pose = 'cheer'; await wait(1.6);
+      sayI(['오 진짜요?! 감사합니다 🥹', '선배님 최고!! 😆', '저 콜라요 콜라!! 🥤'][Math.floor(Math.random() * 3)], 1.6); await wait(1.2);
+      intern.pose = null; intern.where = 'away'; intern.state = 'stand'; await wait(.35);
+      const iw = walkI([[2.4, 1.7], [.1, 2.05], [-2.42, 2.45]]);
+      await walk([[.1, 1.75], SODA_AT]); W.yawT = -Math.PI / 2; await iw; intern.yawT = Math.atan2(W.x - intern.x, W.z - intern.z);
+      for (let n = 0; n < 2; n++) { W.arms = 'poke'; sfx.coin(); await wait(.8); W.arms = null; if (alarmOn()) noise(.45, 600, 150, .1); await wait(.3); sfx.thunk(); W.arms = 'stoop'; await wait(.5); }
+      const i2 = Math.floor(Math.random() * SODA.length); can2M.color.set(SODA[i2][1]); canM.color.set(SODA[(i2 + 2) % SODA.length][1]);
+      can2.visible = true; can2.position.copy(handsMid(tmp)); W.arms = 'offer'; W.yawT = Math.atan2(intern.x - W.x, intern.z - W.z); await wait(.4);
+      intern.pose = 'take'; await wait(.5); heldI = can2; intern.pose = 'can'; can.visible = true; heldR = can; W.arms = 'mug'; if (alarmOn()) noise(.35, 5000, 2500, .08); say('치익— 건배 🥤', 1.2); sayI('건배! 🥂', 1.2); await wait(1.3);
+      const CHAT = [['요즘 회사 생활 어때? 할 만해?', '솔직히… 엑셀이 제일 무서워요 😅'], ['주말에 뭐 해?', '그냥 집에서 누워 있으려고요 🛌', '…그게 최고지 👍'], ['처음엔 다 어려워. 천천히 해도 돼', '감사합니다 선배님… 🥹'], ['인턴 끝나면 뭐 하고 싶어?', '선배님처럼 일 잘하는 사람이요! (진심)', '…아부는 커피로 받는다 😏'], ['퇴근하고 뭐 해?', '헬스장 등록했어요! 이번 달 3번 갔어요 💪', 'ㅋㅋ 나랑 똑같네']];
+      const chat = [...CHAT].sort(() => Math.random() - .5).slice(0, 2);
+      for (const c of chat) for (let i = 0; i < c.length; i++) { if (i % 2 === 0) { W.arms = i ? 'laugh' : 'drink'; say(c[i], 2); } else { intern.pose = 'drink'; sayI(c[i], 2.1); } await wait(2.2); W.arms = 'mug'; intern.pose = 'can'; }
+      say('자, 이제 다시 일하자! 💪', 1.6); sayI('넵! 충전 완료 🔋', 1.6); await wait(1.4);
+      W.arms = 'mug'; intern.pose = null;
+      const back = walkI([[.1, 2.05], [2.4, 1.7], INT_SEAT]).then(() => { heldI = null; can2.visible = false; intern.state = 'sit'; intern.where = 'desk'; intern.yawT = Math.PI; });
+      await walk([[.1, 1.75], [.55, 1.3]]); heldR = null; can.visible = false; W.arms = null; await back;
+    }
     else if (kind === 'assign') { const s = ASSIGN[Math.floor(Math.random() * ASSIGN.length)]; await talkSeq(s, i => i === 0 ? 'point' : null, () => 'listen'); }
     else if (kind === 'scold') { const s = SCOLD[Math.floor(Math.random() * SCOLD.length)]; await talkSeq(s, i => i === 4 ? null : 'scold', i => i === 3 ? 'bow' : 'sad'); }
     W.arms = null; intern.pose = null; intern.yawT = Math.PI; intern.act = act0 === 'nap' ? 'doodle' : act0; drawLaptop(IACTS[intern.act][1]);
     await walk([[.55, 1.3], HUB, SEAT]); W.yawT = Math.PI; await wait(.2); W.state = 'sit'; W.arms = null; idleVar = 'type'; idleT = 0;
   } catch (e) { console.error(e); }
+  if (intern.where !== 'desk') { intern.x = INT_SEAT[0]; intern.z = INT_SEAT[1]; intern.state = 'sit'; intern.where = 'desk'; intern.walking = false; heldI = null; can2.visible = false; }
   if (paperSheet.visible && !W.carryPaper) setTimeout(() => paperSheet.visible = false, 30000);
   W.carryPaper = false; W.rpsShake = false; intern.pose = null; inter.on = false; away = false; inter.T = 60 + Math.random() * 70; errandT = Math.max(errandT, 25);
 }
 function internTick(dt, t) {
   const vis = intern.here; I.root.visible = vis; if (!vis) { bIntern.style.opacity = 0; zzz.forEach(z => z.visible = false); return; }
-  if (!inter.on && (intern.actT -= dt) < 0) setIAct(ILIST[iN++ % ILIST.length]);
+  if (!inter.on && intern.where === 'desk' && (intern.actT -= dt) < 0) setIAct(ILIST[iN++ % ILIST.length]);
+  if (heldI) { I.R.hand.getWorldPosition(heldI.position); heldI.rotation.y = intern.yaw; }
   internPose(dt, t);
   const napping = (intern.pose || intern.act) === 'nap';
   zzz.forEach((z, i) => { const k = (t * .35 + i / 3) % 1; z.visible = napping; if (napping) { I.head.getWorldPosition(tmp); z.position.set(tmp.x + .15 + k * .25, tmp.y + .25 + k * .45, tmp.z); z.lookAt(camera.position); z.material.opacity = 1 - k; z.scale.setScalar(.6 + k); } });
   if (sayIT > 0) { sayIT -= dt * SPEED; I.head.getWorldPosition(tmp); tmp.y += .55; placeEl(bIntern, proj(tmp), Math.min(1, sayIT * 3)); } else bIntern.style.opacity = 0;
   if (W.carryPaper) { handsMid(paperSheet.position); paperSheet.rotation.set(-1.2, W.yaw, 0); }
-  if (!inter.on && !away && !busy && !calling && !introOn && W.state === 'sit' && scrollEl.hidden && !mealPhase()) { inter.T -= dt; if (inter.T <= 0) interact(intern.act === 'nap' && Math.random() < .55 ? 'wake' : ['joke', 'rps', 'paper', 'assign', 'scold'][Math.floor(Math.random() * 5)]); }
+  if (!inter.on && !away && !busy && !calling && !introOn && W.state === 'sit' && scrollEl.hidden && !mealPhase() && intern.where === 'desk' && !intern.meal) { inter.T -= dt; if (inter.T <= 0) interact(intern.act === 'nap' && Math.random() < .55 ? 'wake' : ['joke', 'rps', 'paper', 'assign', 'scold', 'soda', 'soda'][Math.floor(Math.random() * 7)]); }
+}
+let heldI = null;
+const can2 = new THREE.Group(); scene.add(can2); can2.visible = false;
+const can2M = M(0x0ea5e9, { roughness: .3, metalness: .5 });
+mesh(new THREE.CylinderGeometry(.033, .033, .12, 16), can2M, can2, 0, 0, 0); mesh(new THREE.CylinderGeometry(.03, .033, .012, 16), M(0xd1d5db, { metalness: .8, roughness: .2 }), can2, 0, .066, 0);
+const tray2 = new THREE.Group(); scene.add(tray2); tray2.visible = false;
+mesh(new THREE.BoxGeometry(.19, .05, .14), M(0xf8fafc, { roughness: .4 }), tray2, 0, .025, 0);
+mesh(new THREE.BoxGeometry(.17, .022, .12), M(0xea580c, { roughness: .8 }), tray2, 0, .05, 0, false);
+mesh(new THREE.BoxGeometry(.05, .024, .05), M(0xfacc15, { roughness: .7 }), tray2, .04, .055, .02, false);
+// second chair at the table (east side), for the intern
+const I_TSEAT = [-.36, -2.7];
+const dChair2 = new THREE.Group(); scene.add(dChair2); dChair2.position.set(I_TSEAT[0] + .12, 0, I_TSEAT[1]); dChair2.rotation.y = Math.PI / 2;
+{ const cm = M(0x0f766e, { roughness: .6 }); mesh(new THREE.BoxGeometry(.46, .05, .44), cm, dChair2, 0, .47, 0); mesh(new THREE.BoxGeometry(.44, .45, .05), cm, dChair2, 0, .75, .21);
+  for (const [x, z] of [[-.19, -.18], [.19, -.18], [-.19, .18], [.19, .18]]) mesh(new THREE.CylinderGeometry(.018, .018, .46, 8), metal, dChair2, x, .23, z); }
+async function walkI(pts) { intern.state = 'stand'; intern.walking = true;
+  for (const [x, z] of pts) { const x0 = intern.x, z0 = intern.z, d = Math.hypot(x - x0, z - z0); if (d < .02) continue; intern.yawT = Math.atan2(x - x0, z - z0);
+    await step(d / 1.6, (k, dt) => { intern.x = lerp(x0, x, k); intern.z = lerp(z0, z, k); intern.ph += (dt || .016) * 9 * SPEED; }); }
+  intern.walking = false; }
+const I_TO_MW = [[2.4, 1.7], [.1, 2.05], [-1.45, 1.25], [-2.1, -.3], COFFEE_AT];
+const I_MW_TO_T = [[-2.1, -.3], [-1.45, 1.25], [.5, 1.35], [2.0, 1.15], [2.1, -1.3], [.3, -1.75], I_TSEAT];
+const I_T_TO_DESK = [[.3, -1.75], [2.1, -1.3], [2.0, 1.15], [2.4, 1.6], INT_SEAT];
+const BANTER = [['인턴은 뭐 데워 왔어?', '편의점 김치볶음밥이요! 🍳'], ['회사 밥보다 이게 낫지?', '전자레인지 요리는 과학이죠 🔬'], ['나 신입 때는 말이야…', '(또 시작이다…) 네네 😆'], ['천천히 먹어, 체한다', '선배님도요! 🍚'], ['오후엔 같이 보고서 보자', '넵! 밥 먹고 바로요 🫡'], ['그거 맛있어 보인다', '한 입 드실래요? 🥄', '…아니야 됐어 (침 꿀꺽)'], ['같이 먹으니까 좋네', '저도요! 혼밥 너무 외로웠어요 🥲']];
+async function internMeal() {
+  if (intern.meal || !intern.here) return; intern.meal = true; intern.where = 'away';
+  try {
+    say('인턴! 너도 밥 데워 와, 같이 먹자 🍱', 2); intern.act = 'listen'; intern.pose = 'cheer'; await wait(1.6);
+    sayI('넵!! 저도 도시락 싸 왔어요 😋', 1.8); intern.pose = null; await wait(.6);
+    await walkI(I_TO_MW); intern.yawT = -Math.PI / 2; await wait(.3);
+    intern.pose = 'stoop'; await step(.4, u => mwDoor.rotation.y = -1.6 * ease(u));
+    tray2.visible = true; turn.add(tray2); tray2.position.set(0, .006, 0); tray2.rotation.set(0, 0, 0);
+    await step(.35, u => mwDoor.rotation.y = -1.6 * (1 - ease(u))); sfx.pop(); if (alarmOn()) for (let i = 0; i < 3; i++) beep(1900, .05, .03, 'square', i * .12);
+    intern.pose = null; sayI('2분이면 돼요~ ⏲️', 1.6);
+    intern.heating = true; intern.heatLeft = 120;
+    const IL = [['phone', '(기다리면서 폰… 📱)'], [null, '빨리 돼라~ 🙏'], ['stoop', '빙글빙글 돌아간다 🌀'], ['phone', '배고파요 선배님… 🤤']];
+    for (let i = 0; i < 8 && mealPhase(); i++) { const [p, ln] = IL[i % IL.length]; intern.pose = p; if (i % 2 === 0) sayI(ln, 1.8); await step(4, (k, dt) => { intern.heatLeft = Math.max(0, intern.heatLeft - (dt || .016) * 3.75 * SPEED); }); }
+    intern.heating = false; intern.heatLeft = 0; intern.pose = null;
+    if (alarmOn()) for (let i = 0; i < 3; i++) beep(1568, .18, .05, 'sine', i * .35);
+    sayI('띵! 됐다 🔔', 1.2); await wait(.5);
+    intern.pose = 'stoop'; await step(.4, u => mwDoor.rotation.y = -1.6 * ease(u)); turn.remove(tray2); scene.add(tray2); heldI = tray2; intern.pose = 'carry';
+    await step(.3, u => mwDoor.rotation.y = -1.6 * (1 - ease(u))); sayI('앗 뜨거뜨거 🔥', 1.1);
+    if (!mealPhase()) throw 0;
+    await walkI(I_MW_TO_T); intern.yawT = -Math.PI / 2; await wait(.3);
+    heldI = null; tray2.position.set(I_TSEAT[0] - .4, .765, I_TSEAT[1]); tray2.rotation.set(0, Math.PI / 2, 0);
+    intern.state = 'sit'; intern.pose = 'eat'; intern.atTable = true;
+    sayI('잘 먹겠습니다! 🙏', 1.5); if (W.sitAct) setTimeout(() => say('그래, 많이 먹어 😊', 1.5), 1300); await wait(2.5);
+    const order = [...BANTER].sort(() => Math.random() - .5); let n = 0;
+    while (mealPhase()) {
+      if (W.sitAct && Math.hypot(W.x - TABLE_SEAT[0], W.z - TABLE_SEAT[1]) < .2) { const b = order[n++ % order.length];
+        for (let i = 0; i < b.length && mealPhase(); i++) { if (i % 2 === 0) say(b[i], 2.1); else sayI(b[i], 2.1); await wait(2.4); } }
+      else { if (n++ % 3 === 0) sayI(['선배님 일하러 가셨네… 혼밥 🥲', '(냠냠) 🍳', '(먹방 보면서) 📱'][n % 3], 1.8); }
+      intern.pose = n % 4 === 2 ? 'phone' : 'eat'; await wait(4.5); intern.pose = 'eat';
+    }
+    intern.pose = null; sayI('잘 먹었습니다! 😋', 1.4); await wait(1);
+    intern.state = 'stand'; intern.atTable = false; heldI = tray2; intern.pose = 'carry'; await wait(.3);
+  } catch (e) { if (e !== 0) console.error(e); }
+  intern.heating = false; intern.atTable = false;
+  if (tray2.parent === turn) { turn.remove(tray2); scene.add(tray2); heldI = tray2; intern.pose = 'carry'; }
+  const near = (p, r) => Math.hypot(intern.x - p[0], intern.z - p[1]) < r;
+  await walkI(near(COFFEE_AT, .4) ? [[-2.1, -.3], [-1.45, 1.25], [.1, 2.05], [2.4, 1.7], INT_SEAT] : I_T_TO_DESK);
+  heldI = null; tray2.visible = false; intern.pose = null; intern.state = 'sit'; intern.where = 'desk'; intern.yawT = Math.PI; intern.meal = false; intern.act = 'nap'; intern.actT = 3; drawLaptop('off');
 }
 drawLaptop('off');
 function officeTick(dt, t) { mealTick(dt, t); internTick(dt, t); }
@@ -1651,4 +1791,4 @@ cam.r = 40; cam.tr = 26; cam.ph = .5;
 resize(); cam.tr = overR(); sync(); drawMenu();
 requestAnimationFrame(frame);
 window.__orbitReady = true; document.body.classList.add('orbit-ready');
-window.ROOM = { errand, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, interact, setIAct, get W() { return W; } };
+window.ROOM = { errand, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, interact, setIAct, internMeal, get W() { return W; }, get I() { return intern; } };
