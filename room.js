@@ -981,7 +981,11 @@ function callPose(P, t) {
 }
 const cradleTurn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
 const cordA = new THREE.Vector3(), cordB = new THREE.Vector3(), cordLastA = new THREE.Vector3(), cordLastB = new THREE.Vector3(1e3, 0, 0), cordPts = [], cordN = new THREE.Vector3(), cordS = new THREE.Vector3();
-const coil = new THREE.Mesh(new THREE.BufferGeometry(), M(0x111827, { roughness: .6 })); scene.add(coil); coil.frustumCulled = false; scene.remove(cord);
+const cordMat = M(0x1b1f27, { roughness: .45 });
+const coil = new THREE.Mesh(new THREE.BufferGeometry(), cordMat); scene.add(coil); coil.frustumCulled = false; scene.remove(cord);
+const RING_MAX = 320, RING_GAP = .0078, RING_R = .0102;
+const rings = new THREE.InstancedMesh(new THREE.TorusGeometry(RING_R, .0036, 6, 14), cordMat, RING_MAX); rings.frustumCulled = false; rings.castShadow = true; scene.add(rings);
+const ringO = new THREE.Object3D(), ringT = new THREE.Vector3(), ringZ = new THREE.Vector3(0, 0, 1), ringTilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), .12);
 function buildCord(onE) {
   const a = cordA, b = cordB, N = 120; cordPts.length = 0;
   // worker frame: L = his left (the handset hand), F = facing
@@ -992,21 +996,26 @@ function buildCord(onE) {
     // jack -> toward him on the desk -> over the desk's front edge on his left -> sags beside the chair -> up outside his arm -> handset
     curve = new THREE.CatmullRomCurve3([a.clone(), new THREE.Vector3(a.x + F.x * -.1, .8, a.z + F.z * -.1), at(.5, .44, .8), at(.56, .2, .52), at(.52, .04, .9),
       b.clone().addScaledVector(L, .13).add(new THREE.Vector3(0, -.17, 0)), b.clone()], false, 'centripetal');
-  } else { const mid = a.clone().add(b).multiplyScalar(.5); mid.y += .03; curve = new THREE.QuadraticBezierCurve3(a.clone(), mid, b.clone()); }
+  } else { // resting: the coil lies on the desk in a loose U beside the phone
+    const mid = a.clone().add(b).multiplyScalar(.5); const dy = .79 + RING_R;
+    curve = new THREE.CatmullRomCurve3([a.clone(), new THREE.Vector3(a.x - .02, dy, a.z + .07), new THREE.Vector3(mid.x - .05, dy, mid.z + .17), new THREE.Vector3(b.x - .06, dy, b.z + .08), b.clone()], false, 'centripetal'); }
   for (let i = 0; i <= N; i++) { const k = i / N, p = curve.getPoint(k);
-    if (Math.abs(p.x) < 1.07 && p.z > -.82 && p.z < .22) p.y = Math.max(p.y, .79); // never through the desk top
+    if (Math.abs(p.x) < 1.07 && p.z > -.82 && p.z < .22) p.y = Math.max(p.y, .79 + RING_R); // rests on the desk top, never through it
     if (onE && k < .93) { // never through his body, arm or lap: keep the cord at least .46 out to his left
       const dx = p.x - W.x, dz = p.z - W.z, l = dx * L.x + dz * L.z, f = dx * F.x + dz * F.z;
       if (f > -.35 && f < .75 && p.y < 1.55 && l < .46) { const push = .46 - l; p.x += L.x * push; p.z += L.z * push; } }
     cordPts.push(p); }
-  // tidy coil: even helix sized to the cord's length, straight tails at both plugs
-  let len = 0; for (let i = 1; i < cordPts.length; i++) len += cordPts[i].distanceTo(cordPts[i - 1]);
-  const turns = onE ? Math.round(len * 42) : Math.round(len * 30), out = [];
-  for (let i = 0; i < cordPts.length; i++) { const p = cordPts[i], q = cordPts[Math.min(i + 1, cordPts.length - 1)], r = cordPts[Math.max(i - 1, 0)];
-    cordN.subVectors(q, r).normalize(); cordS.crossVectors(cordN, UP); if (cordS.lengthSq() < 1e-4) cordS.set(1, 0, 0); cordS.normalize(); const up2 = new THREE.Vector3().crossVectors(cordS, cordN);
-    const k = i / N, rr = .009 * sm(Math.min(k, 1 - k) / .05), ang = k * TAU * turns;
-    out.push(p.clone().addScaledVector(cordS, Math.cos(ang) * rr).addScaledVector(up2, Math.sin(ang) * rr)); }
-  coil.geometry.dispose(); coil.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(out), Math.min(900, turns * 10 + 60), .0042, 6, false); }
+  // core wire along the whole path (shows as the straight tails at both plugs)
+  coil.geometry.dispose(); coil.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cordPts), 160, .0026, 6, false);
+  // packed rings, spread evenly along the coiled stretch; a long pull stretches the spacing like a real cord
+  const cum = [0]; for (let i = 1; i < cordPts.length; i++) cum.push(cum[i - 1] + cordPts[i].distanceTo(cordPts[i - 1]));
+  const len = cum[cum.length - 1], tail = Math.min(.06, len * .12), span = Math.max(0, len - tail * 2);
+  const n = Math.min(RING_MAX, Math.floor(span / RING_GAP)), gap = n > 1 ? span / (n - 1) : 0; let j = 1;
+  for (let i = 0; i < n; i++) { const d = tail + i * gap; while (j < cum.length - 1 && cum[j] < d) j++;
+    const p0 = cordPts[j - 1], p1 = cordPts[j], u = (d - cum[j - 1]) / Math.max(1e-6, cum[j] - cum[j - 1]);
+    ringO.position.lerpVectors(p0, p1, u); ringT.subVectors(p1, p0).normalize();
+    ringO.quaternion.setFromUnitVectors(ringZ, ringT).multiply(ringTilt); ringO.updateMatrix(); rings.setMatrixAt(i, ringO.matrix); }
+  rings.count = n; rings.instanceMatrix.needsUpdate = true; }
 function phoneTick(dt, t) {
   phone.updateWorldMatrix(true, false); cradle.set(-.085, .085, 0).applyMatrix4(phone.matrixWorld); phone.getWorldQuaternion(cradleQ); cradleQ.multiply(cradleTurn);
   if (onEar) { W.L.hand.getWorldPosition(handset.position); W.head.getWorldQuaternion(handset.quaternion); handset.quaternion.multiply(qEar); }
