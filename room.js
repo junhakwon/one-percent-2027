@@ -1681,11 +1681,12 @@ const I = { root: new THREE.Group() }; scene.add(I.root);
   I.head = new THREE.Group(); I.spine.add(I.head); I.head.position.y = .58;
   mesh(new THREE.CylinderGeometry(.055, .065, .1, 10), skin, I.head, 0, .02, 0); mesh(new THREE.SphereGeometry(.155, 24, 18), skin, I.head, 0, .2, 0);
   mesh(new THREE.SphereGeometry(.165, 20, 12, 0, TAU, 0, Math.PI * .5), hair2, I.head, 0, .22, -.01).rotation.x = -.15;
-  for (let i = 0; i < 7; i++) mesh(new THREE.IcosahedronGeometry(.05, 0), hair2, I.head, Math.sin(i * 1.7) * .11, .35 + (i % 3) * .015, Math.cos(i * 1.7) * .08 - .02, false);
+  I.tufts = []; I.phones = [];
+  for (let i = 0; i < 7; i++) I.tufts[i] = mesh(new THREE.IcosahedronGeometry(.05, 0), hair2, I.head, Math.sin(i * 1.7) * .11, .35 + (i % 3) * .015, Math.cos(i * 1.7) * .08 - .02, false);
   I.eyes = [];
   for (const s of [-1, 1]) { I.eyes.push(mesh(new THREE.SphereGeometry(.019, 8, 8), dark, I.head, s * .055, .21, .142, false)); mesh(new THREE.SphereGeometry(.028, 8, 8), skin, I.head, s * .155, .2, 0, false);
-    mesh(new THREE.SphereGeometry(.045, 12, 10), M(0x111827), I.head, s * .16, .21, 0, false); }
-  mesh(new THREE.TorusGeometry(.17, .014, 6, 20, Math.PI), M(0x111827), I.head, 0, .21, 0);
+    I.phones.push(mesh(new THREE.SphereGeometry(.045, 12, 10), M(0x111827), I.head, s * .16, .21, 0, false)); }
+  I.phones.push(mesh(new THREE.TorusGeometry(.17, .014, 6, 20, Math.PI), M(0x111827), I.head, 0, .21, 0));
   I.mouth = mesh(new THREE.TorusGeometry(.026, .007, 6, 12, Math.PI), dark, I.head, 0, .135, .146, false); I.mouth.rotation.z = Math.PI;
   const arm2 = s => { const sh = new THREE.Group(); I.spine.add(sh); sh.position.set(s * .265, .48, 0); mesh(cyl(.06, .055, .2), hood, sh, 0, -.14, 0);
     const el = new THREE.Group(); sh.add(el); el.position.y = -.3; mesh(cyl(.052, .046, .18), hood, el, 0, -.12, 0); const hand = mesh(new THREE.SphereGeometry(.05, 12, 10), skin, el, 0, -.28, 0); return { sh, el, hand }; };
@@ -1717,7 +1718,7 @@ async function throwPlane() { if (!intern.here || intern.act !== 'plane' || inte
   plane.visible = true; await step(1.6, u => { plane.position.lerpVectors(p0, p1, u); plane.position.y = lerp(p0.y, p1.y, u) + Math.sin(u * Math.PI) * .9; plane.lookAt(lerp(p0.x, p1.x, u + .02), plane.position.y - .01, lerp(p0.z, p1.z, u + .02)); });
   sayI('…추락했다 😅', 1.2); await wait(6); plane.visible = false; }
 function internPose(dt, t) {
-  const P = { py: .55, sp: .04, hx: 0, hy: 0, lx: -.6, lz: .05, lex: -.9, rx: -.6, rz: -.05, rex: -.9, hl: -1.5, hr: -1.5, kl: 1.5, kr: 1.5 };
+  const P = { py: .55, sp: .04, hx: 0, hy: 0, hz: 0, lx: -.6, lz: .05, lex: -.9, rx: -.6, rz: -.05, rex: -.9, hl: -1.5, hr: -1.5, kl: 1.5, kr: 1.5 };
   const a = intern.pose || (intern.where === 'desk' ? intern.act : null);
   if (intern.state === 'stand') { Object.assign(P, { py: .92, sp: 0, lx: .05, rx: .05, lz: .06, rz: -.06, lex: -.12, rex: -.12, hl: 0, hr: 0, kl: 0, kr: 0 });
     if (intern.walking) { const w = Math.sin(intern.ph); P.hl = w * .55; P.hr = -w * .55; P.kl = Math.max(0, -w) * .85 + .05; P.kr = Math.max(0, w) * .85 + .05; P.py = .92 - Math.abs(Math.cos(intern.ph)) * .025; P.lx = -w * .45; P.rx = w * .45; } }
@@ -1727,7 +1728,7 @@ function internPose(dt, t) {
   else if (a === 'can') Object.assign(P, { rx: -.95, rex: -.85, rz: .08 });
   else if (a === 'phone') { Object.assign(P, { lx: -.6, rx: -.6, lz: -1.0, rz: 1.0, lex: -1.3, rex: -1.3, hx: .45 }); P.rex += Math.sin(t * 7) * .05; }
   else if (a === 'eat') { const b = Math.max(0, Math.sin(t * 2.6 + 1)); Object.assign(P, { lx: -.7, lex: -.8, rx: -1.0 - b * 1.05, rex: -1.1 - b * 1.0, rz: .1, hx: .18 - b * .12, sp: .12 }); }
-  else if (a === 'nap') { Object.assign(P, { sp: .78 + Math.sin(t * 1.4) * .025, hx: .55, lx: -1.3, rx: -1.3, lex: -1.95, rex: -1.95, lz: .55, rz: -.55 }); }
+  else if (a === 'nap') { const br = Math.sin(t * 1.1); Object.assign(P, { py: .5, sp: -.38 + br * .02, hx: -.2, hy: .15, hz: .42, lx: .2, rx: .2, lz: -.55, rz: .55, lex: -1.2 + br * .03, rex: -1.2 + br * .03, hl: -1.05, hr: -1.15, kl: .55, kr: .7 }); }
   else if (a === 'game') Object.assign(P, { lx: -1.2, rx: -1.2, lex: -1.35 + Math.sin(t * 22) * .05, rex: -1.35 + Math.sin(t * 19) * .05, lz: .28, rz: -.28, hx: .35 });
   else if (a === 'snack') { const b = Math.max(0, Math.sin(t * 2.4)); Object.assign(P, { rx: -1.0 - b * 1.0, rex: -1.0 - b * 1.1, rz: .1, lx: -1.0, lex: -1.0, lz: .2, hx: .1 - b * .1 }); }
   else if (a === 'video') Object.assign(P, { sp: -.2 + (Math.sin(t * 13) > .6 ? .06 : 0), lx: -2.9, rx: -2.9, lex: -2.3, rex: -2.3, lz: .65, rz: -.65, hx: -.05 });
@@ -1738,6 +1739,7 @@ function internPose(dt, t) {
   else if (a === 'bow') Object.assign(P, { sp: .55, hx: .3, lx: -.3, rx: -.3, lex: -.5, rex: -.5 });
   else if (a === 'jolt') Object.assign(P, { sp: -.25, hx: -.25, lx: -2.3, rx: -2.3, lz: .5, rz: -.5, lex: -.2, rex: -.2 });
   else if (a === 'rps') Object.assign(P, { rx: -1.35 + (intern.rpsShake ? Math.sin(t * 16) * .35 : 0), rex: -.35, rz: .05 });
+  else if (a === 'browse') Object.assign(P, { lx: .45, rx: .45, lz: -.12, rz: .12, lex: -.7, rex: -.7, hx: -.22, hy: Math.sin(t * .6) * .25 });
   else if (a === 'push') Object.assign(P, { lx: -1.55, rx: -1.55, lex: -.25, rex: -.25, lz: -.05, rz: .05, sp: .12 });
   else if (a === 'take') Object.assign(P, { lx: -1.45, rx: -1.45, lex: -.1, rex: -.1, lz: -.08, rz: .08 });
   else if (a === 'laugh') Object.assign(P, { sp: -.1 + Math.sin(t * 18) * .06, hx: -.25, lx: -.9, lex: -1.2, rx: -.9, rex: -1.2 });
@@ -1745,7 +1747,7 @@ function internPose(dt, t) {
   else if (a === 'sad') Object.assign(P, { sp: .35, hx: .45, lx: -.3, rx: -.3, lex: -.4, rex: -.4 });
   const k = REDUCE ? 1 : 1 - Math.exp(-dt * 9);
   for (const key in P) iCur[key] = iCur[key] == null ? P[key] : lerp(iCur[key], P[key], k);
-  I.pelvis.position.y = iCur.py; I.spine.rotation.x = iCur.sp; I.head.rotation.set(iCur.hx, iCur.hy, 0);
+  I.pelvis.position.y = iCur.py; I.spine.rotation.x = iCur.sp; I.head.rotation.set(iCur.hx, iCur.hy, iCur.hz || 0);
   I.L.sh.rotation.set(iCur.lx, 0, iCur.lz); I.L.el.rotation.x = iCur.lex; I.R.sh.rotation.set(iCur.rx, 0, iCur.rz); I.R.el.rotation.x = iCur.rex;
   I.LL.hip.rotation.x = iCur.hl; I.LR.hip.rotation.x = iCur.hr; I.LL.kn.rotation.x = iCur.kl; I.LR.kn.rotation.x = iCur.kr;
   if (a === 'spin') intern.yaw += dt * 7; else { let dy = intern.yawT - intern.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); intern.yaw += dy * (1 - Math.exp(-dt * 8)); }
@@ -1828,6 +1830,8 @@ async function interact(kind) {
 function internTick(dt, t) {
   const vis = intern.here && !intern.gone; I.root.visible = vis; if (!vis) { bIntern.style.opacity = 0; zzz.forEach(z => z.visible = false); return; }
   if (!inter.on && intern.where === 'desk' && (intern.actT -= dt) < 0) setIAct(ILIST[iN++ % ILIST.length]);
+  if (!inter.on && !intern.errand && intern.where === 'desk' && !intern.meal && !intern.gone && !introOn && !mealPhase() && nightPhase() !== 'sleep' && (intern.errT = (intern.errT ?? 25) - dt) <= 0) {
+    intern.errT = 45 + Math.random() * 55; internErrand(['cooler', 'coffee', 'vend', 'soda', 'stroll', 'stroll'][Math.floor(Math.random() * 6)]); }
   if (heldI) { I.R.hand.getWorldPosition(heldI.position); heldI.rotation.y = intern.yaw; }
   internPose(dt, t);
   const napping = (intern.pose || intern.act) === 'nap';
@@ -1897,6 +1901,70 @@ async function internMeal() {
   heldI = null; tray2.visible = false; intern.pose = null; intern.state = 'sit'; intern.where = 'desk'; intern.yawT = Math.PI; intern.meal = false; intern.act = 'nap'; intern.actT = 3; drawLaptop('off');
 }
 drawLaptop('off');
+// ---- the intern's own breaks: cooler / coffee / snack / soda (then eats or drinks at the dining table), and strolls along the walls reading notes aloud ----
+const iCup = mesh(new THREE.CylinderGeometry(.032, .022, .075, 14), M(0xffffff, { roughness: .9 }), scene, 0, 0, 0); iCup.visible = false;
+const iWater = mesh(new THREE.CircleGeometry(.029, 14), M(0x7dd3fc, { roughness: .2 }), iCup, 0, .03, 0, false); iWater.rotation.x = -Math.PI / 2;
+const iCoffee = new THREE.Group(); scene.add(iCoffee); iCoffee.visible = false;
+mesh(new THREE.CylinderGeometry(.035, .028, .085, 16, 1, true), M(0xf8fafc, { roughness: .6, side: THREE.DoubleSide }), iCoffee, 0, 0, 0, false);
+mesh(new THREE.CircleGeometry(.028, 16), M(0xf8fafc), iCoffee, 0, -.042, 0, false).rotation.x = Math.PI / 2;
+mesh(new THREE.CircleGeometry(.033, 16), M(0x3b1f0e, { roughness: .3 }), iCoffee, 0, .03, 0, false).rotation.x = -Math.PI / 2;
+mesh(new THREE.CylinderGeometry(.037, .036, .025, 16), M(0x92400e, { roughness: .9 }), iCoffee, 0, -.005, 0, false);   // cardboard sleeve
+const iSnack = new THREE.Group(); scene.add(iSnack); iSnack.visible = false;
+mesh(new THREE.BoxGeometry(.1, .13, .03), M(0xf59e0b, { roughness: .5 }), iSnack, 0, 0, 0, false); mesh(new THREE.BoxGeometry(.1, .03, .031), M(0xdc2626), iSnack, 0, .03, 0, false);
+const I_TO_BREAK = [[2.4, 1.7], [.1, 2.05], [-1.45, 1.25]], I_TBL_ITEM = new THREE.Vector3(I_TSEAT[0] - .42, .765, I_TSEAT[1] + .05);
+const ERR = {
+  cooler: { at: COOL_AT, item: iCup, pose: 'drink', go: '물 마시러 가야지 💧', get: '(졸졸졸…) 🚰', tbl: ['(꿀꺽꿀꺽) 살 것 같다 💧', '물이 제일 맛있어…', '하루 2리터 챌린지 중 💪'] },
+  coffee: { at: COFFEE_AT, item: iCoffee, pose: 'drink', go: '선배님 커피 한 잔만 훔쳐 마실게요 ☕', get: '(쪼르륵) 향 좋다~', tbl: ['쓰다… 이게 어른의 맛? 😖', '카페인 들어간다 ⚡', '(후 불면서) 앗 뜨거'] },
+  vend: { at: VEND_AT, item: iSnack, pose: 'snack', go: '과자 타임 🍪', get: '앗 두 개 나왔다!! 럭키 🍀', tbl: ['(바삭바삭) 🍪', '이 맛에 회사 다니지 😋', '선배님한테는 비밀… 🤫'] },
+  soda: { at: SODA_AT, item: can2, pose: 'drink', go: '탄산 충전하러 🥤', get: '치익— 🥤', tbl: ['크으~ 🥤', '(트림 참는 중) 😳', '역시 탄산이 최고야'] },
+};
+async function internErrand(kind) {
+  if (intern.errand || intern.where !== 'desk' || inter.on || intern.gone) return false;
+  intern.errand = kind; intern.where = 'away'; intern.pose = null; intern.act = 'listen'; drawLaptop('off');
+  const back = async () => { await walkI(I_T_TO_DESK); };
+  try {
+    if (kind === 'stroll') {
+      sayI(['잠깐 산책 좀… 🚶', '다리 좀 풀어야지~', '선배님 벽 구경 가도 돼요? 👀'][Math.floor(Math.random() * 3)], 1.8); await wait(.8);
+      const ks = [...Array(8).keys()].sort(() => Math.random() - .5).slice(0, 2 + Math.floor(Math.random() * 2));
+      for (const k of ks) {
+        if (nightPhase() === 'sleep' || introOn) break;
+        const T = [Math.sin(TH(k)) * (AP - 1.05), Math.cos(TH(k)) * (AP - 1.05)];
+        await walkI(route([intern.x, intern.z], T)); intern.yawT = TH(k); await wait(.4); intern.pose = 'browse';
+        const g = A.GOALS[k], logs = (A.S.logs || []).filter(l => l.g === g.id).slice(-6);
+        if (!logs.length) { sayI(`${g.e} ${g.n}… 아직 텅 비었네`, 2); await wait(2.4); }
+        else { const l = logs[Math.floor(Math.random() * logs.length)], tx = String(textOf(g, l)).replace(/\s+/g, ' ').trim(); const snip = tx.length > 26 ? tx.slice(0, 26) + '…' : tx;
+          sayI(`"${snip}"`, 2.8); await wait(3.1);
+          sayI(['오~ 선배님 대단하다 👀', '이건 나도 해봐야지 ✍️', `${g.e} ${g.n}… 멋있다`, '(메모 메모) 📝', '와 꾸준하시네…'][Math.floor(Math.random() * 5)], 2); await wait(2.3); }
+        intern.pose = null; await wait(.4);
+      }
+      await walkI(route([intern.x, intern.z], [2.4, 1.6]).concat([INT_SEAT]));
+    } else {
+      const E = ERR[kind]; sayI(E.go, 1.8); await wait(.6);
+      await walkI(I_TO_BREAK.concat([E.at])); intern.yawT = -Math.PI / 2; await wait(.35);
+      intern.pose = 'stoop'; sayI(E.get, 1.4);
+      if (kind === 'cooler') { stream.visible = true; bubbles.forEach(b => b.visible = true); if (alarmOn()) noise(1.2, 900, 400, .05); }
+      else if (kind === 'coffee') { if (alarmOn()) noise(1.2, 700, 300, .05); }
+      else { if (alarmOn()) noise(.5, 600, 150, .1); const G = kind === 'vend' ? vendG : sodaG, g0 = G.position.clone(); await step(.3, u => G.position.x = g0.x + Math.sin(u * 40) * .01 * (1 - u)); G.position.copy(g0); sfx.thunk(); }
+      await wait(1.3); stream.visible = false; bubbles.forEach(b => b.visible = false);
+      E.item.visible = true; heldI = E.item; intern.pose = kind === 'vend' ? 'carry' : 'can'; await wait(.4);
+      // to the dining table (east chair), sit, enjoy it
+      await walkI([[-2.1, -.3], [-1.45, 1.25], [.5, 1.35], [2.0, 1.15], [2.1, -1.3], [.3, -1.75], I_TSEAT]); intern.yawT = -Math.PI / 2; await wait(.3);
+      heldI = null; E.item.position.copy(I_TBL_ITEM).y += kind === 'vend' ? .015 : .04; E.item.rotation.set(kind === 'vend' ? -Math.PI / 2 : 0, 0, 0);
+      intern.state = 'sit'; intern.atTable = true; intern.pose = null; await wait(.6);
+      for (let i = 0; i < 4 && !introOn && nightPhase() !== 'sleep'; i++) {
+        heldI = E.item; E.item.rotation.set(0, 0, 0); intern.pose = E.pose; if (i % 2 === 0) sayI(E.tbl[(i / 2) % E.tbl.length], 2); await wait(2.4);
+        heldI = null; E.item.position.copy(I_TBL_ITEM).y += .04; intern.pose = i === 1 ? 'phone' : null; await wait(i === 1 ? 4 : 1.6); }
+      intern.pose = null; sayI('잘 먹었다~ 😌', 1.3); await wait(.8);
+      intern.state = 'stand'; intern.atTable = false; heldI = E.item; intern.pose = kind === 'vend' ? 'carry' : 'can'; await wait(.3);
+      await back(); heldI = null; E.item.visible = false;
+    }
+  } catch (e) { console.error(e); }
+  heldI = null; [iCup, iCoffee, iSnack].forEach(o => o.visible = false); if (intern.errand === 'soda') can2.visible = false;
+  stream.visible = false; bubbles.forEach(b => b.visible = false);
+  Object.assign(intern, { errand: null, pose: null, state: 'sit', where: 'desk', atTable: false, yawT: Math.PI, act: 'nap', actT: 0 });
+  if (Math.hypot(intern.x - INT_SEAT[0], intern.z - INT_SEAT[1]) > .05) { intern.x = INT_SEAT[0]; intern.z = INT_SEAT[1]; }
+  return true;
+}
 // ---- night ----
 const night = { force: null, pj: false, swapping: false, running: false, inBag: false, lie: 0, dim: 0, leaving: false, bag: 0 };
 function nightPhase() {
@@ -1926,6 +1994,7 @@ function applyPJ(on) {
   if (on) { shirt.map = PJW; pants.map = PJW; shirt.color.set(0xffffff); pants.color.set(0xffffff); W.tie.visible = W.knot.visible = false; H.map = J.map = PJI; H.color.set(0xffffff); J.color.set(0xffffff); }
   else { shirt.map = S.sm; pants.map = S.pm; shirt.color.setHex(S.sc); pants.color.setHex(S.pc); W.tie.visible = W.knot.visible = S.tie; H.map = J.map = null; H.color.setHex(S.hc); J.color.setHex(S.jc); }
   themeKids.forEach(c => c.visible = !on); capW.visible = capI.visible = on;
+  I.tufts.forEach(m => m.visible = !on); I.phones.forEach(m => m.visible = !on); // hair tucked in, headphones off for bed
   [shirt, pants, H, J].forEach(m => m.needsUpdate = true);
 }
 function poof(obj) { obj.getWorldPosition(tmp); const c = tmp.clone();
@@ -2037,4 +2106,4 @@ cam.r = 40; cam.tr = 26; cam.ph = .5;
 resize(); cam.tr = overR(); sync(); drawMenu();
 requestAnimationFrame(frame);
 window.__orbitReady = true; document.body.classList.add('orbit-ready');
-window.ROOM = { errand, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, get W() { return W; }, get I() { return intern; } };
+window.ROOM = { errand, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; } };
