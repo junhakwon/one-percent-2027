@@ -127,6 +127,7 @@ root.innerHTML = `
  <button data-m="shop">🛒 사무실 상점</button>
  <button data-m="capsule">💌 타임캡슐 · 설정 · 백업</button>
  <button data-m="notes">📲 메모 앱으로 내보내기</button>
+ <button data-m="book">📚 읽고 있는 책 표지 올리기</button>
  <button data-m="alarm" id="mAlarm"></button><button data-m="2d">▦ 2D 모드</button></div>
 <div class="rm-scroll" id="scroll" hidden><div class="scr" id="scr"><div class="rod" id="rodT"></div>
  <div class="paper" id="paper"><h3>오늘의 두루마리</h3><p class="sd" id="sDate"></p>
@@ -294,9 +295,33 @@ function drawScreen(f) {
 }
 drawScreen(1);
 mesh(new THREE.BoxGeometry(.52, .025, .17), M(0x2a2f3a), desk, 0, .79, .02);
-mesh(new THREE.BoxGeometry(.07, .025, .11), M(0x2a2f3a), desk, .4, .79, .03);
-const mug = mesh(new THREE.CylinderGeometry(.05, .045, .11, 16), M(0xffffff, { roughness: .3 }), desk, .7, .83, -.2);
-mesh(new THREE.TorusGeometry(.03, .008, 6, 12), M(0xffffff), mug, .055, 0, 0).rotation.y = Math.PI / 2;
+mesh(new THREE.BoxGeometry(.07, .025, .11), M(0x2a2f3a), desk, .48, .79, .03);
+const mug = mesh(new THREE.CylinderGeometry(.05, .045, .11, 22, 1, true), M(0xffffff, { roughness: .3, side: THREE.DoubleSide }), desk, .31, .83, -.07); mug.rotation.y = -Math.PI / 2;
+mesh(new THREE.CircleGeometry(.045, 22), M(0xffffff, { roughness: .3 }), mug, 0, -.054, 0).rotation.x = Math.PI / 2;
+mesh(new THREE.TorusGeometry(.0495, .0045, 6, 28), M(0xffffff, { roughness: .3 }), mug, 0, .055, 0).rotation.x = Math.PI / 2;
+mesh(new THREE.TorusGeometry(.03, .009, 8, 16, Math.PI), M(0xffffff, { roughness: .3 }), mug, .046, -.002, 0).rotation.z = -Math.PI / 2;
+// the book I'm reading: lies between the keyboard and the monitor, cover up, title toward the worker
+const BOOK_KEY = 'onepct-book';
+const bookG = new THREE.Group(); desk.add(bookG); bookG.position.set(-.04, .775, -.37); bookG.rotation.y = .1;
+const coverMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .55 });
+{ const pages = M(0xf3ead6, { roughness: .95 }), spine = M(0xe5e7eb, { roughness: .6 });
+  const bk = mesh(new THREE.BoxGeometry(.15, .028, .21), [pages, spine, coverMat, M(0xe5e7eb), pages, pages], bookG, 0, .014, 0); bk.castShadow = true; }
+function setBookTex(src) {
+  new THREE.TextureLoader().load(src, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = MAXANI;
+    const asp = t.image.width / t.image.height; bookG.scale.set(Math.min(1.6, Math.max(.5, asp * .21 / .15)), 1, 1);
+    if (coverMat.map) coverMat.map.dispose(); coverMat.map = t; coverMat.needsUpdate = true; }, undefined, () => { if (src !== './book.jpg') setBookTex('./book.jpg'); });
+}
+let bookSrc = null; try { bookSrc = localStorage.getItem(BOOK_KEY); } catch (_) { }
+setBookTex(bookSrc || './book.jpg');
+const bookIn = document.createElement('input'); bookIn.type = 'file'; bookIn.accept = 'image/*'; bookIn.hidden = true; document.body.appendChild(bookIn);
+bookIn.addEventListener('change', () => { const f = bookIn.files && bookIn.files[0]; bookIn.value = ''; if (!f) return;
+  const url = URL.createObjectURL(f), img = new Image();
+  img.onload = () => { const sc = Math.min(1, 520 / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc);
+    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url); const data = cv.toDataURL('image/jpeg', .82);
+    try { localStorage.setItem(BOOK_KEY, data); } catch (_) { A.toast('저장 공간이 부족해서 이번만 보여요'); }
+    setBookTex(data); A.toast('📚 책상에 새 책을 올려 뒀어요'); if (typeof say === 'function') say('오, 새 책이다! 📚 읽어봐야지', 1.8); };
+  img.onerror = () => { URL.revokeObjectURL(url); A.toast('이미지를 열 수 없어요'); }; img.src = url; });
+const pickBook = () => bookIn.click();
 for (let i = 0; i < 5; i++) mesh(new THREE.BoxGeometry(.3, .012, .4), M(0xffffff, { roughness: .9 }), desk, .62 + (i % 2) * .01, .785 + i * .013, -.55).rotation.y = i * .06;
 mesh(new THREE.CylinderGeometry(.14, .11, .26, 12), M(0xb45309), scene, -1.55, .13, -1.2);
 const plant = mesh(new THREE.IcosahedronGeometry(.28, 0), M(0x3f8f4f, { flatShading: true }), scene, -1.55, .5, -1.2); plant.scale.y = 1.3;
@@ -407,6 +432,16 @@ const IDLE_SAY = {
   stare: ['……(멍)', '나 지금 뭐 하고 있었지?', '(모니터를 멍하니 본다)', '이번 주 왜 이렇게 길어…'],
   mutter: ['야근 각이다…', '이 메일 답장해야 되는데…', '회의는 왜 회의를 위한 회의를…', '집에 가고 싶다… 🏠'],
 };
+// sip timeline (s): reach .9 | grip .3 | lift 1.0 | drink 1.4 | lower 1.0 | let go .3 | arm back .8
+const sm = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+const CUP_END = 5.8;
+function cupPhase(t) {
+  const a = t < 4.9 ? sm(t / .9) : 1 - sm((t - 4.9) / .8);
+  const b = t < 3.6 ? sm((t - 1.2) / 1.0) : 1 - sm((t - 3.6) / 1.0);
+  const k = t < 4.6 ? sm((t - .9) / .3) : 1 - sm((t - 4.6) / .3);
+  const tilt = .85 * sm((t - 1.75) / .45) * (1 - sm((t - 3.55) / .4)) + (t > 2.3 && t < 3.5 ? Math.sin((t - 2.3) * 6) * .05 : 0);
+  return { a, b, k, tilt };
+}
 const idleLine = v => { const a = IDLE_SAY[v]; return Array.isArray(a) ? a[Math.floor(Math.random() * a.length)] : a; };
 function poseTarget(t) {
   const P = { py: .92, sp: 0, hx: 0, hy: 0, hz: 0, lx: .05, ly: 0, lz: .06, lex: -.12, rx: .05, rz: -.06, rex: -.12, hl: 0, hr: 0, kl: 0, kr: 0 };
@@ -424,7 +459,8 @@ function poseTarget(t) {
     else if (idleVar === 'hair') { Object.assign(P, { lx: -2.75, rx: -2.75, lz: .45, rz: -.45, lex: -1.7 + Math.sin(t * 18) * .25, rex: -1.7 + Math.sin(t * 18 + 1.5) * .25, hx: .25, sp: .15 }); }
     else if (idleVar === 'slam') { const k = (lt * 1.6) % 1; const up = k < .6; P.lx = P.rx = up ? -1.5 : -.55; P.lex = P.rex = up ? -1.4 : -.7; P.sp = up ? -.05 : .2; P.hx = up ? -.15 : .25; }
     else if (idleVar === 'facepalm') { Object.assign(P, { rx: -2.15, rex: -2.05, rz: .25, hx: .4, sp: .18 }); P.lex += Math.sin(t * 30) * .05; }
-    else if (idleVar === 'coffee') { const up = idleT > .45 && idleT < 1.75 && coffee > 0; Object.assign(P, { rx: up ? -1.95 : -.95, rex: up ? -2.05 : -.55, rz: .12, hx: up ? -.3 : .05 }); }
+    else if (idleVar === 'coffee' && coffee > 0) { const c = cupPhase(idleT), m = (x, y, z) => x + (y - x) * c.a + (z - y) * c.b;
+      Object.assign(P, { rx: m(P.rx, -1.2, -1.15), rz: m(P.rz, -.05, .75), rex: m(P.rex, -.45, -1.95), sp: m(P.sp, .32, .02), hx: m(P.hx, .35, -.22) - c.tilt * .12 }); }
     else if (idleVar === 'shake') { P.hy = Math.sin(t * 16) * .38; P.hx = .1; }
     else if (idleVar === 'stretch') { Object.assign(P, { lx: -3.0, rx: -3.0, lz: .2, rz: -.2, lex: -.2, rex: -.2, sp: -.18, hx: -.3 }); }
   } else {
@@ -474,8 +510,26 @@ let SPEED = 1; const anims = [];
 const step = (dur, fn) => new Promise(res => { if (REDUCE) { fn(1); res(); return; } anims.push({ t: 0, dur: Math.max(.001, dur), fn, res }); });
 const wait = s => step(s, () => { });
 function runAnims(dt) { for (let i = anims.length - 1; i >= 0; i--) { const a = anims[i]; a.t += dt * SPEED; const k = Math.min(1, a.t / a.dur); a.fn(k, dt); if (k >= 1) { anims.splice(i, 1); a.res(); } } }
+// solid furniture footprints near the walls [xmin, xmax, zmin, zmax]: walks detour around them
+const OBST = [[-3.95, -3.15, .25, 2.15], [-3.5, -3.1, -.8, -.4], [-3.54, -3.06, -1.94, -1.16]], PAD = .3;
+const blockedAt = (x, z) => OBST.some(o => x > o[0] - PAD && x < o[1] + PAD && z > o[2] - PAD && z < o[3] + PAD);
+function segClear(a, b) { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .04); for (let i = 1; i < n; i++) { const t = i / n; if (blockedAt(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)) return false; } return true; }
+function plan(a, b) {
+  if (blockedAt(a[0], a[1]) || blockedAt(b[0], b[1]) || segClear(a, b)) return [b];
+  const P = PAD + .08, nodes = [a, b];
+  for (const o of OBST) for (const x of [o[0] - P, o[1] + P]) for (const z of [o[2] - P, o[3] + P]) if (!blockedAt(x, z)) nodes.push([x, z]);
+  const n = nodes.length, dist = Array(n).fill(Infinity), prev = Array(n).fill(-1), done = Array(n).fill(false); dist[0] = 0;
+  for (;;) {
+    let u = -1; for (let i = 0; i < n; i++) if (!done[i] && dist[i] < Infinity && (u < 0 || dist[i] < dist[u])) u = i;
+    if (u < 0 || u === 1) break; done[u] = true;
+    for (let v = 0; v < n; v++) if (!done[v] && segClear(nodes[u], nodes[v])) { const d = dist[u] + Math.hypot(nodes[v][0] - nodes[u][0], nodes[v][1] - nodes[u][1]); if (d < dist[v]) { dist[v] = d; prev[v] = u; } }
+  }
+  if (prev[1] < 0) return [b];
+  const out = []; for (let v = 1; v !== 0; v = prev[v]) out.unshift(nodes[v]); return out;
+}
+const planAll = (from, pts) => { const out = []; let c = from; for (const p of pts) { out.push(...plan(c, p)); c = p; } return out; };
 async function walk(pts) {
-  W.walking = true;
+  W.walking = true; pts = planAll([W.x, W.z], pts);
   for (const [x, z] of pts) {
     const x0 = W.x, z0 = W.z, d = Math.hypot(x - x0, z - z0); if (d < .02) continue;
     W.yawT = Math.atan2(x - x0, z - z0);
@@ -677,6 +731,7 @@ const pickables = walls.flatMap(w => [w.board, w.w]);
 function pick(x, y) {
   ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
   if (ray.intersectObjects([phone, handset], true)[0]) { if (!calling && !busy && W.state === 'sit') startCall(); else if (!calling) say('지금은 바빠요! 📵', 1.2); return; }
+  if (ray.intersectObject(bookG, true)[0]) { pickBook(); return; }
   for (const [g2, kind] of [[coolerG, 'cooler'], [vendG, 'vend'], [coffeeG, 'coffee'], [sodaG, 'soda']]) if (ray.intersectObject(g2, true)[0]) { errand(kind).then(ok => { if (!ok) say('지금은 못 가요! 😵', 1.2); }); return; }
   const hw = ray.intersectObject(W.root, true)[0];
   const h = ray.intersectObjects(pickables, false).find(h => walls[h.object.userData.wall].cut < .5);
@@ -774,7 +829,7 @@ function drawMenu() { $('#mAlarm').textContent = alarmOn() ? '🔕 알람 소리
 $('#bMenu').onclick = () => { drawMenu(); menu.hidden = !menu.hidden; };
 menu.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; const m = b.dataset.m; menu.hidden = true;
   if (m === 'alarm') { A.S.set.alarm = alarmOn() ? 0 : 1; A.save(); A.toast(alarmOn() ? '🔔 알람 소리 켬' : '🔕 알람 소리 끔'); if (alarmOn()) sfx.pop(); }
-  else if (m === '2d') A.set2D(); else if (m === 'notes') A.exportNotes(); else if (m === 'paper') introScene(true); else A.openHolo(m); });
+  else if (m === 'book') pickBook(); else if (m === '2d') A.set2D(); else if (m === 'notes') A.exportNotes(); else if (m === 'paper') introScene(true); else A.openHolo(m); });
 function hud() {
   const t = A.today(), ser = A.series(), v = ser[ser.length - 1].v, a = A.areasOn(t), T = A.S.set.daily, pre = t < A.Y0;
   $('#hDate').textContent = A.fmtD(t); $('#hDay').textContent = pre ? '2027까지 D-' + A.diffD(t, A.Y0) : 'Day ' + (A.dayIdx(t) + 1) + ' / 365';
@@ -808,7 +863,7 @@ function frame(now) {
   if (!perfDone && t > 2) { perfAcc += dt; if (++perfN >= 90) { perfDone = true; if (perfAcc / perfN > .03 && !lite) { lite = true; renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); resize(); } } }
   runAnims(dt);
   // idle frustration cycle
-  if (W.state === 'sit' && !W.sitAct) { idleT += dt; if (idleT > (idleVar === 'type' ? 3.4 : idleVar === 'phone' ? 7 : idleVar === 'stare' ? 3.2 : 2.2)) { const was = idleVar; if (idleVar === 'coffee' && coffee > 0) { coffee = Math.max(0, coffee - .25); if (!coffee) errandT = Math.min(errandT, 5); } idleT = 0; idleN++; idleVar = busy || away ? 'type' : IDLE[idleN % IDLE.length]; if (busy || calling || away) { } else if (was === 'phone') say(['…다시 일하자 😮‍💨', '(폰 내려놓기) 집중!', '헉 벌써 10분 지났네 😱'][idleN % 3], 1.5); else if (IDLE_SAY[idleVar]) say(idleVar === 'coffee' && coffee <= 0 ? '커피가 없네… 😩' : idleLine(idleVar), idleVar === 'phone' ? 2.2 : 1.7); }
+  if (W.state === 'sit' && !W.sitAct) { idleT += dt; if (idleT > (idleVar === 'type' ? 3.4 : idleVar === 'phone' ? 7 : idleVar === 'stare' ? 3.2 : idleVar === 'coffee' ? CUP_END : 2.2)) { const was = idleVar; if (idleVar === 'coffee' && coffee > 0) { coffee = Math.max(0, coffee - .25); if (!coffee) errandT = Math.min(errandT, 5); } idleT = 0; idleN++; idleVar = busy || away ? 'type' : IDLE[idleN % IDLE.length]; if (busy || calling || away) { } else if (was === 'phone') say(['…다시 일하자 😮‍💨', '(폰 내려놓기) 집중!', '헉 벌써 10분 지났네 😱'][idleN % 3], 1.5); else if (IDLE_SAY[idleVar]) say(idleVar === 'coffee' && coffee <= 0 ? '커피가 없네… 😩' : idleLine(idleVar), idleVar === 'phone' ? 2.2 : 1.7); }
     W.smart = idleVar === 'phone' && !busy && !away; }
   else if (W.sitAct) W.smart = W.sitAct === 'eatphone';
   applyPose(dt, t);
@@ -901,10 +956,18 @@ const cradleTurn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 
 const cordA = new THREE.Vector3(), cordB = new THREE.Vector3(), cordLastA = new THREE.Vector3(), cordLastB = new THREE.Vector3(1e3, 0, 0), cordPts = [], cordN = new THREE.Vector3(), cordS = new THREE.Vector3();
 const coil = new THREE.Mesh(new THREE.BufferGeometry(), M(0x111827, { roughness: .6 })); scene.add(coil); coil.frustumCulled = false; scene.remove(cord);
 function buildCord(onE) {
-  const a = cordA, b = cordB, len = a.distanceTo(b), N = 70; cordPts.length = 0;
-  const mid = a.clone().add(b).multiplyScalar(.5); mid.y += onE ? -Math.min(.12, len * .2) : .03;
-  for (let i = 0; i <= N; i++) { const k = i / N, p = new THREE.Vector3().copy(a).multiplyScalar((1 - k) * (1 - k)).addScaledVector(mid, 2 * (1 - k) * k).addScaledVector(b, k * k);
+  const a = cordA, b = cordB, N = 70; cordPts.length = 0;
+  let curve;
+  if (onE) {
+    // route: jack -> along the desk -> over the front edge -> hang beside the chair -> up the worker's outer side to the ear
+    let sx = b.x - W.x, sz = b.z - W.z; const sl = Math.hypot(sx, sz) || 1; sx /= sl; sz /= sl;
+    curve = new THREE.CatmullRomCurve3([a.clone(), new THREE.Vector3(a.x, .81, a.z + .12),
+      new THREE.Vector3(W.x + sx * .36, .8, .24), new THREE.Vector3(W.x + sx * .42, .6, W.z - .12),
+      new THREE.Vector3(W.x + sx * .38, .98, W.z - .04), b.clone()]);
+  } else { const mid = a.clone().add(b).multiplyScalar(.5); mid.y += .03; curve = new THREE.QuadraticBezierCurve3(a.clone(), mid, b.clone()); }
+  for (let i = 0; i <= N; i++) { const k = i / N, p = curve.getPoint(k);
     if (Math.abs(p.x) < 1.07 && p.z > -.82 && p.z < .22) p.y = Math.max(p.y, .79); // never through the desk top
+    if (onE && k < .9 && p.y < 1.2) { const dx = p.x - W.x, dz = p.z - W.z, d = Math.hypot(dx, dz); if (d < .34) { const f = .34 / (d || 1); p.x = W.x + dx * f; p.z = W.z + dz * f; } } // never through his body
     cordPts.push(p); }
   // coil: wrap a tight helix around the path
   const out = []; for (let i = 0; i < cordPts.length; i++) { const p = cordPts[i], q = cordPts[Math.min(i + 1, cordPts.length - 1)], r = cordPts[Math.max(i - 1, 0)];
@@ -1060,16 +1123,25 @@ async function errand(kind) {
     W.arms = 'stoop'; await wait(.5); heldR = item; W.arms = 'eat'; say(`냠냠 ${sn.n.split(' ')[0]}`, 1.6); await wait(1.8);
     W.arms = null; say(stuck ? '고생해서 먹으니 더 맛있네 😋' : '역시 이 맛이지 😋', 1.2); await wait(.6); heldR = null; scene.remove(item);
   }
-  await walk([BREAK_WP, HUB, SEAT]); W.yawT = Math.PI; await wait(.2); W.state = 'sit'; W.arms = null; mugCarry = false; idleVar = 'type'; idleT = 0;
+  await walk([BREAK_WP, HUB, SEAT]); W.yawT = Math.PI; await wait(.2); W.state = 'sit'; W.arms = null; mugCarry = false; idleVar = 'coffee'; idleT = 4.0;
   away = false; errandT = 50 + Math.random() * 50; return true;
+}
+const mugQ = new THREE.Quaternion(), mugQt = new THREE.Quaternion(), MUG_Q0 = mug.quaternion.clone(), mugU = new THREE.Vector3(), mugAx = new THREE.Vector3(), Y_UP = new THREE.Vector3(0, 1, 0);
+function mugGrip(tilt) {
+  W.R.hand.getWorldPosition(tmp3);
+  const fx = Math.sin(W.yaw), fz = Math.cos(W.yaw); let lx = W.x - tmp3.x, lz = W.z - tmp3.z; const p = lx * fx + lz * fz; lx -= p * fx; lz -= p * fz;
+  mugU.set(fx, 0, fz); // fingers through the handle, cup just in front of the hand
+  tmp3.addScaledVector(mugU, .07); tmp3.y -= .015;
+  mugQ.setFromAxisAngle(Y_UP, Math.atan2(mugU.z, -mugU.x));
+  mugAx.set(Math.cos(W.yaw), 0, -Math.sin(W.yaw)); mugQt.setFromAxisAngle(mugAx, -tilt); mugQ.premultiply(mugQt);
 }
 function breakTick(dt, t) {
   if (heldR) { W.R.hand.getWorldPosition(heldR.position); heldR.rotation.y = W.yaw; }
-  const sip = W.state === 'sit' && idleVar === 'coffee' && coffee > 0 && idleT > .35 && idleT < 1.9;
-  mugK = lerp(mugK, sip ? 1 : 0, 1 - Math.exp(-dt * 7));
-  W.R.hand.getWorldPosition(tmp3); tmp3.y -= .03;
-  if (mugCarry) { mug.parent.worldToLocal(tmp3); mug.position.copy(tmp3); mug.rotation.x = 0; }
-  else { mug.parent.worldToLocal(tmp3); mug.position.lerpVectors(MUG_HOME, tmp3, mugK); mug.rotation.x = -mugK * .5; }
+  const cp = W.state === 'sit' && idleVar === 'coffee' && coffee > 0 && !mugCarry ? cupPhase(idleT) : null;
+  mugK = cp ? cp.k : lerp(mugK, 0, 1 - Math.exp(-dt * 7));
+  mugGrip(mugCarry || !cp ? 0 : cp.tilt); mug.parent.worldToLocal(tmp3);
+  if (mugCarry) { mug.position.copy(tmp3); mug.quaternion.copy(mugQ); }
+  else { mug.position.lerpVectors(MUG_HOME, tmp3, mugK); mug.quaternion.slerpQuaternions(MUG_Q0, mugQ, mugK); }
   coffeeTop.visible = coffee > 0; coffeeTop.position.y = -.045 + coffee * .085;
   steam.forEach((s, i) => { const k = ((t * .45 + i / 3) % 1); s.visible = coffee > 0 && mugK < .15; s.position.set(mug.position.x + Math.sin(t * 2 + i) * .02, mug.position.y + .07 + k * .28, mug.position.z); s.material.opacity = .35 * (1 - k); s.scale.setScalar(.6 + k * 1.4); });
   if (bubbles[0].visible) bubbles.forEach((b, i) => { b.position.y = 1.08 + ((t * .6 + i / 6) % 1) * .42; });
@@ -1733,7 +1805,7 @@ const I_TSEAT = [-.36, -2.7];
 const dChair2 = new THREE.Group(); scene.add(dChair2); dChair2.position.set(I_TSEAT[0] + .12, 0, I_TSEAT[1]); dChair2.rotation.y = Math.PI / 2;
 { const cm = M(0x0f766e, { roughness: .6 }); mesh(new THREE.BoxGeometry(.46, .05, .44), cm, dChair2, 0, .47, 0); mesh(new THREE.BoxGeometry(.44, .45, .05), cm, dChair2, 0, .75, .21);
   for (const [x, z] of [[-.19, -.18], [.19, -.18], [-.19, .18], [.19, .18]]) mesh(new THREE.CylinderGeometry(.018, .018, .46, 8), metal, dChair2, x, .23, z); }
-async function walkI(pts) { intern.state = 'stand'; intern.walking = true;
+async function walkI(pts) { intern.state = 'stand'; intern.walking = true; pts = planAll([intern.x, intern.z], pts);
   for (const [x, z] of pts) { const x0 = intern.x, z0 = intern.z, d = Math.hypot(x - x0, z - z0); if (d < .02) continue; intern.yawT = Math.atan2(x - x0, z - z0);
     await step(d / 1.6, (k, dt) => { intern.x = lerp(x0, x, k); intern.z = lerp(z0, z, k); intern.ph += (dt || .016) * 9 * SPEED; }); }
   intern.walking = false; }
@@ -1791,4 +1863,4 @@ cam.r = 40; cam.tr = 26; cam.ph = .5;
 resize(); cam.tr = overR(); sync(); drawMenu();
 requestAnimationFrame(frame);
 window.__orbitReady = true; document.body.classList.add('orbit-ready');
-window.ROOM = { errand, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, interact, setIAct, internMeal, get W() { return W; }, get I() { return intern; } };
+window.ROOM = { errand, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, interact, setIAct, internMeal, get W() { return W; }, get I() { return intern; } };
