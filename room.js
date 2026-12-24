@@ -127,7 +127,6 @@ root.innerHTML = `
  <button data-m="shop">🛒 사무실 상점</button>
  <button data-m="capsule">💌 타임캡슐 · 설정 · 백업</button>
  <button data-m="notes">📲 메모 앱으로 내보내기</button>
- <button data-m="building">🏙️ 꿈의 빌딩으로 (1인칭)</button>
  <button data-m="alarm" id="mAlarm"></button><button data-m="2d">▦ 2D 모드</button></div>
 <div class="rm-scroll" id="scroll" hidden><div class="scr" id="scr"><div class="rod" id="rodT"></div>
  <div class="paper" id="paper"><h3>오늘의 두루마리</h3><p class="sd" id="sDate"></p>
@@ -726,7 +725,7 @@ function drawMenu() { $('#mAlarm').textContent = alarmOn() ? '🔕 알람 소리
 $('#bMenu').onclick = () => { drawMenu(); menu.hidden = !menu.hidden; };
 menu.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; const m = b.dataset.m; menu.hidden = true;
   if (m === 'alarm') { A.S.set.alarm = alarmOn() ? 0 : 1; A.save(); A.toast(alarmOn() ? '🔔 알람 소리 켬' : '🔕 알람 소리 끔'); if (alarmOn()) sfx.pop(); }
-  else if (m === '2d') A.set2D(); else if (m === 'notes') A.exportNotes(); else if (m === 'paper') introScene(true); else if (m === 'building') { A.S.set.view = 'building'; A.save(); location.reload(); } else A.openHolo(m); });
+  else if (m === '2d') A.set2D(); else if (m === 'notes') A.exportNotes(); else if (m === 'paper') introScene(true); else A.openHolo(m); });
 function hud() {
   const t = A.today(), ser = A.series(), v = ser[ser.length - 1].v, a = A.areasOn(t), T = A.S.set.daily, pre = t < A.Y0;
   $('#hDate').textContent = A.fmtD(t); $('#hDay').textContent = pre ? '2027까지 D-' + A.diffD(t, A.Y0) : 'Day ' + (A.dayIdx(t) + 1) + ' / 365';

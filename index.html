@@ -894,6 +894,6 @@ if(NEWUSER)showIntro();
 if(location.protocol==='https:'&&'serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update()})}).catch(()=>{});let rl=false;const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(rl||!had||SHK)return;rl=true;location.reload()})}
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module">if(document.body.classList.contains('m3d'))import(window.APP.S.set.view==='office'?'./room.js':'./building.js').catch(e=>{console.error(e);window.APP.fallback2D('3D를 불러오지 못해 2D 모드로 보여요')});</script>
+<script type="module">if(document.body.classList.contains('m3d'))import('./room.js').catch(e=>{console.error(e);window.APP.fallback2D('3D를 불러오지 못해 2D 모드로 보여요')});</script>
 </body>
 </html>
