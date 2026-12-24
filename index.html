@@ -369,6 +369,7 @@ body.m3d .holox{background:#fff7df;border:1.5px solid #c89b4a;color:#5a3d12;box-
 .a4 footer button{flex:1;padding:13px;border-radius:12px;font-weight:800;font-size:15px}.a4 footer .sub2{background:#111827;color:#fff;flex:1.6}.a4 footer .lat{background:#eef2f7;color:#374151}
 .pen{position:absolute;right:-6px;bottom:44px;font-size:74px;transform:rotate(-28deg);filter:drop-shadow(0 10px 10px rgba(0,0,0,.35));pointer-events:none;animation:pen 2.4s ease-in-out infinite}
 @keyframes pen{50%{transform:rotate(-22deg) translate(-6px,-8px)}}
+.a4 .ma{margin:8px 0 2px;border-radius:10px;background:rgba(180,83,9,.06);padding:2px 10px}.a4 .ma summary{cursor:pointer;padding:8px 0;font:750 13px/1.3 inherit;color:#7c4a12}.a4 .ma summary small{font-weight:600;color:#9a7b55}.a4 .mag{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:2px 0 10px}.a4 .mag input{min-width:0;border:0;border-bottom:1.5px solid #e3cfa5;background:transparent;padding:7px 2px;font:500 14px/1.2 inherit;color:#2b1d0c;outline:none}.a4 .mag input:focus{border-color:#b45309}
 </style>
 </head>
 <body>
@@ -774,13 +775,13 @@ function quickLog(gid){const g=G[gid];const d=today();const ex=dayLogs(d).filter
  const undo=()=>{S.logs=S.logs.filter(l=>l.id!==e.id)};
  if(a0<S.set.daily&&areasOn(d)>=S.set.daily){celebrate('#7dd3fc');toast('🔥 오늘의 1% 달성'+diff,undo)}else toast(g.e+' '+summ(g,e)+diff,undo)}
 /* scroll note from the 3D room: goal + free text. Numbers stay optional (detail sheet). */
-function addNote(gid,text){const g=G[gid];const d=today();const f={};if(g.monthly&&S.set.saveM&&!savedIn(monthKey(d)))f.won=S.set.saveM;
- const a0=areasOn(d);const e={id:uid(),d,g:gid,f,a:[],note:String(text||'').trim().slice(0,500),t:Date.now()};S.logs.push(e);save();render();
+function addNote(gid,text,acts){const g=G[gid];const d=today();const f={};if(g.monthly&&S.set.saveM&&!savedIn(monthKey(d)))f.won=S.set.saveM;
+ const a0=areasOn(d);const e={id:uid(),d,g:gid,f,a:Array.isArray(acts)?acts.filter(i=>i>=0&&i<8).sort((a,b)=>a-b):[],note:String(text||'').trim().slice(0,500),t:Date.now()};S.logs.push(e);save();render();
  if(a0<S.set.daily&&areasOn(d)>=S.set.daily)setTimeout(()=>toast('🔥 오늘의 1% 달성 · 성장 지수 '+series().slice(-1)[0].v.toFixed(2)+'배'),9000);return e}
 /* ===== my own goals (SMART), sample mode, intro chooser ===== */
-const DEFG=GOALS.map(g=>({e:g.e,n:g.n,t:g.t}));
+const DEFG=GOALS.map(g=>({e:g.e,n:g.n,t:g.t,acts:g.acts.slice(),sa:g.sa.slice()}));
 function applyGoals(){GOALS.forEach((g,k)=>{const c=S.goals&&S.goals[k];
- if(S.set.mine){if(c&&c.n){g.e=c.e||'🎯';g.n=c.n;g.t=c.S||c.T||'나의 목표'}else{g.e='➕';g.n='빈 벽 '+(k+1);g.t='아직 목표가 없어요'}}else{Object.assign(g,DEFG[k])}})}
+ if(S.set.mine){if(c&&c.n){g.e=c.e||'🎯';g.n=c.n;g.t=c.S||c.T||'나의 목표'}else{g.e='➕';g.n='빈 벽 '+(k+1);g.t='아직 목표가 없어요'}const ac=(c&&c.acts)||[];g.acts=[...Array(8)].map((_,i)=>ac[i]||'활동 '+(i+1));g.sa=g.acts.map(a=>a.length>8?a.slice(0,8):a)}else{Object.assign(g,DEFG[k],{acts:DEFG[k].acts.slice(),sa:DEFG[k].sa.slice()})}})}
 const SMARTK=[['S','구체적으로 무엇을?','예) 풀업 반동 없이 연속 25개'],['M','어떻게 잴까?','예) 매달 마지막 주 최대 개수 측정'],['A','어떻게 해낼까?','예) 주 3회 등 운동 + 중량 풀업'],['R','왜 중요할까?','예) 체력이 자신감의 바탕이라서'],['T','언제까지?','예) 2027년 12월 31일']];
 const goalOk=c=>!!(c&&c.n&&SMARTK.every(([k])=>String(c[k]||'').trim()));
 const goalsComplete=()=>GOALS.every((g,k)=>goalOk(S.goals&&S.goals[k]));
@@ -806,14 +807,15 @@ function beginNow(){const el=$('#intro');if(el)el.remove();S.set.intro=1;S.set.m
 /* A4 SMART sheet */
 let PAPER_CB=null;
 function openPaper(cb){PAPER_CB=cb||null;if($('#a4wrap'))return;const w=document.createElement('div');w.className='a4wrap';w.id='a4wrap';
- const cur=k=>S.goals&&S.goals[k]||(!S.set.mine?{e:DEFG[k].e,n:DEFG[k].n,S:DEFG[k].t}:{});
+ const cur=k=>S.goals&&S.goals[k]||(!S.set.mine?{e:DEFG[k].e,n:DEFG[k].n,S:DEFG[k].t,acts:DEFG[k].acts}:{});
  w.innerHTML=`<div class="a4" role="dialog" aria-modal="true" aria-labelledby="a4t"><header><b id="a4t">📄 꿈의 사무실 · 목표 작성지</b><span>벽 8개에 붙일 목표 8개를 SMART로 적어 주세요.<br><b style="display:inline;font-size:12.5px">S</b>구체적 · <b style="display:inline;font-size:12.5px">M</b>측정 가능 · <b style="display:inline;font-size:12.5px">A</b>달성 가능 · <b style="display:inline;font-size:12.5px">R</b>관련성 · <b style="display:inline;font-size:12.5px">T</b>기한</span></header>
  <div class="body">${GOALS.map((g,k)=>{const c=cur(k);return `<div class="gq${goalOk(c)?' ok':''}" data-gq="${k}" style="--gc:${g.c}"><h5><i></i>벽 ${k+1}<em>${goalOk(c)?'✓ 완성':'작성 중'}</em></h5>
   <div class="nm"><input data-gf="e" maxlength="4" value="${esc(c.e||'')}" placeholder="🎯" aria-label="벽 ${k+1} 이모지"><input data-gf="n" maxlength="12" value="${esc(c.n||'')}" placeholder="목표 이름 (예: 풀업)" aria-label="벽 ${k+1} 목표 이름"></div>
-  <div class="sm">${SMARTK.map(([K,l,ph])=>`<b title="${l}">${K}</b><input data-gf="${K}" maxlength="80" value="${esc(c[K]||'')}" placeholder="${l} ${ph}" aria-label="벽 ${k+1} ${K}: ${l}">`).join('')}</div></div>`}).join('')}</div>
+  <div class="sm">${SMARTK.map(([K,l,ph])=>`<b title="${l}">${K}</b><input data-gf="${K}" maxlength="80" value="${esc(c[K]||'')}" placeholder="${l} ${ph}" aria-label="벽 ${k+1} ${K}: ${l}">`).join('')}</div>
+  <details class="ma"><summary>🧩 만다라트 활동 8개 <small>(선택 · 이 층의 벽 8면이 돼요)</small></summary><div class="mag">${[...Array(8)].map((_,i)=>`<input data-ga="${i}" maxlength="30" value="${esc((c.acts||[])[i]||'')}" placeholder="활동 ${i+1}" aria-label="벽 ${k+1} 활동 ${i+1}">`).join('')}</div></details></div>`}).join('')}</div>
  <footer><button class="lat" data-a4="later">나중에</button><button class="sub2" data-a4="submit">제출하기 ✍️</button></footer><div class="pen" aria-hidden="true">🖊️</div></div>`;
  document.body.appendChild(w);setTimeout(()=>{const f=w.querySelector('[data-gf="n"]');if(f&&!f.value)f.focus({preventScroll:true})},700)}
-function readPaper(){const out=[];document.querySelectorAll('#a4wrap [data-gq]').forEach(q=>{const k=+q.dataset.gq,c={};q.querySelectorAll('[data-gf]').forEach(i=>c[i.dataset.gf]=i.value.trim());out[k]=c});return out}
+function readPaper(){const out=[];document.querySelectorAll('#a4wrap [data-gq]').forEach(q=>{const k=+q.dataset.gq,c={};q.querySelectorAll('[data-gf]').forEach(i=>c[i.dataset.gf]=i.value.trim());c.acts=[...q.querySelectorAll('[data-ga]')].map(i=>i.value.trim());out[k]=c});return out}
 function closePaper(submit){const w=$('#a4wrap');if(!w)return;let res=null;
  if(submit){const before=GOALS.map(g=>g.n);S.goals=readPaper();S.set.mine=1;applyGoals();save();render();res={complete:goalsComplete(),changed:GOALS.map((g,k)=>g.n!==before[k]||true)}}
  w.querySelector('.a4').classList.add('out');setTimeout(()=>w.remove(),520);
@@ -892,6 +894,6 @@ if(NEWUSER)showIntro();
 if(location.protocol==='https:'&&'serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update()})}).catch(()=>{});let rl=false;const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(rl||!had||SHK)return;rl=true;location.reload()})}
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module">if(document.body.classList.contains('m3d'))import('./room.js').catch(e=>{console.error(e);window.APP.fallback2D('3D를 불러오지 못해 2D 모드로 보여요')});</script>
+<script type="module">if(document.body.classList.contains('m3d'))import(window.APP.S.set.view==='office'?'./room.js':'./building.js').catch(e=>{console.error(e);window.APP.fallback2D('3D를 불러오지 못해 2D 모드로 보여요')});</script>
 </body>
 </html>
