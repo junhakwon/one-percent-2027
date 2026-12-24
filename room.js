@@ -1647,7 +1647,7 @@ async function sodaErrand() {
 
 // the intern: sits a little away, mostly napping or doing anything but work
 const INT_DESK = [3.15, .3], INT_SEAT = [3.15, 1.06], INT_STAND = [2.42, 1.12];
-const intern = { here: hash(A.today() + 'intern') % 10 < 4, where: 'desk', state: 'sit', walking: false, ph: 0, meal: false, atTable: false, heating: false, heatLeft: 0, act: 'nap', actT: 4, x: INT_SEAT[0], z: INT_SEAT[1], yaw: Math.PI, yawT: Math.PI, pose: null, blink: 0, blinkT: 2 };
+const intern = { here: true, where: 'desk', state: 'sit', walking: false, ph: 0, meal: false, atTable: false, heating: false, heatLeft: 0, act: 'nap', actT: 4, x: INT_SEAT[0], z: INT_SEAT[1], yaw: Math.PI, yawT: Math.PI, pose: null, blink: 0, blinkT: 2 };
 const bIntern = document.createElement('div'); bIntern.className = 'bub'; bIntern.id = 'bIntern'; bWork.parentNode.appendChild(bIntern);
 let sayIT = 0; function sayI(txt, dur = 1.6) { sayIT = dur; bIntern.textContent = '🧑‍🎓 ' + txt; }
 const intG = new THREE.Group(); scene.add(intG); intG.position.set(INT_DESK[0], 0, INT_DESK[1]);
@@ -1909,10 +1909,15 @@ function pjTex(a, b, dots) { const tx = canvasTex(64, 64, (x, w, h) => { x.fillS
   if (dots) { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.beginPath(); x.arc(8 + i * 16 + (j % 2) * 8, 8 + j * 16, 3.5, 0, TAU); x.fill(); } } else for (let i = 0; i < 4; i++) x.fillRect(i * 16, 0, 7, h); });
   tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(2, 2); return tx; }
 const PJW = pjTex('#dbeafe', '#93c5fd', false), PJI = pjTex('#fce7f3', '#f472b6', true);
-function nightcap(head, c) { const g = new THREE.Group(); head.add(g); g.visible = false; const fur = M(0xffffff, { roughness: 1 });
-  mesh(new THREE.ConeGeometry(.16, .34, 20), M(c, { roughness: .9 }), g, 0, .42, -.05, false).rotation.x = -.55;
-  mesh(new THREE.SphereGeometry(.045, 10, 8), fur, g, 0, .565, -.14, false);
-  mesh(new THREE.TorusGeometry(.163, .03, 8, 24), fur, g, 0, .3, 0, false).rotation.x = Math.PI / 2; return g; }
+function nightcap(head, c) { // pivots on the head centre, tipped back: brim on the brow in front, low over the hair at the back
+  const g = new THREE.Group(); head.add(g); g.position.set(0, .2, 0); g.rotation.x = -.35; g.visible = false;
+  const fur = M(0xffffff, { roughness: 1 }), cm = M(c, { roughness: .9 });
+  mesh(new THREE.CylinderGeometry(.16, .186, .15, 26), cm, g, 0, .11, 0, false);                          // crown swallows all the hair
+  mesh(new THREE.ConeGeometry(.16, .3, 26), cm, g, 0, .27, -.04, false).rotation.x = -.15;               // cap body
+  mesh(new THREE.ConeGeometry(.06, .17, 16), cm, g, 0, .4, -.13, false).rotation.x = -1.2;               // floppy tip
+  mesh(new THREE.SphereGeometry(.045, 12, 10), fur, g, 0, .36, -.21, false);                             // pompom
+  mesh(new THREE.TorusGeometry(.182, .044, 10, 30), fur, g, 0, .04, 0, false).rotation.x = Math.PI / 2;  // fur brim
+  return g; }
 const capW = nightcap(W.head, 0x93c5fd), capI = nightcap(I.head, 0xf472b6);
 let pjSave = null;
 function applyPJ(on) {
