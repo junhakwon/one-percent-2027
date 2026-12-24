@@ -127,7 +127,9 @@ root.innerHTML = `
  <button data-m="shop">🛒 사무실 상점</button>
  <button data-m="capsule">💌 타임캡슐 · 설정 · 백업</button>
  <button data-m="notes">📲 메모 앱으로 내보내기</button>
- <button data-m="book">📚 읽고 있는 책 표지 올리기</button>
+ <button data-m="book0">📚 가운데 책 표지 바꾸기</button>
+ <button data-m="book1">📚 왼쪽 책 표지 바꾸기</button>
+ <button data-m="book2">📚 오른쪽 책 표지 바꾸기</button>
  <button data-m="alarm" id="mAlarm"></button><button data-m="2d">▦ 2D 모드</button></div>
 <div class="rm-scroll" id="scroll" hidden><div class="scr" id="scr"><div class="rod" id="rodT"></div>
  <div class="paper" id="paper"><h3>오늘의 두루마리</h3><p class="sd" id="sDate"></p>
@@ -154,7 +156,7 @@ scene.background = new THREE.Color(0x1b2233);
 const camera = new THREE.PerspectiveCamera(45, 1, .3, 120);
 const MAXANI = renderer.capabilities.getMaxAnisotropy();
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x8f8270, 1.15));
+const hemi = new THREE.HemisphereLight(0xffffff, 0x8f8270, 1.15); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff1dc, 1.9); sun.position.set(5, 13, 7); sun.castShadow = !lite;
 sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 40 }); sun.shadow.bias = -.0008; sun.shadow.normalBias = .02;
 scene.add(sun);
@@ -294,34 +296,58 @@ function drawScreen(f) {
   scrTex.needsUpdate = true;
 }
 drawScreen(1);
-mesh(new THREE.BoxGeometry(.52, .025, .17), M(0x2a2f3a), desk, 0, .79, .02);
-mesh(new THREE.BoxGeometry(.07, .025, .11), M(0x2a2f3a), desk, .48, .79, .03);
+// keyboard: dark case, 4 rows of light keycaps + a bottom row with a spacebar; keys dip while he types
+const kb = { g: new THREE.Group(), keys: [], T: 0 }; desk.add(kb.g); kb.g.position.set(0, .775, .02);
+mesh(new THREE.BoxGeometry(.46, .014, .158), M(0x1f2430, { roughness: .45, metalness: .2 }), kb.g, 0, .007, 0);
+mesh(new THREE.BoxGeometry(.44, .004, .14), M(0x111318), kb.g, 0, .0145, 0, false);
+{ const capM = M(0xe8eaee, { roughness: .5 }), modM = M(0xb8bfcb, { roughness: .5 }), escM = M(0xef4444, { roughness: .5 }), entM = M(0x60a5fa, { roughness: .5 });
+  const key = (x, z, w, m) => { const k = mesh(new THREE.BoxGeometry(w, .008, .022), m, kb.g, x, .02, z, false); kb.keys.push(k); return k; };
+  for (let r = 0; r < 4; r++) { const z = -.056 + r * .028; let x = -.205;
+    const lead = [.022, .034, .04, .05][r], tail = [.022, .046, .055, .062][r];
+    key(x + lead / 2, z, lead, r === 0 ? escM : modM); x += lead + .004;
+    const n = Math.round((.41 - lead - tail - .008) / .026); for (let i = 0; i < n; i++) { key(x + .011, z, .022, capM); x += .026; }
+    key(.205 - tail / 2, z, tail, r === 2 ? entM : modM); }
+  const z = .056; key(-.19, z, .03, modM); key(-.155, z, .03, modM); key(-.12, z, .03, modM); key(-.005, z, .19, capM); key(.11, z, .03, modM); key(.145, z, .03, modM); key(.18, z, .03, modM); }
+// mouse on a pad, with button split, scroll wheel and a cable to the keyboard
+const mouseG = new THREE.Group(); desk.add(mouseG); mouseG.position.set(.49, .775, .03);
+mesh(new THREE.BoxGeometry(.19, .003, .17), M(0x1e3a5f, { roughness: 1 }), mouseG, 0, .0015, 0, false);
+{ const mb = mesh(new THREE.SphereGeometry(.03, 22, 14), M(0xe5e7eb, { roughness: .35 }), mouseG, 0, .004, .005); mb.scale.set(1, .6, 1.65);
+  mesh(new THREE.BoxGeometry(.0018, .006, .036), M(0x9ca3af), mouseG, 0, .019, -.022, false);
+  mesh(new THREE.CylinderGeometry(.0065, .0065, .006, 14), M(0x374151, { roughness: .6 }), mouseG, 0, .02, -.024, false).rotation.z = Math.PI / 2;
+  const cab = new THREE.CatmullRomCurve3([new THREE.Vector3(0, .006, -.045), new THREE.Vector3(0, .004, -.085), new THREE.Vector3(-.08, .004, -.12), new THREE.Vector3(-.2, .006, -.1), new THREE.Vector3(-.265, .01, -.085)]);
+  mesh(new THREE.TubeGeometry(cab, 24, .0022, 5, false), M(0x374151, { roughness: .6 }), mouseG, 0, 0, 0, false); }
+function kbTick(dt) { if ((kb.T -= dt) > 0) return; kb.T = .07 + Math.random() * .06;
+  kb.keys.forEach(k => k.position.y = .02);
+  if (W.state === 'sit' && !W.sitAct && idleVar === 'type' && !away) for (let i = 0; i < 2; i++) kb.keys[Math.floor(Math.random() * kb.keys.length)].position.y = .016; }
 const mug = mesh(new THREE.CylinderGeometry(.05, .045, .11, 22, 1, true), M(0xffffff, { roughness: .3, side: THREE.DoubleSide }), desk, .31, .83, -.07); mug.rotation.y = -Math.PI / 2;
 mesh(new THREE.CircleGeometry(.045, 22), M(0xffffff, { roughness: .3 }), mug, 0, -.054, 0).rotation.x = Math.PI / 2;
 mesh(new THREE.TorusGeometry(.0495, .0045, 6, 28), M(0xffffff, { roughness: .3 }), mug, 0, .055, 0).rotation.x = Math.PI / 2;
 mesh(new THREE.TorusGeometry(.03, .009, 8, 16, Math.PI), M(0xffffff, { roughness: .3 }), mug, .046, -.002, 0).rotation.z = -Math.PI / 2;
-// the book I'm reading: lies between the keyboard and the monitor, cover up, title toward the worker
-const BOOK_KEY = 'onepct-book';
-const bookG = new THREE.Group(); desk.add(bookG); bookG.position.set(-.04, .775, -.37); bookG.rotation.y = .1;
-const coverMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .55 });
-{ const pages = M(0xf3ead6, { roughness: .95 }), spine = M(0xe5e7eb, { roughness: .6 });
-  const bk = mesh(new THREE.BoxGeometry(.15, .028, .21), [pages, spine, coverMat, M(0xe5e7eb), pages, pages], bookG, 0, .014, 0); bk.castShadow = true; }
-function setBookTex(src) {
+// the books I'm reading: three slots between the keyboard and the monitor (centre, left, right), covers up, titles toward the worker
+const BOOKS = [
+  { key: 'onepct-book', def: './book.jpg', x: -.04, z: -.37, ry: .1, name: '가운데' },
+  { key: 'onepct-book2', def: './book2.jpg', x: -.245, z: -.38, ry: -.12, name: '왼쪽' },
+  { key: 'onepct-book3', def: './book3.jpg', x: .145, z: -.375, ry: .2, name: '오른쪽' }];
+{ const pages = M(0xf3ead6, { roughness: .95 }), spine = M(0xe5e7eb, { roughness: .6 }), back = M(0xe5e7eb);
+  for (const B of BOOKS) { B.g = new THREE.Group(); desk.add(B.g); B.g.position.set(B.x, .775, B.z); B.g.rotation.y = B.ry;
+    B.mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .55 });
+    mesh(new THREE.BoxGeometry(.15, .028, .21), [pages, spine, B.mat, back, pages, pages], B.g, 0, .014, 0); } }
+function setBookTex(B, src) {
   new THREE.TextureLoader().load(src, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = MAXANI;
-    const asp = t.image.width / t.image.height; bookG.scale.set(Math.min(1.6, Math.max(.5, asp * .21 / .15)), 1, 1);
-    if (coverMat.map) coverMat.map.dispose(); coverMat.map = t; coverMat.needsUpdate = true; }, undefined, () => { if (src !== './book.jpg') setBookTex('./book.jpg'); });
+    const asp = t.image.width / t.image.height; B.g.scale.set(Math.min(1.6, Math.max(.5, asp * .21 / .15)), 1, 1);
+    if (B.mat.map) B.mat.map.dispose(); B.mat.map = t; B.mat.needsUpdate = true; }, undefined, () => { if (src !== B.def) setBookTex(B, B.def); });
 }
-let bookSrc = null; try { bookSrc = localStorage.getItem(BOOK_KEY); } catch (_) { }
-setBookTex(bookSrc || './book.jpg');
+for (const B of BOOKS) { let src = null; try { src = localStorage.getItem(B.key); } catch (_) { } setBookTex(B, src || B.def); }
 const bookIn = document.createElement('input'); bookIn.type = 'file'; bookIn.accept = 'image/*'; bookIn.hidden = true; document.body.appendChild(bookIn);
-bookIn.addEventListener('change', () => { const f = bookIn.files && bookIn.files[0]; bookIn.value = ''; if (!f) return;
+let bookSlot = 0;
+bookIn.addEventListener('change', () => { const f = bookIn.files && bookIn.files[0]; bookIn.value = ''; if (!f) return; const B = BOOKS[bookSlot];
   const url = URL.createObjectURL(f), img = new Image();
   img.onload = () => { const sc = Math.min(1, 520 / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc);
     cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url); const data = cv.toDataURL('image/jpeg', .82);
-    try { localStorage.setItem(BOOK_KEY, data); } catch (_) { A.toast('저장 공간이 부족해서 이번만 보여요'); }
-    setBookTex(data); A.toast('📚 책상에 새 책을 올려 뒀어요'); if (typeof say === 'function') say('오, 새 책이다! 📚 읽어봐야지', 1.8); };
+    try { localStorage.setItem(B.key, data); } catch (_) { A.toast('저장 공간이 부족해서 이번만 보여요'); }
+    setBookTex(B, data); A.toast(`📚 ${B.name} 책을 바꿔 놨어요`); if (typeof say === 'function') say('오, 새 책이다! 📚 읽어봐야지', 1.8); };
   img.onerror = () => { URL.revokeObjectURL(url); A.toast('이미지를 열 수 없어요'); }; img.src = url; });
-const pickBook = () => bookIn.click();
+const pickBook = (i = 0) => { bookSlot = i; bookIn.click(); };
 for (let i = 0; i < 5; i++) mesh(new THREE.BoxGeometry(.3, .012, .4), M(0xffffff, { roughness: .9 }), desk, .62 + (i % 2) * .01, .785 + i * .013, -.55).rotation.y = i * .06;
 mesh(new THREE.CylinderGeometry(.14, .11, .26, 12), M(0xb45309), scene, -1.55, .13, -1.2);
 const plant = mesh(new THREE.IcosahedronGeometry(.28, 0), M(0x3f8f4f, { flatShading: true }), scene, -1.55, .5, -1.2); plant.scale.y = 1.3;
@@ -460,7 +486,7 @@ function poseTarget(t) {
     else if (idleVar === 'slam') { const k = (lt * 1.6) % 1; const up = k < .6; P.lx = P.rx = up ? -1.5 : -.55; P.lex = P.rex = up ? -1.4 : -.7; P.sp = up ? -.05 : .2; P.hx = up ? -.15 : .25; }
     else if (idleVar === 'facepalm') { Object.assign(P, { rx: -2.15, rex: -2.05, rz: .25, hx: .4, sp: .18 }); P.lex += Math.sin(t * 30) * .05; }
     else if (idleVar === 'coffee' && coffee > 0) { const c = cupPhase(idleT), m = (x, y, z) => x + (y - x) * c.a + (z - y) * c.b;
-      Object.assign(P, { rx: m(P.rx, -1.2, -1.15), rz: m(P.rz, -.05, .75), rex: m(P.rex, -.45, -1.95), sp: m(P.sp, .32, .02), hx: m(P.hx, .35, -.22) - c.tilt * .12 }); }
+      Object.assign(P, { rx: m(P.rx, -1.2, -1.65), rz: m(P.rz, -.05, 1.1), rex: m(P.rex, -.45, -1.55), sp: m(P.sp, .32, .02), hx: m(P.hx, .35, -.22) - c.tilt * .12 }); }
     else if (idleVar === 'shake') { P.hy = Math.sin(t * 16) * .38; P.hx = .1; }
     else if (idleVar === 'stretch') { Object.assign(P, { lx: -3.0, rx: -3.0, lz: .2, rz: -.2, lex: -.2, rex: -.2, sp: -.18, hx: -.3 }); }
   } else {
@@ -573,7 +599,7 @@ const DESK_P = new THREE.Vector3(-.45, .79, .02);
 function enqueue(e) { if (delivered.has(e.id)) return; delivered.add(e.id); pending.add(e.id); const k = A.GOALS.findIndex(g => g.id === e.g); if (k >= 0) drawBoard(k); queue.push(e); if (!busy) nextDelivery(); }
 async function nextDelivery() {
   const e = queue.shift(); if (!e) { busy = false; $('#bFF').hidden = true; SPEED = 1; return; }
-  busy = true; $('#bFF').hidden = REDUCE; while (calling || away) await new Promise(r => setTimeout(r, 400)); try { await deliver(e); } catch (err) { console.error(err); pending.delete(e.id); }
+  busy = true; $('#bFF').hidden = REDUCE; while (calling || (away && !night.inBag)) await new Promise(r => setTimeout(r, 400)); try { await deliver(e); } catch (err) { console.error(err); pending.delete(e.id); }
   resetProps(); nextDelivery();
 }
 function resetProps() { cap.visible = false; rolled.visible = false; notePlane.visible = false; hatch.rotation.y = 0; capLid.rotation.z = 0; W.arms = null; W.carry = false; held = null;
@@ -594,6 +620,7 @@ async function deliver(e) {
   await step(.45, k => { setCapU(0, spin); cap.position.y += Math.abs(Math.sin(k * Math.PI * 2.2)) * (1 - k) * .09; });
   cine.stage = 'arrive';
   sfx.alarm(); alarmT = 1.8; say('…응? 🔔', 1.2);
+  if (night.inBag) { await wait(.6); say('앗, 두루마리다! 🙀 (꼼지락꼼지락)', 1.8); await crawlOut(); }
   await wait(.7);
   W.state = 'stand'; await wait(.55);
   await walk([REACH]); W.yawT = Math.PI; await wait(.25);
@@ -731,7 +758,7 @@ const pickables = walls.flatMap(w => [w.board, w.w]);
 function pick(x, y) {
   ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
   if (ray.intersectObjects([phone, handset], true)[0]) { if (!calling && !busy && W.state === 'sit') startCall(); else if (!calling) say('지금은 바빠요! 📵', 1.2); return; }
-  if (ray.intersectObject(bookG, true)[0]) { pickBook(); return; }
+  { const bi = BOOKS.findIndex(B => ray.intersectObject(B.g, true)[0]); if (bi >= 0) { pickBook(bi); return; } }
   for (const [g2, kind] of [[coolerG, 'cooler'], [vendG, 'vend'], [coffeeG, 'coffee'], [sodaG, 'soda']]) if (ray.intersectObject(g2, true)[0]) { errand(kind).then(ok => { if (!ok) say('지금은 못 가요! 😵', 1.2); }); return; }
   const hw = ray.intersectObject(W.root, true)[0];
   const h = ray.intersectObjects(pickables, false).find(h => walls[h.object.userData.wall].cut < .5);
@@ -829,7 +856,7 @@ function drawMenu() { $('#mAlarm').textContent = alarmOn() ? '🔕 알람 소리
 $('#bMenu').onclick = () => { drawMenu(); menu.hidden = !menu.hidden; };
 menu.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; const m = b.dataset.m; menu.hidden = true;
   if (m === 'alarm') { A.S.set.alarm = alarmOn() ? 0 : 1; A.save(); A.toast(alarmOn() ? '🔔 알람 소리 켬' : '🔕 알람 소리 끔'); if (alarmOn()) sfx.pop(); }
-  else if (m === 'book') pickBook(); else if (m === '2d') A.set2D(); else if (m === 'notes') A.exportNotes(); else if (m === 'paper') introScene(true); else A.openHolo(m); });
+  else if (m.startsWith('book')) pickBook(+m.slice(4)); else if (m === '2d') A.set2D(); else if (m === 'notes') A.exportNotes(); else if (m === 'paper') introScene(true); else A.openHolo(m); });
 function hud() {
   const t = A.today(), ser = A.series(), v = ser[ser.length - 1].v, a = A.areasOn(t), T = A.S.set.daily, pre = t < A.Y0;
   $('#hDate').textContent = A.fmtD(t); $('#hDay').textContent = pre ? '2027까지 D-' + A.diffD(t, A.Y0) : 'Day ' + (A.dayIdx(t) + 1) + ' / 365';
@@ -1251,7 +1278,9 @@ const THEMES = {
   12: ['🎄 크리스마스 사무실', () => { OUTFIT.santa(); PROPS.tree(...corner(5)); PROPS.gifts(...corner(5, 5.1)); PROPS.snowman(...corner(3)); PROPS.gifts(...corner(1)); PROPS.garland(); particles('snow', 380); }],
 };
 const THEME = THEMES[MONTH] || THEMES[12];
+const preKids = new Set([...W.head.children, ...W.spine.children]);
 THEME[1]();
+const themeKids = [...W.head.children, ...W.spine.children].filter(c => !preKids.has(c));
 let blinkT = 0;
 function themeTick(dt, t) {
   if (fx.pts) { const p = fx.pts.geometry.attributes.position, a = p.array; for (let i = 0; i < a.length; i += 3) { a[i + 1] -= fx.speed * dt * (.7 + (i % 7) * .06); if (fx.sway) { a[i] += Math.sin(t * 1.3 + i) * fx.sway * dt; a[i + 2] += Math.cos(t + i * .7) * fx.sway * dt * .6; } if (a[i + 1] < 0) a[i + 1] += 6; } p.needsUpdate = true; }
@@ -1482,7 +1511,7 @@ const POSTS = ['#f472b6', '#60a5fa', '#fbbf24', '#34d399', '#a78bfa', '#fb923c']
 function cat(x, cx, cy, r, t) { x.fillStyle = '#f59e0b'; x.beginPath(); x.arc(cx, cy, r, 0, TAU); x.fill(); x.beginPath(); x.moveTo(cx - r * .9, cy - r * .3); x.lineTo(cx - r * .7, cy - r * 1.3); x.lineTo(cx - r * .2, cy - r * .85); x.fill(); x.beginPath(); x.moveTo(cx + r * .9, cy - r * .3); x.lineTo(cx + r * .7, cy - r * 1.3); x.lineTo(cx + r * .2, cy - r * .85); x.fill();
   x.fillStyle = '#111'; const bl = (t % 3) < .15 ? .15 : 1; x.beginPath(); x.ellipse(cx - r * .35, cy - r * .1, r * .1, r * .14 * bl, 0, 0, TAU); x.ellipse(cx + r * .35, cy - r * .1, r * .1, r * .14 * bl, 0, 0, TAU); x.fill();
   x.fillStyle = '#f472b6'; x.beginPath(); x.arc(cx, cy + r * .15, r * .09, 0, TAU); x.fill(); x.strokeStyle = '#111'; x.lineWidth = 1.5; x.beginPath(); x.arc(cx - r * .12, cy + r * .28, r * .12, 0, Math.PI); x.arc(cx + r * .12, cy + r * .28, r * .12, 0, Math.PI); x.stroke(); }
-function drawPhone(g, dt) { const u = g.userData; u.t += dt; const x = u.ctx, w = 96, h = 192, t = u.t; if ((u.app = Math.floor(t / 6) % 3) < 0) return;
+function drawPhone(g, dt) { const u = g.userData; u.t += dt; const x = u.ctx, w = 96, h = 192, t = u.t; if (u.game) { gameScr(x, w, h, t); u.tex.needsUpdate = true; return; } if ((u.app = Math.floor(t / 6) % 3) < 0) return;
   if (u.app === 0) { // feed: posts scroll up
     x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); const off = (t * 22) % 112;
     for (let i = 0; i < 3; i++) { const y = 22 + i * 112 - off; x.fillStyle = '#e5e7eb'; x.beginPath(); x.arc(10, y + 6, 5, 0, TAU); x.fill(); x.fillStyle = '#111'; x.fillRect(19, y + 3, 30, 5);
@@ -1502,7 +1531,7 @@ function drawPhone(g, dt) { const u = g.userData; u.t += dt; const x = u.ctx, w 
     for (let i = 0; i < 3; i++) { x.fillStyle = POSTS[i + 2]; x.fillRect(4, 112 + i * 26, 34, 20); x.fillStyle = '#d1d5db'; x.fillRect(42, 114 + i * 26, 46, 4); x.fillRect(42, 122 + i * 26, 30, 4); } }
   u.tex.needsUpdate = true; }
 function holdSmart(g, L, R, head, dt) { // sits on the hands, tilted toward the face
-  L.getWorldPosition(tmp); R.getWorldPosition(tmp2); g.position.copy(tmp).add(tmp2).multiplyScalar(.5); head.getWorldPosition(tmp3); tmp3.y += .2;
+  L.getWorldPosition(tmp); R.getWorldPosition(tmp2); g.position.copy(tmp).add(tmp2).multiplyScalar(.5); head.localToWorld(tmp3.set(0, .2, 0));
   g.position.y += .045; g.lookAt(tmp3); g.visible = true; if ((g.userData.fr = (g.userData.fr || 0) + dt) > .1) { drawPhone(g, g.userData.fr); g.userData.fr = 0; } }
 
 // microwave meals on the real clock: heat 20 min, eat 40 min (8–9, 12–13, 18–19)
@@ -1629,7 +1658,7 @@ const iChair = new THREE.Group(); scene.add(iChair); iChair.position.set(INT_SEA
   for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; mesh(new THREE.BoxGeometry(.04, .03, .3), metal, iChair, Math.sin(a) * .15, .04, Math.cos(a) * .15).rotation.y = a; } }
 // the intern's body (same build as the worker, younger: hoodie, messy hair, headphones)
 const I = { root: new THREE.Group() }; scene.add(I.root);
-{ const hood = M(0xfbbf24, { roughness: .8 }), jeans = M(0x3b5b8a, { roughness: .8 }), hair2 = M(0x6b3f1d), sneak = M(0xf8fafc, { roughness: .5 });
+{ const hood = M(0xfbbf24, { roughness: .8 }), jeans = M(0x3b5b8a, { roughness: .8 }), hair2 = M(0x6b3f1d), sneak = M(0xf8fafc, { roughness: .5 }); I.mats = { hood, jeans };
   I.pelvis = new THREE.Group(); I.root.add(I.pelvis); mesh(new THREE.BoxGeometry(.34, .16, .21), jeans, I.pelvis);
   I.spine = new THREE.Group(); I.pelvis.add(I.spine); I.spine.position.y = .08;
   mesh(new THREE.BoxGeometry(.41, .52, .25), hood, I.spine, 0, .28, 0); mesh(new THREE.BoxGeometry(.25, .1, .02), M(0xf59e0b), I.spine, 0, .14, .13);
@@ -1695,6 +1724,7 @@ function internPose(dt, t) {
   else if (a === 'bow') Object.assign(P, { sp: .55, hx: .3, lx: -.3, rx: -.3, lex: -.5, rex: -.5 });
   else if (a === 'jolt') Object.assign(P, { sp: -.25, hx: -.25, lx: -2.3, rx: -2.3, lz: .5, rz: -.5, lex: -.2, rex: -.2 });
   else if (a === 'rps') Object.assign(P, { rx: -1.35 + (intern.rpsShake ? Math.sin(t * 16) * .35 : 0), rex: -.35, rz: .05 });
+  else if (a === 'push') Object.assign(P, { lx: -1.55, rx: -1.55, lex: -.25, rex: -.25, lz: -.05, rz: .05, sp: .12 });
   else if (a === 'take') Object.assign(P, { lx: -1.45, rx: -1.45, lex: -.1, rex: -.1, lz: -.08, rz: .08 });
   else if (a === 'laugh') Object.assign(P, { sp: -.1 + Math.sin(t * 18) * .06, hx: -.25, lx: -.9, lex: -1.2, rx: -.9, rex: -1.2 });
   else if (a === 'cheer') Object.assign(P, { lx: -2.9, rx: -2.9, lz: .3, rz: -.3, lex: -.1, rex: -.1, hx: -.25 });
@@ -1782,7 +1812,7 @@ async function interact(kind) {
   W.carryPaper = false; W.rpsShake = false; intern.pose = null; inter.on = false; away = false; inter.T = 60 + Math.random() * 70; errandT = Math.max(errandT, 25);
 }
 function internTick(dt, t) {
-  const vis = intern.here; I.root.visible = vis; if (!vis) { bIntern.style.opacity = 0; zzz.forEach(z => z.visible = false); return; }
+  const vis = intern.here && !intern.gone; I.root.visible = vis; if (!vis) { bIntern.style.opacity = 0; zzz.forEach(z => z.visible = false); return; }
   if (!inter.on && intern.where === 'desk' && (intern.actT -= dt) < 0) setIAct(ILIST[iN++ % ILIST.length]);
   if (heldI) { I.R.hand.getWorldPosition(heldI.position); heldI.rotation.y = intern.yaw; }
   internPose(dt, t);
@@ -1853,7 +1883,132 @@ async function internMeal() {
   heldI = null; tray2.visible = false; intern.pose = null; intern.state = 'sit'; intern.where = 'desk'; intern.yawT = Math.PI; intern.meal = false; intern.act = 'nap'; intern.actT = 3; drawLaptop('off');
 }
 drawLaptop('off');
-function officeTick(dt, t) { mealTick(dt, t); internTick(dt, t); }
+// ---- night ----
+const night = { force: null, pj: false, swapping: false, running: false, inBag: false, lie: 0, dim: 0, leaving: false, bag: 0 };
+function nightPhase() {
+  if (night.force) return night.force;
+  const d = new Date(), m = d.getHours() * 60 + d.getMinutes();
+  return m >= 22 * 60 || m < 7 * 60 ? 'sleep' : m >= 21 * 60 + 30 ? 'pj' : null;
+}
+// pajamas
+function pjTex(a, b, dots) { const tx = canvasTex(64, 64, (x, w, h) => { x.fillStyle = a; x.fillRect(0, 0, w, h); x.fillStyle = b;
+  if (dots) { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.beginPath(); x.arc(8 + i * 16 + (j % 2) * 8, 8 + j * 16, 3.5, 0, TAU); x.fill(); } } else for (let i = 0; i < 4; i++) x.fillRect(i * 16, 0, 7, h); });
+  tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(2, 2); return tx; }
+const PJW = pjTex('#dbeafe', '#93c5fd', false), PJI = pjTex('#fce7f3', '#f472b6', true);
+function nightcap(head, c) { const g = new THREE.Group(); head.add(g); g.visible = false; const fur = M(0xffffff, { roughness: 1 });
+  mesh(new THREE.ConeGeometry(.16, .34, 20), M(c, { roughness: .9 }), g, 0, .42, -.05, false).rotation.x = -.55;
+  mesh(new THREE.SphereGeometry(.045, 10, 8), fur, g, 0, .565, -.14, false);
+  mesh(new THREE.TorusGeometry(.163, .03, 8, 24), fur, g, 0, .3, 0, false).rotation.x = Math.PI / 2; return g; }
+const capW = nightcap(W.head, 0x93c5fd), capI = nightcap(I.head, 0xf472b6);
+let pjSave = null;
+function applyPJ(on) {
+  if (!pjSave) pjSave = { sc: shirt.color.getHex(), sm: shirt.map, pc: pants.color.getHex(), pm: pants.map, tie: W.tie.visible, hc: I.mats.hood.color.getHex(), jc: I.mats.jeans.color.getHex() };
+  const S = pjSave, H = I.mats.hood, J = I.mats.jeans;
+  if (on) { shirt.map = PJW; pants.map = PJW; shirt.color.set(0xffffff); pants.color.set(0xffffff); W.tie.visible = W.knot.visible = false; H.map = J.map = PJI; H.color.set(0xffffff); J.color.set(0xffffff); }
+  else { shirt.map = S.sm; pants.map = S.pm; shirt.color.setHex(S.sc); pants.color.setHex(S.pc); W.tie.visible = W.knot.visible = S.tie; H.map = J.map = null; H.color.setHex(S.hc); J.color.setHex(S.jc); }
+  themeKids.forEach(c => c.visible = !on); capW.visible = capI.visible = on;
+  [shirt, pants, H, J].forEach(m => m.needsUpdate = true);
+}
+function poof(obj) { obj.getWorldPosition(tmp); const c = tmp.clone();
+  const ps = Array.from({ length: 10 }, (_, i) => { const m = mesh(new THREE.SphereGeometry(.12, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .9, depthWrite: false }), scene, c.x, c.y, c.z, false); m.userData.a = i / 10 * TAU; return m; });
+  return step(.9, k => ps.forEach((m, i) => { const a = m.userData.a + k * 2.5, r = .22 + k * .3; m.position.set(c.x + Math.cos(a) * r, c.y - .35 + (i % 3) * .35 + k * .15, c.z + Math.sin(a) * r); m.scale.setScalar(.7 + k * 1.3); m.material.opacity = .9 * (1 - k); }))
+    .then(() => ps.forEach(m => { scene.remove(m); m.geometry.dispose(); m.material.dispose(); })); }
+async function swapPJ(on) {
+  night.swapping = true; night.pj = on; const withI = intern.here && !intern.gone;
+  if (on) say('벌써 9시 반… 잠옷으로 갈아입자 🌙', 2.2); else say('굿모닝! 출근 복장 장착 👔', 1.8);
+  poof(W.spine); if (withI) poof(I.spine); sfx.pop(); await wait(.45); applyPJ(on); await wait(.9);
+  if (on && withI) sayI('저도 잠옷 챙겨 왔어요! 🩷 (곰돌이 무늬)', 2);
+  night.swapping = false;
+}
+// the secret door: wall 1 (behind the intern) swings outward on its far edge
+const DK = 1, dW = walls[DK], dTh = TH(DK), dD = dirOf(DK), dC = dD.clone().multiplyScalar(AP + .12), dEx = new THREE.Vector3(Math.cos(dTh), 0, -Math.sin(dTh)), dPiv = dC.clone().addScaledVector(dEx, -SIDE / 2);
+function setDoor(a) { const r = dTh + a; dW.grp.rotation.y = r; dW.grp.position.copy(dPiv).addScaledVector(tmp.set(Math.cos(r), 0, -Math.sin(r)), SIDE / 2); }
+const DOOR_IN = dC.clone().addScaledVector(dEx, SIDE / 2 - .45).addScaledVector(dD, -1.0), DOOR_OUT = dC.clone().addScaledVector(dEx, SIDE / 2 - .3).addScaledVector(dD, .45);
+async function internLeave() {
+  night.leaving = true; intern.where = 'away'; intern.pose = null; intern.act = 'listen'; drawLaptop('off');
+  try {
+    sayI('선배님, 저 먼저 들어가 보겠습니다! 🙇', 2); intern.pose = 'bow'; await wait(1.5); intern.pose = null;
+    say(night.inBag ? '(침낭 속에서) 그래, 잘 가~ 👋' : '그래, 조심히 들어가~ 👋', 1.7); await wait(.6);
+    await walkI([[4.2, 1.1], [DOOR_IN.x, DOOR_IN.z]]); intern.yawT = Math.atan2(dD.x, dD.z); await wait(.35);
+    intern.pose = 'push'; sayI('영차… 🚪', 1.1); if (alarmOn()) noise(.9, 260, 90, .1);
+    await step(1.2, u => setDoor(-.16 * ease(u)));
+    intern.pose = null; await walkI([[DOOR_OUT.x, DOOR_OUT.z]]);
+    sayI('내일 봬요~ 🌙', 1.3); await wait(.5); intern.gone = true; await wait(.5);
+    if (alarmOn()) noise(.7, 220, 80, .08); await step(1.0, u => setDoor(-.16 * (1 - ease(u))));
+    setDoor(0); sfx.thunk();
+  } catch (e) { console.error(e); setDoor(0); }
+  night.leaving = false;
+}
+// the makeshift sleeping bag between the snack machine and the desk (rolled up by day)
+const BAG_SIDE = [-2.2, .55], BAG_ROOT = [-3.0, 1.35];
+const bagG = new THREE.Group(); scene.add(bagG); bagG.position.set(-3.08, 0, 1.35);
+{ const bm = M(0x166534, { roughness: .85 }), lin = M(0xf59e0b, { roughness: .9 });
+  mesh(new THREE.BoxGeometry(1.95, .06, .8), bm, bagG, .975, .03, 0);
+  mesh(new THREE.BoxGeometry(1.3, .3, .78), bm, bagG, .65, .21, 0);
+  mesh(new THREE.BoxGeometry(.3, .04, .76), lin, bagG, 1.45, .08, 0).rotation.z = .05;
+  mesh(new THREE.BoxGeometry(.34, .1, .5), M(0xf8fafc, { roughness: 1 }), bagG, 1.73, .11, 0); }
+const bagRoll = mesh(new THREE.CylinderGeometry(.15, .15, .78, 18), M(0x166534, { roughness: .85 }), scene, -2.93, .15, 1.35); bagRoll.rotation.x = Math.PI / 2;
+mesh(new THREE.TorusGeometry(.152, .012, 6, 20), M(0x111827), bagRoll, 0, .2, 0, false).rotation.x = Math.PI / 2;
+mesh(new THREE.TorusGeometry(.152, .012, 6, 20), M(0x111827), bagRoll, 0, -.2, 0, false).rotation.x = Math.PI / 2;
+function setBag(k) { night.bag = k; bagG.visible = k > .02; bagG.scale.set(Math.max(.02, k), 1, 1); bagRoll.visible = k < .2; bagRoll.scale.setScalar(1 - k * 2); }
+setBag(0);
+const phoneGlow = new THREE.PointLight(0x93c5fd, 0, 1.6, 2); scene.add(phoneGlow);
+const BAG_GO = ['오늘도 사무실 캠핑이다… ⛺', '집 가는 시간에 한 판 더 하지 뭐 🎮', '침낭이 제일 편해… 😪'];
+const BAG_SAY = ['(한 판만 더…) 🎮', '아 이 판 깨야 자는데!', '콤보 x5!! 🔥', '(하품) 😪', '내일 9시 회의… 알람 맞췄나?', '하트가 다 떨어졌어… 😭', '(이불 속 꼼지락)'];
+async function goBag() {
+  away = true; W.smart = false; W.state = 'stand'; await wait(.45);
+  say(BAG_GO[Math.floor(Math.random() * BAG_GO.length)], 1.9);
+  await walk([HUB, [-1.6, .5], BAG_SIDE]); W.yawT = 0; await wait(.3);
+  if (night.bag < 1) { W.arms = 'stoop'; await wait(.3); await step(1.0, u => setBag(ease(u))); setBag(1); W.arms = null; await wait(.2); }
+  const x0 = W.x, z0 = W.z; W.yawT = -Math.PI / 2;
+  await step(1.7, u => { const e = ease(u); W.x = lerp(x0, BAG_ROOT[0], e); W.z = lerp(z0, BAG_ROOT[1], e); night.lie = e; });
+  night.lie = 1; W.state = 'lie'; W.arms = 'phone'; night.inBag = true;
+  say('(이불 속 게임 타임 🎮)', 1.6);
+}
+async function crawlOut() {
+  night.inBag = false; W.arms = null; W.smart = false; const x0 = W.x, z0 = W.z; W.yawT = 0;
+  await step(1.4, u => { const e = ease(u); W.x = lerp(x0, BAG_SIDE[0], e); W.z = lerp(z0, BAG_SIDE[1], e); night.lie = 1 - e; });
+  night.lie = 0; W.state = 'stand'; await wait(.2);
+}
+async function bagToDesk() { if (night.inBag) await crawlOut(); W.state = 'stand'; await walk([[-1.6, .5], HUB, SEAT]); W.yawT = Math.PI; await wait(.2); W.state = 'sit'; W.arms = null; idleVar = 'type'; idleT = 0; }
+async function nightRun() {
+  night.running = true;
+  try {
+    while (nightPhase() === 'sleep') {
+      if (busy && !night.inBag) { await wait(1); continue; }            // a delivery owns him (or is about to pull him out)
+      if (introOn) { if (night.inBag) await bagToDesk(); away = false; await wait(1); continue; }
+      if (busy || calling || meal.on || inter.on || W.state !== (night.inBag ? 'lie' : 'sit')) { await wait(1); continue; }
+      if (!night.inBag) { await goBag(); continue; }
+      await wait(1); if (Math.random() < .07) say(BAG_SAY[Math.floor(Math.random() * BAG_SAY.length)], 1.9);
+    }
+    if (night.inBag) { await bagToDesk(); say('으… 허리야. 굿모닝 ☀️', 1.8); }
+    await step(1.0, u => setBag(1 - ease(u))); setBag(0);
+  } catch (e) { console.error(e); }
+  away = false; night.running = false;
+}
+function gameScr(x, w, h, t) { // a falling-block puzzle
+  x.fillStyle = '#0f172a'; x.fillRect(0, 0, w, h); const C = ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7'], s = 15, ox = 3, oy = 40;
+  for (let r = 0; r < 9; r++) for (let c = 0; c < 6; c++) { if (r < 4) continue; x.fillStyle = C[(r * 7 + c * 3 + Math.floor(t / 4)) % 5]; x.fillRect(ox + c * s + 1, oy + r * s + 1, s - 2, s - 2); }
+  const fy = (t * 30) % 60, col = Math.floor(t / 2) % 5; x.fillStyle = C[Math.floor(t / 2) % 5]; x.fillRect(ox + col * s + 1, oy + fy + 1, s - 2, s - 2); x.fillRect(ox + (col + 1) * s + 1, oy + fy + 1, s - 2, s - 2);
+  x.fillStyle = '#fde047'; x.font = '800 10px sans-serif'; x.fillText('SCORE ' + (12000 + Math.floor(t * 37)).toLocaleString(), 4, 16);
+  x.fillStyle = '#f472b6'; x.fillText('♥♥♡', 66, 16); if (Math.sin(t * 2) > .8) { x.fillStyle = '#fff'; x.font = '900 14px sans-serif'; x.fillText('COMBO x' + (2 + Math.floor(t) % 5), 14, 32); }
+}
+function nightTick(dt, t) {
+  const ph = nightPhase();
+  if (!!ph !== night.pj && !night.swapping && !introOn) swapPJ(!!ph);
+  night.dim = lerp(night.dim, ph === 'sleep' ? 1 : 0, 1 - Math.exp(-dt * .7));
+  hemi.intensity = 1.15 * (1 - .72 * night.dim); sun.intensity = 1.9 * (1 - .86 * night.dim); lamp.intensity = 6 * (1 - .8 * night.dim);
+  if (ph === 'sleep' && !night.running && !introOn) nightRun();
+  if (ph === 'sleep' && intern.here && !intern.gone && !night.leaving && intern.where === 'desk' && !inter.on && !intern.meal) internLeave();
+  if (!ph && intern.gone) { Object.assign(intern, { gone: false, where: 'desk', state: 'sit', x: INT_SEAT[0], z: INT_SEAT[1], yaw: Math.PI, yawT: Math.PI, act: 'nap', actT: 3, pose: null }); }
+  const r = W.root;
+  if (night.lie > .001) { r.rotation.order = 'YXZ'; r.rotation.x = -Math.PI / 2 * night.lie; r.position.y = .2 * night.lie; } else if (r.rotation.x) r.rotation.x = 0;
+  if (night.inBag) W.smart = true;
+  smart.userData.game = night.inBag;
+  phoneGlow.intensity = night.inBag && smart.visible ? .9 : 0; if (phoneGlow.intensity) smart.getWorldPosition(phoneGlow.position);
+  kbTick(dt);
+}
+function officeTick(dt, t) { nightTick(dt, t); mealTick(dt, t); internTick(dt, t); }
 
 let chairTurn = 0;
 addEventListener('onepct:intro', e => introScene(!!(e.detail && e.detail.again)));
@@ -1863,4 +2018,4 @@ cam.r = 40; cam.tr = 26; cam.ph = .5;
 resize(); cam.tr = overR(); sync(); drawMenu();
 requestAnimationFrame(frame);
 window.__orbitReady = true; document.body.classList.add('orbit-ready');
-window.ROOM = { errand, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, interact, setIAct, internMeal, get W() { return W; }, get I() { return intern; } };
+window.ROOM = { errand, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, get W() { return W; }, get I() { return intern; } };
