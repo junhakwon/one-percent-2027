@@ -627,11 +627,11 @@ function cineCam(dt) {
       cp.copy(p).addScaledVector(tn, 1.25 + (cine.v || 0) * .05).addScaledVector(side, .55 + sw).add(tmp2.set(0, .35, 0)); cl.copy(p).addScaledVector(tn, -.7);
       if (kk > .72) { const b = ease((kk - .72) / .28); cp.lerp(tmp2.set(2.9, .55, 1.6), b); cl.lerp(tmp3.set(1.45, .8, -.3), b); } } }
   else if (st === 'arrive') { W.head.getWorldPosition(cl);
-    if (cine.mode === 'track') { cp.set(2.7, .55, 1.5); cl.lerp(tmp2.set(1.45, .8, -.3), .6); }
+    if (cine.mode === 'track') { cp.set(3.3, 1.6, 2.1); cl.lerp(tmp2.set(1.45, .8, -.3), .45); }
     else if (pov) { cp.copy(cap.position).add(tmp2.set(0, .22, .12)); } // peeking out of the open hatch
     else { cp.set(3.7, 2.3, 2.3); cl.lerp(tmp2.set(1.45, .7, -.3), .5); } }
   else if (st === 'hands') { W.head.getWorldPosition(cl);
-    if (cine.mode === 'track') { cp.set(2.2, 1.9, 1.7); }
+    if (cine.mode === 'track') { cp.set(2.6, 2.0, 2.3); }
     else if (pov) { cp.set(Math.sin(W.yaw), 0, Math.cos(W.yaw)).multiplyScalar(1.2).add(cl); cp.y += .08; cl.y -= .06; } // the worker's face, from the capsule in his hands
     else cp.set(3.3, 1.7, .5); }
   else if (st === 'desk') { cp.set(-1.05, 1.95, -.95); W.head.getWorldPosition(cl); cl.lerp(DESK_P, .75); }
