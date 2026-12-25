@@ -3,6 +3,7 @@
 // the worker opens it, reads it on his desk, scratches his head, walks to that goal's wall and pins it up.
 // Tap a wall to read everything pinned there, by date and time. All data goes through window.APP (index.html).
 import * as THREE from 'three';
+import { ideasFor, LEVELS } from './ideas.js';
 
 const A = window.APP;
 const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -91,6 +92,23 @@ css.textContent = `
 .wh .k{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:#4b5563;flex-wrap:wrap}
 .wh .k b{font-size:17px;color:#111827}
 .wh .k .pill{margin-left:auto}
+.wtabs{display:flex;gap:6px;margin-top:12px;background:#f1f3f7;border-radius:13px;padding:4px}
+.wtabs button{flex:1;height:38px;border-radius:10px;font:800 13.5px/1 ${FONT};color:#6b7280;background:transparent}
+.wtabs button.on{background:#fff;color:#111827;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.wtabs .sp:not(.on){background:linear-gradient(90deg,transparent,rgba(250,204,21,.35),transparent) 0 0/200% 100%;animation:wsp 2.4s linear infinite;color:#92400e}
+@keyframes wsp{to{background-position:-200% 0}}
+.wid .pc{margin:12px 0 4px;padding:14px 16px;border-radius:18px;background:linear-gradient(135deg,color-mix(in srgb,var(--gc) 24%,#fff),#fff 75%);border:1.5px solid color-mix(in srgb,var(--gc) 45%,#fff)}
+.wid .pc small{font:750 11.5px/1 ${FONT};color:#6b7280}
+.wid .pc b{display:block;margin:6px 0;font:900 18px/1.25 ${FONT};color:#111827}
+.wid .pc p{margin:0;font:600 13.5px/1.6 ${FONT};color:#374151}
+.wid .tg{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}.wid .tg span{padding:5px 9px;border-radius:999px;background:#fff;font:750 11.5px/1 ${FONT};color:#4b5563;border:1px solid #e5e7eb}
+.wid h5{margin:18px 0 7px;font:850 14.5px/1.2 ${FONT};color:#111827}.wid h5 em{font-style:normal;font-weight:650;font-size:12px;color:#9ca3af;margin-left:6px}
+.wid .idr{display:flex;align-items:center;gap:10px;padding:10px 10px 10px 12px;border-radius:14px;background:#f8f9fb;margin-bottom:6px;border-left:4px solid var(--gc)}
+.wid .idr p{flex:1;min-width:0;margin:0;font:650 14.5px/1.45 ${FONT};color:#1d2333;word-break:keep-all;overflow-wrap:anywhere}.wid .idr i{font-style:normal;margin-right:5px}
+.wid .idr button{flex:none;height:36px;padding:0 11px;border-radius:10px;background:#fff;border:1.5px solid var(--gc);color:#111827;font:800 12.5px/1 ${FONT}}
+.wid .idr button:disabled{border-color:#d1d5db;color:#9ca3af;background:#f3f4f6}
+.wid .roll{width:100%;margin:16px 0 6px;height:48px;border-radius:14px;background:#111827;color:#fff;font:850 14px/1 ${FONT}}
+.wid .note{margin:6px 0 0;text-align:center;font:600 12px/1.5 ${FONT};color:#9ca3af}
 .wh .btns{display:grid;grid-template-columns:1.6fr 1fr;gap:8px;margin-top:12px}
 .wh .btns button{padding:12px;border-radius:12px;font:800 14px/1 ${FONT};background:#f1f3f7;color:#1d2333}
 .wh .btns button:first-child{background:var(--gc);color:#fff}
@@ -557,7 +575,7 @@ function applyPose(dt, t) {
   W.L.sh.rotation.set(cur.lx, cur.ly, cur.lz); W.L.el.rotation.x = cur.lex; W.R.sh.rotation.set(cur.rx, cur.ry || 0, cur.rz); W.R.el.rotation.x = cur.rex;
   W.LL.hip.rotation.x = cur.hl; W.LR.hip.rotation.x = cur.hr; W.LL.kn.rotation.x = cur.kl; W.LR.kn.rotation.x = cur.kr;
   let dy = W.yawT - W.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); W.yaw += dy * (REDUCE ? 1 : 1 - Math.exp(-dt * 9));
-  W.root.position.set(W.x, 0, W.z); W.root.rotation.y = W.yaw;
+  W.root.position.set(W.x, 0, W.z); W.root.rotation.y = W.yaw; W.root.visible = !W.out;
   mouth.rotation.z = W.state === 'sit' && idleVar !== 'stretch' && W.call !== 'love' ? 0 : Math.PI; mouth.position.y = mouth.rotation.z ? .145 : .13; // frown at desk, smile when moving
 }
 const handsMid = v => { W.L.hand.getWorldPosition(v); W.R.hand.getWorldPosition(tmp2); return v.add(tmp2).multiplyScalar(.5); };
@@ -628,7 +646,7 @@ const sfx = {
 /* ---------- delivery pipeline ---------- */
 const queue = []; let busy = false; const delivered = new Set(A.S.logs.map(l => l.id));
 const DESK_P = new THREE.Vector3(-.45, .79, .02);
-function enqueue(e) { if (delivered.has(e.id)) return; delivered.add(e.id); pending.add(e.id); const k = A.GOALS.findIndex(g => g.id === e.g); if (k >= 0) drawBoard(k); queue.push(e); if (!busy) nextDelivery(); }
+function enqueue(e) { if (delivered.has(e.id)) return; if (W.out) A.toast('🚻 직원이 화장실에 갔어요. 금방 와서 붙여 줄게요!'); delivered.add(e.id); pending.add(e.id); const k = A.GOALS.findIndex(g => g.id === e.g); if (k >= 0) drawBoard(k); queue.push(e); if (!busy) nextDelivery(); }
 async function nextDelivery() {
   const e = queue.shift(); if (!e) { busy = false; $('#bFF').hidden = true; SPEED = 1; return; }
   busy = true; $('#bFF').hidden = REDUCE; while (calling || (away && !night.inBag)) await new Promise(r => setTimeout(r, 400)); try { await deliver(e); } catch (err) { console.error(err); pending.delete(e.id); }
@@ -853,7 +871,9 @@ function renderWall(k) {
   let h = `<div class="wh"><div class="t"><span class="e">${g.e}</span><div><b>${g.n} 벽</b><span>${A.esc(g.t)}</span></div><button class="x" data-wx aria-label="닫기">✕</button></div>
    <div class="k"><b>📝 ${L.length}장</b><span>붙어 있어요</span></div>
    <div class="btns"><button data-wsend>📜 이 벽에 두루마리 보내기</button><button data-wgoal>목표 상세</button></div>
-   ${L.length ? `<div class="dl2"><button data-wdelall>🗑 이 벽 메모 전부 삭제</button></div>` : ''}</div><div class="wlist">`;
+   ${L.length && wallTab === 'notes' ? `<div class="dl2"><button data-wdelall>🗑 이 벽 메모 전부 삭제</button></div>` : ''}
+   <div class="wtabs" role="tablist"><button role="tab" data-wtab="notes" class="${wallTab === 'notes' ? 'on' : ''}" aria-selected="${wallTab === 'notes'}">📝 메모 ${L.length}</button><button role="tab" data-wtab="ideas" class="sp ${wallTab === 'ideas' ? 'on' : ''}" aria-selected="${wallTab === 'ideas'}">✨ 목표 너머</button></div></div><div class="wlist">`;
+  if (wallTab === 'ideas') { wallp.innerHTML = h + ideasHTML(g) + '</div>'; return; }
   if (!L.length) h += `<div class="none">아직 이 벽은 비어 있어요.<br>첫 두루마리를 보내면 직원이 붙여 줄 거예요.</div>`;
   let day = '';
   for (const l of L) {
@@ -864,12 +884,28 @@ function renderWall(k) {
   }
   wallp.innerHTML = h + '</div>';
 }
+// ---- ✨ 목표 너머: the goal's character + how it can grow past the finish line ----
+let wallTab = localStorage.getItem('onepct.wtab') === 'ideas' ? 'ideas' : 'notes', ideaRoll = 0, wallIdeas = [];
+function ideasHTML(g) {
+  const I = ideasFor(g, A.GOALS, Math.floor(Date.now() / 864e5) + ideaRoll * 13), have = new Set(todos().map(t => t.text)); wallIdeas = [];
+  const row = (x, w) => { const i = wallIdeas.push(x) - 1, got = have.has(`${g.e} ${x}`);
+    return `<div class="idr"><p>${w ? `<i>${w.e}</i>` : ''}${A.esc(x)}</p><button data-idea="${i}" ${got ? 'disabled' : ''} aria-label="${got ? '할 일 캡슐에 담겨 있어요' : '할 일 캡슐에 담기'}">${got ? '✓ 담음' : '+ 할 일'}</button></div>`; };
+  let h = `<div class="wid"><div class="pc"><small>이 목표의 성격</small><b>${A.esc(I.persona.name)}</b><p>${A.esc(I.persona.desc)}</p><div class="tg">${I.persona.tags.map(t => `<span>${A.esc(t)}</span>`).join('')}</div></div>`;
+  I.levels.forEach((L, i) => { h += `<h5>${LEVELS[i][0]} ${LEVELS[i][1]}<em>${LEVELS[i][2]}</em></h5>` + L.map(x => row(x)).join(''); });
+  if (I.combos.length) h += `<h5>🔀 다른 벽과 섞으면<em>목표끼리 시너지</em></h5>` + I.combos.map(c => row(c.text, c.with)).join('');
+  return h + `<button class="roll" data-roll>🎲 다른 아이디어 보기</button><p class="note">마음에 드는 건 「+ 할 일」로 오른쪽 아래 캡슐에 담아 두세요</p></div>`;
+}
 function openWall(k) { if (k < 0 || k > 7) return; wallOpen = k; renderWall(k); wallp.hidden = false; aimWall(k); A.haptic(6); }
 function closeWall(keepCam) { if (wallOpen < 0) return; wallOpen = -1; wallp.hidden = true; if (!keepCam) resetCam(); else mode = 'over'; }
 wallp.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const k = wallOpen;
   if (b.dataset.wx != null) closeWall();
   else if (b.dataset.wsend != null) openScroll(k);
+  else if (b.dataset.wtab) { wallTab = b.dataset.wtab; localStorage.setItem('onepct.wtab', wallTab); renderWall(k); if (wallTab === 'ideas' && !busy && !away && !calling) say(['이 목표, 더 크게 키워 볼까요? ✨', '목표 너머엔 뭐가 있을까요? 🔭', '이거 다 하면… 그다음은요? 😏'][Math.floor(Math.random() * 3)], 2.2); }
+  else if (b.dataset.roll != null) { ideaRoll++; renderWall(k); const wl = wallp.querySelector('.wlist'); if (wl) wl.scrollTop = 0; A.haptic(8); }
+  else if (b.dataset.idea != null) { const x = wallIdeas[+b.dataset.idea], g = A.GOALS[k]; if (!x) return;
+    todos().push({ id: tid(), text: `${g.e} ${x}`, done: 0, t: Date.now() }); A.save(); drawCap(true); A.toast('🧪 할 일 캡슐에 담았어요'); A.haptic(12);
+    const wl = wallp.querySelector('.wlist'), sc = wl ? wl.scrollTop : 0; renderWall(k); const wl2 = wallp.querySelector('.wlist'); if (wl2) wl2.scrollTop = sc; }
   else if (b.dataset.wgoal != null) A.openGoal(A.GOALS[k].id);
   else if (b.dataset.lid) A.editLog(b.dataset.lid);
   else if (b.dataset.dlid) A.delLog(b.dataset.dlid);
@@ -1272,6 +1308,7 @@ function breakTick(dt, t) {
   coffeeTop.visible = coffee > 0; coffeeTop.position.y = -.045 + coffee * .085;
   steam.forEach((s, i) => { const k = ((t * .45 + i / 3) % 1); s.visible = coffee > 0 && mugK < .15; s.position.set(mug.position.x + Math.sin(t * 2 + i) * .02, mug.position.y + .07 + k * .28, mug.position.z); s.material.opacity = .35 * (1 - k); s.scale.setScalar(.6 + k * 1.4); });
   if (bubbles[0].visible) bubbles.forEach((b, i) => { b.position.y = 1.08 + ((t * .6 + i / 6) % 1) * .42; });
+  wcTick();
   if (!away && !busy && !calling && W.state === 'sit' && scrollEl.hidden && !mealPhase()) { errandT -= dt; if (errandT <= 0) errand(coffee <= .25 ? 'coffee' : performance.now() - lastBreak > 20 * 60e3 && !nightPhase() && Math.random() < .45 ? 'break' : ['cooler', 'vend', 'coffee', 'soda'][Math.floor(Math.random() * 4)]); }
 }
 
@@ -2033,8 +2070,9 @@ async function interact(kind) {
   W.carryPaper = false; W.rpsShake = false; intern.pose = null; inter.on = false; away = false; inter.T = 60 + Math.random() * 70; errandT = Math.max(errandT, 25);
 }
 function internTick(dt, t) {
-  const vis = intern.here && !intern.gone; I.root.visible = vis; if (!vis) { bIntern.style.opacity = 0; zzz.forEach(z => z.visible = false); return; }
+  const vis = intern.here && !intern.gone && !intern.out; I.root.visible = vis; if (!vis) { bIntern.style.opacity = 0; zzz.forEach(z => z.visible = false); return; }
   if (!inter.on && intern.where === 'desk' && (intern.actT -= dt) < 0) setIAct(ILIST[iN++ % ILIST.length]);
+  if (performance.now() > (intern.wcAt ??= performance.now() + wcGap()) && !inter.on && !intern.errand && intern.where === 'desk' && !intern.meal && !intern.gone && !introOn && !night.leaving && nightPhase() !== 'sleep') { intern.wcAt = performance.now() + wcGap(); internWC(Math.random() < .35); }
   if (!inter.on && !intern.errand && intern.where === 'desk' && !intern.meal && !intern.gone && !introOn && !mealPhase() && nightPhase() !== 'sleep' && (intern.errT = (intern.errT ?? 25) - dt) <= 0) {
     intern.errT = 45 + Math.random() * 55; internErrand(performance.now() - (intern.lastBreak ?? performance.now() - 15 * 60e3) > 18 * 60e3 && !nightPhase() && Math.random() < .4 ? 'snackbreak' : ['cooler', 'coffee', 'vend', 'soda', 'stroll', 'stroll'][Math.floor(Math.random() * 6)]); }
   if (heldI) { I.R.hand.getWorldPosition(heldI.position); heldI.rotation.y = intern.yaw; }
@@ -2060,7 +2098,7 @@ const dChair2 = new THREE.Group(); scene.add(dChair2); dChair2.position.set(I_TS
   for (const [x, z] of [[-.19, -.18], [.19, -.18], [-.19, .18], [.19, .18]]) mesh(new THREE.CylinderGeometry(.018, .018, .46, 8), metal, dChair2, x, .23, z); }
 async function walkI(pts) { intern.state = 'stand'; intern.walking = true; pts = planAll([intern.x, intern.z], pts);
   for (const [x, z] of pts) { const x0 = intern.x, z0 = intern.z, d = Math.hypot(x - x0, z - z0); if (d < .02) continue; intern.yawT = Math.atan2(x - x0, z - z0);
-    await step(d / 1.6, (k, dt) => { intern.x = lerp(x0, x, k); intern.z = lerp(z0, z, k); intern.ph += (dt || .016) * 9 * SPEED; }); }
+    await step(d / (intern.run ? 3.3 : 1.6), (k, dt) => { intern.x = lerp(x0, x, k); intern.z = lerp(z0, z, k); intern.ph += (dt || .016) * (intern.run ? 16 : 9) * SPEED; }); }
   intern.walking = false; }
 const I_TO_MW = [[2.4, 1.7], [.1, 2.05], [-1.45, 1.25], [-2.1, -.3], COFFEE_AT];
 const I_MW_TO_T = [[-2.1, -.3], [-1.45, 1.25], [.5, 1.35], [2.0, 1.15], [2.1, -1.3], [.3, -1.75], I_TSEAT];
@@ -2236,6 +2274,66 @@ async function swapPJ(on) {
 const DK = 1, dW = walls[DK], dTh = TH(DK), dD = dirOf(DK), dC = dD.clone().multiplyScalar(AP + .12), dEx = new THREE.Vector3(Math.cos(dTh), 0, -Math.sin(dTh)), dPiv = dC.clone().addScaledVector(dEx, -SIDE / 2);
 function setDoor(a) { const r = dTh + a; dW.grp.rotation.y = r; dW.grp.position.copy(dPiv).addScaledVector(tmp.set(Math.cos(r), 0, -Math.sin(r)), SIDE / 2); }
 const DOOR_IN = dC.clone().addScaledVector(dEx, SIDE / 2 - .45).addScaledVector(dD, -1.0), DOOR_OUT = dC.clone().addScaledVector(dEx, SIDE / 2 - .3).addScaledVector(dD, .45);
+// ---- bathroom trips through the same door: ~4 an hour each at random; a real emergency is a sprint that leaves the door open ----
+let doorA = 0; const openers = new Set();   // who dashed out and left the door open
+const wcGap = () => (7 + Math.random() * 16) * 60e3;
+const doorTo = (a, dur) => { const a0 = doorA; if (alarmOn()) noise(dur * .8, 250, 90, .08); return step(dur, u => { doorA = a0 + (a - a0) * ease(u); setDoor(doorA); }); };
+const one = a => a[Math.floor(Math.random() * a.length)];
+const DIN = [DOOR_IN.x, DOOR_IN.z], DOUT = [DOOR_OUT.x, DOOR_OUT.z], yawOut = () => Math.atan2(dD.x, dD.z);
+function wcTick() {
+  if (W.wcAt == null) W.wcAt = performance.now() + wcGap();
+  if (performance.now() < W.wcAt || away || busy || calling || W.state !== 'sit' || W.sitAct || !scrollEl.hidden || mealPhase() || night.running || nightPhase() === 'sleep' || introOn || panicOn) return;
+  W.wcAt = performance.now() + wcGap(); wcTrip(Math.random() < .35);
+}
+async function wcTrip(urgent) {
+  away = true; idleVar = 'type'; idleT = 0;
+  try {
+    W.state = 'stand';
+    if (urgent) { say(one(['헉… 신호가 왔다!! 🚽💨', '으아아 급해 급해!!', '비켜!! (아무도 없지만) 비켜!! 🏃']), 1.4); W.arms = 'panic'; await wait(.5); W.arms = null; W.run = true; }
+    else { say(one(['잠깐 화장실 좀… 🚻', '커피를 너무 마셨나 ☕', '화장실 다녀올게~']), 1.4); await wait(.6); }
+    await walk([HUB, [4.2, 1.1], DIN]); W.yawT = yawOut(); await wait(urgent ? .12 : .35);
+    if (doorA > -.1) { W.arms = 'offer'; await doorTo(-.16, urgent ? .4 : 1.0); }
+    W.arms = null; await walk([DOUT]); W.run = false; W.out = true;
+    if (urgent) openers.add('W'); else if (!openers.size) await doorTo(0, .9), sfx.thunk();
+    await wait(35 + Math.random() * 45);
+    W.x = DOUT[0]; W.z = DOUT[1]; W.yaw = W.yawT = yawOut() + Math.PI; W.out = false;
+    if (doorA > -.1) await doorTo(-.16, .9);
+    await walk([DIN]); W.yawT = yawOut(); await wait(.3);
+    if (openers.has('W')) { W.arms = 'scratch'; say('앗… 너무 급해서 문 열어 놓고 갔네 😅', 2.2); await wait(2.0); }
+    else if (openers.has('I')) { say('인턴 또 문 열어 놓고 갔구만 🤨', 1.8); await wait(1.4); }
+    W.arms = 'offer'; await doorTo(0, .9); sfx.thunk(); openers.clear();
+    W.arms = null; say(urgent ? '휴… 살았다 😮‍💨' : '개운하다~ ✨', 1.4);
+    await walk([[4.2, 1.1], HUB, SEAT]); W.yawT = Math.PI; await wait(.2); W.state = 'sit';
+  } catch (e) { console.error(e); }
+  W.out = false; W.run = false; W.arms = null; if (Math.hypot(W.x - SEAT[0], W.z - SEAT[1]) > .05) { W.x = SEAT[0]; W.z = SEAT[1]; W.yaw = W.yawT = Math.PI; }
+  W.state = 'sit'; away = false; errandT = Math.max(errandT, 30); idleVar = 'type'; idleT = 0;
+}
+async function internWC(urgent) {
+  if (intern.errand || intern.where !== 'desk' || intern.gone) return;
+  intern.errand = 'wc'; intern.where = 'away'; intern.pose = null; intern.act = 'listen'; drawLaptop('off');
+  try {
+    intern.state = 'stand';
+    if (urgent) { sayI(one(['선배님 저 잠깐만요!! 🚽💨', '급해급해급해!!', '으앗 화장실!! 🏃‍♀️']), 1.4); intern.pose = 'jolt'; await wait(.5); intern.pose = null; intern.run = true;
+      if (!away && !busy && Math.random() < .5) setTimeout(() => say('뛰지 마~ 넘어진다 😂', 1.5), 700); }
+    else { sayI(one(['화장실 다녀오겠습니다~ 🚻', '잠깐 손 좀 씻고 올게요 🧼', '물을 너무 마셨나 봐요 💧']), 1.6); await wait(.6); }
+    await walkI([[4.2, 1.1], DIN]); intern.yawT = yawOut(); await wait(urgent ? .12 : .35);
+    if (doorA > -.1) { intern.pose = 'push'; await doorTo(-.16, urgent ? .4 : 1.0); }
+    intern.pose = null; await walkI([DOUT]); intern.run = false; intern.out = true;
+    if (urgent) openers.add('I'); else if (!openers.size) await doorTo(0, .9), sfx.thunk();
+    await wait(35 + Math.random() * 45);
+    intern.x = DOUT[0]; intern.z = DOUT[1]; intern.yaw = intern.yawT = yawOut() + Math.PI; intern.out = false;
+    if (doorA > -.1) await doorTo(-.16, .9);
+    await walkI([DIN]); intern.yawT = yawOut(); await wait(.3);
+    if (openers.has('I')) { intern.pose = 'sad'; sayI('앗… 너무 급해서 문 열어 두고 갔네요 😳', 2.2); await wait(2.0); }
+    else if (openers.has('W')) { sayI('선배님 또 문 열어 두셨네… 🤭', 1.8); await wait(1.4); }
+    intern.pose = 'push'; await doorTo(0, .9); sfx.thunk(); openers.clear();
+    intern.pose = null; sayI(urgent ? '휴~ 살았다 😮‍💨' : '다녀왔습니다~', 1.4);
+    await walkI([[4.2, 1.1], [2.4, 1.6], INT_SEAT]);
+  } catch (e) { console.error(e); }
+  intern.out = false; intern.run = false;
+  Object.assign(intern, { errand: null, pose: null, state: 'sit', where: 'desk', atTable: false, yawT: Math.PI, act: 'nap', actT: 0 });
+  if (Math.hypot(intern.x - INT_SEAT[0], intern.z - INT_SEAT[1]) > .05) { intern.x = INT_SEAT[0]; intern.z = INT_SEAT[1]; }
+}
 async function internLeave() {
   night.leaving = true; intern.where = 'away'; intern.pose = null; intern.act = 'listen'; drawLaptop('off');
   try {
@@ -2330,4 +2428,4 @@ cam.r = 40; cam.tr = 26; cam.ph = .5;
 resize(); cam.tr = overR(); sync(); drawMenu();
 requestAnimationFrame(frame);
 window.__orbitReady = true; document.body.classList.add('orbit-ready');
-window.ROOM = { errand, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), snackBreak: () => errand('break'), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
+window.ROOM = { errand, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
