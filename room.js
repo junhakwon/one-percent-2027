@@ -138,6 +138,7 @@ root.innerHTML = `
  <button class="sq" id="bMenu" aria-label="메뉴">☰</button>
  <button class="main" id="bScroll">📜 두루마리 쓰기</button>
  <button class="sq panic" id="bPanic" aria-label="패닉 To-do 적기">😱<small>To-do</small></button>
+ <button class="sq pomo" id="bPomo" aria-label="5분 뽀모도로 시작">🍅<small>5분</small></button>
  <button class="sq" id="bReset" aria-label="처음 시점으로 (R)">⟲</button>
  <button class="ff" id="bFF" hidden>⏩ 빨리 감기</button>
 </div>
@@ -721,6 +722,11 @@ async function deliver(e) {
     if (wallOpen === k) renderWall(k);
   }
   W.arms = null; W.carry = false; await wait(.25);
+  if (meal.stage === 'table' && bento.visible && mealPhase() && !queue.length) { // back to the unfinished meal
+    say(['자, 밥 마저 먹으러 가자 🍱', '밥 식기 전에! 🏃', '다 붙였다~ 이제 밥!! 🥄'][Math.floor(Math.random() * 3)], 1.6);
+    await walk(route(T, HUB).concat([BREAK_WP, COFFEE_AT, TABLE_SEAT])); W.yawT = Math.PI; await wait(.25);
+    W.state = 'sit'; meal.resume = true; idleVar = 'type'; idleT = 0; await wait(.3); return;
+  }
   await walk(route(T, HUB).concat([SEAT])); W.yawT = Math.PI; await wait(.2);
   W.state = 'sit'; idleVar = 'type'; idleT = 0; await wait(.5);
 }
@@ -766,6 +772,7 @@ function cineCam(dt) {
     else if (pov) { cp.set(Math.sin(W.yaw), 0, Math.cos(W.yaw)).multiplyScalar(1.2).add(cl); cp.y += .08; cl.y -= .06; } // the worker's face, from the capsule in his hands
     else cp.set(3.3, 1.7, .5); }
   else if (st === 'desk') { cp.set(-1.05, 1.95, -.95); W.head.getWorldPosition(cl); cl.lerp(DESK_P, .75); }
+  else if (st === 'introI') { I.head.getWorldPosition(cl); if (holdWatch) cl.lerp(watch3d.position, .4); cp.set(Math.sin(intern.yaw), 0, Math.cos(intern.yaw)).multiplyScalar(cine.dist || 2.7).add(cl); cp.y += .12; cl.y -= .3; }
   else if (st === 'intro') { W.head.getWorldPosition(cl); cp.set(Math.sin(W.yaw), 0, Math.cos(W.yaw)).multiplyScalar(cine.dist || 3).add(cl); cp.y += .15; cl.y -= .28; } // face to face with the new user
   const k = snap || REDUCE ? 1 : 1 - Math.exp(-dt * (st === 'tube' && cine.mode === 'follow' ? 7 : 5));
   camera.position.lerp(cp, k); cine.look.lerp(cl, k); camera.lookAt(cine.look);
@@ -918,6 +925,7 @@ document.getElementById('rlabels').addEventListener('click', e => { const b = e.
 $('#bScroll').onclick = () => openScroll();
 $('#bReset').onclick = () => { closeWall(); resetCam(); };
 $('#bPanic').onclick = () => panicScene();
+$('#bPomo').onclick = () => pomoEnd ? openPomo(false) : pomoBegin();
 $('#bFF').onclick = () => { SPEED = SPEED > 1 ? 1 : 3.5; $('#bFF').textContent = SPEED > 1 ? '▶ 보통 속도' : '⏩ 빨리 감기'; };
 $('#hIdx').onclick = () => A.openHolo('capsule');
 const menu = $('#menu');
@@ -1578,6 +1586,115 @@ async function introScene(again) {
   introOn = false; if (queue.length) nextDelivery(); else busy = false;
 }
 /* ---------- 패닉 To-do: the worker jumps up, sprints to you and hands over paper + pen; the list lives in a capsule (bottom right) ---------- */
+/* ---------- 🍅 5-minute pomodoro: the intern runs up, stretches out a stopwatch, and it fills the screen ---------- */
+const POMO_MS = 5 * 60e3;
+let pomoEnd = +localStorage.getItem('onepct.pomo') || 0, pomoHalf = false, iArmS = 1, holdWatch = false, pomoScene = false;
+{ const st = document.createElement('style'); st.textContent = `
+.rm-bar .pomo{background:linear-gradient(180deg,#fff,#ffe4e6);color:#b91c1c;flex-direction:column;gap:2px;font-size:19px;border:1.5px solid #fecdd3}
+.rm-bar .pomo small{font:900 9px/1 ${FONT};font-variant-numeric:tabular-nums}
+.rm-bar .pomo.run{border-color:#ef4444;background:radial-gradient(closest-side,#fff 76%,transparent 79%),conic-gradient(#ef4444 calc(var(--p,0) * 360deg),#fecaca 0)}
+.rm-bar .pomo.run small{font-size:10.5px;color:#991b1b}
+@media (max-width:430px){.rm-bar{gap:7px;padding:0 10px}.rm-bar .sq{width:46px}.rm-bar .main{font-size:14px;gap:4px}}
+.pomov{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 18px);background:radial-gradient(circle at 50% 42%,rgba(153,27,27,.6),rgba(8,10,18,.9));animation:pwIn .5s cubic-bezier(.2,1.25,.4,1)}
+@keyframes pwIn{from{transform:scale(.12);opacity:0}}
+.pomov.out{animation:pwOut .3s forwards}@keyframes pwOut{to{transform:translate(30vw,40vh) scale(.08);opacity:0}}
+.pomov svg{width:min(90vw,66vh);height:auto;filter:drop-shadow(0 22px 40px rgba(0,0,0,.55))}
+.pomov .pt{color:#fff;font:900 clamp(44px,13vw,64px)/1 ${FONT};font-variant-numeric:tabular-nums;letter-spacing:-.02em;margin-top:-6px;text-shadow:0 4px 18px rgba(0,0,0,.4)}
+.pomov .pl{color:#fff;font:850 16px/1.3 ${FONT};text-align:center;opacity:.92}
+.pomov .pb{display:flex;gap:10px;width:min(90vw,420px)}.pomov .pb button{flex:1;height:52px;border-radius:16px;font:850 15px/1 ${FONT}}
+.pomov .mini{background:rgba(255,255,255,.14);color:#fff;border:1.5px solid rgba(255,255,255,.35)}.pomov .stop{background:#fff;color:#b91c1c}
+.pomov.done .stop{background:#22c55e;color:#fff}`; document.head.appendChild(st); }
+// the 3D stopwatch in the intern's hand
+const watch3d = new THREE.Group(); scene.add(watch3d); watch3d.visible = false;
+{ const chrome = M(0xe5e7eb, { metalness: .85, roughness: .2 });
+  const body = mesh(new THREE.CylinderGeometry(.075, .075, .03, 32), M(0xdc2626, { roughness: .35 }), watch3d, 0, 0, 0, false); body.rotation.x = Math.PI / 2;
+  const face = mesh(new THREE.CircleGeometry(.062, 32), M(0xffffff, { roughness: .6 }), watch3d, 0, 0, .0155, false);
+  mesh(new THREE.BoxGeometry(.004, .05, .002), M(0xdc2626), face, 0, .022, .002, false);
+  mesh(new THREE.CylinderGeometry(.012, .012, .03, 12), chrome, watch3d, 0, .09, 0, false); mesh(new THREE.CylinderGeometry(.02, .02, .012, 16), chrome, watch3d, 0, .108, 0, false); watch3d.scale.setScalar(1.5); }
+const pomoBtn = () => $('#bPomo');
+const fmtMS = ms => { const sec = Math.ceil(Math.max(0, ms) / 1000); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; };
+function pomoDraw() {
+  const b = pomoBtn(); if (!b) return; const sm = b.querySelector('small');
+  if (!pomoEnd) { b.classList.remove('run'); sm.textContent = '5분'; b.setAttribute('aria-label', '5분 뽀모도로 시작'); return; }
+  const left = pomoEnd - Date.now(); b.classList.add('run'); b.style.setProperty('--p', Math.min(1, 1 - left / POMO_MS).toFixed(3));
+  sm.textContent = fmtMS(left); b.setAttribute('aria-label', `뽀모도로 진행 중, ${fmtMS(left)} 남음. 누르면 크게 보기`);
+}
+const calm = () => !busy && !away && !calling && !panicOn && !introOn;
+function swSVG() {
+  let ticks = ''; for (let i = 0; i < 60; i++) { const a = i / 60 * TAU, r0 = i % 12 === 0 ? 62 : i % 3 === 0 ? 68 : 71; ticks += `<line x1="${100 + Math.sin(a) * r0}" y1="${128 - Math.cos(a) * r0}" x2="${100 + Math.sin(a) * 77}" y2="${128 - Math.cos(a) * 77}" stroke="${i % 12 === 0 ? '#111827' : '#9ca3af'}" stroke-width="${i % 12 === 0 ? 3 : 1.4}" stroke-linecap="round"/>`; }
+  let nums = ''; for (let m = 0; m < 5; m++) { const a = m / 5 * TAU; nums += `<text x="${100 + Math.sin(a) * 50}" y="${128 - Math.cos(a) * 50 + 5}" text-anchor="middle" font-size="14" font-weight="800" fill="#374151">${m}</text>`; }
+  return `<svg viewBox="0 0 200 232" role="img" aria-label="5분 스톱워치">
+   <rect x="88" y="2" width="24" height="16" rx="4" fill="#d1d5db"/><rect x="82" y="14" width="36" height="12" rx="5" fill="#e5e7eb"/>
+   <rect x="158" y="36" width="20" height="12" rx="4" fill="#d1d5db" transform="rotate(40 168 42)"/>
+   <circle cx="100" cy="128" r="98" fill="#dc2626"/><circle cx="100" cy="128" r="98" fill="none" stroke="#7f1d1d" stroke-width="3"/>
+   <circle cx="100" cy="128" r="86" fill="#fffaf5"/>
+   <circle id="swArc" cx="100" cy="128" r="58" fill="none" stroke="#fecaca" stroke-width="16" stroke-dasharray="0 999" transform="rotate(-90 100 128)"/>
+   ${ticks}${nums}
+   <g id="swH"><line x1="100" y1="142" x2="100" y2="54" stroke="#dc2626" stroke-width="3.2" stroke-linecap="round"/><circle cx="100" cy="128" r="7" fill="#dc2626"/><circle cx="100" cy="128" r="3" fill="#fff"/></g>
+  </svg>`;
+}
+let swRAF = 0;
+function swTick() {
+  const ov = $('.pomov'); if (!ov) { swRAF = 0; return; }
+  if (pomoEnd) { const left = pomoEnd - Date.now(), p = Math.min(1, Math.max(0, 1 - left / POMO_MS));
+    ov.querySelector('#swH').setAttribute('transform', `rotate(${p * 360} 100 128)`); ov.querySelector('#swArc').setAttribute('stroke-dasharray', `${p * TAU * 58} 999`); ov.querySelector('#swT').textContent = fmtMS(left); }
+  swRAF = requestAnimationFrame(swTick);
+}
+function openPomo(start) {
+  if (start) { pomoEnd = Date.now() + POMO_MS; pomoHalf = false; localStorage.setItem('onepct.pomo', pomoEnd); pomoDraw(); A.haptic(15); if (alarmOn()) beep(880, .12, .05, 'sine'), beep(1320, .16, .05, 'sine', .14); }
+  if ($('.pomov')) return;
+  const ov = document.createElement('div'); ov.className = 'pomov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', '5분 뽀모도로');
+  ov.innerHTML = `${swSVG()}<div class="pt" id="swT">5:00</div><div class="pl">🍅 5분만 집중! 딱 이것만 해 봐요</div><div class="pb"><button class="mini">작게 보기</button><button class="stop">그만하기</button></div>`;
+  if (window.__pomoOrigin) { ov.style.transformOrigin = window.__pomoOrigin.map(n => n.toFixed(1) + '%').join(' '); window.__pomoOrigin = null; }
+  document.body.appendChild(ov);
+  ov.querySelector('.mini').onclick = () => closePomo();
+  ov.querySelector('.stop').onclick = () => { if (ov.classList.contains('done')) return closePomo(); if (!confirm('뽀모도로를 멈출까요?')) return; pomoEnd = 0; localStorage.removeItem('onepct.pomo'); pomoDraw(); closePomo(); if (calm()) say('괜찮아요, 다음에 다시 해요 🙂', 1.6); };
+  if (!swRAF) swTick();
+}
+function closePomo() { const ov = $('.pomov'); if (!ov) return; ov.classList.add('out'); setTimeout(() => ov.remove(), 280); }
+const internFree = () => intern.here && !intern.gone && !intern.out && intern.where === 'desk' && !intern.errand && !intern.meal && !inter.on && !night.leaving;
+async function pomoBegin() {
+  if (pomoScene) return;
+  if (REDUCE || !internFree() || introOn || panicOn || cine.mode) { openPomo(true); if (calm()) say('5분 집중! 저도 같이 일할게요 💪', 2); return; }
+  pomoScene = true; intern.where = 'away'; intern.act = 'listen'; intern.pose = null; drawLaptop('off'); menu.hidden = true; closeWall(true);
+  try {
+    sayI(['제가 타이머 맡을게요!! ⏱️', '뽀모도로요? 제 특기예요! 🍅', '시간 재 드릴게요, 선배님도 같이요!'][Math.floor(Math.random() * 3)], 1.6);
+    intern.state = 'stand'; intern.pose = 'jolt'; await wait(.45); intern.pose = null;
+    const a = cam.phi; intern.run = true; await walkI([[Math.sin(a) * 1.9, Math.cos(a) * 1.9]]); intern.run = false;
+    intern.yawT = Math.atan2(camera.position.x - intern.x, camera.position.z - intern.z); await wait(.35);
+    watch3d.visible = true; holdWatch = true; intern.pose = 'watch';
+    cine.mode = 'intro'; cine.stage = 'introI'; cine.look.copy(cam.tgt); cine.dist = 2.7; cine.blend = 0; await wait(.5);
+    sayI('5분 시작합니다! 집중~ 🍅', 1.6); if (alarmOn()) noise(.25, 3000, 1500, .03);
+    await step(.6, u => { iArmS = 1 + ease(u) * 1.1; cine.dist = 2.7 + ease(u) * .2; });
+    { const v = new THREE.Vector3(); I.R.hand.getWorldPosition(v); v.project(camera); window.__pomoOrigin = [(v.x + 1) * 50, (1 - v.y) * 50]; }
+    openPomo(true); await wait(.35); watch3d.visible = false; holdWatch = false;
+    await step(.5, u => { iArmS = 2.1 - ease(u) * 1.1; }); iArmS = 1; endCine(); intern.pose = null;
+    if (calm()) say('나도 5분 집중한다! 💪', 1.6);
+    await walkI([[2.4, 1.6], INT_SEAT]);
+  } catch (e) { console.error(e); if (!pomoEnd) openPomo(true); }
+  iArmS = 1; holdWatch = false; watch3d.visible = false; intern.run = false; if (cine.mode) endCine();
+  Object.assign(intern, { pose: null, state: 'sit', where: 'desk', yawT: Math.PI, act: 'nap', actT: 0 });
+  if (Math.hypot(intern.x - INT_SEAT[0], intern.z - INT_SEAT[1]) > .05) { intern.x = INT_SEAT[0]; intern.z = INT_SEAT[1]; }
+  pomoScene = false;
+}
+function pomoDone() {
+  pomoEnd = 0; localStorage.removeItem('onepct.pomo'); pomoDraw();
+  const d = A.today(); A.S.pomo = A.S.pomo || {}; const n = A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save();
+  if (alarmOn()) [0, .18, .36, .6].forEach((t, i) => beep([1047, 1319, 1568, 2093][i], .2, .05, 'sine', t));
+  A.toast(`🍅 5분 완료! 오늘 ${n}번째 뽀모도로 🎉`); A.haptic(30);
+  const ov = $('.pomov'); if (ov) { ov.classList.add('done'); ov.querySelector('#swT').textContent = '완료!'; ov.querySelector('#swH').setAttribute('transform', 'rotate(360 100 128)'); ov.querySelector('.pl').textContent = `🎉 해냈어요! 오늘 ${n}번째 뽀모도로`; ov.querySelector('.stop').textContent = '닫기'; ov.querySelector('.mini').remove(); }
+  if (calm()) { say(n === 1 ? '5분 완료!! 시작이 반이에요 🎉' : `벌써 ${n}번째! 오늘 집중력 미쳤다 🔥`, 2.6);
+    if (W.state === 'sit' || W.state === 'stand') { W.arms = 'cheer'; setTimeout(() => { if (W.arms === 'cheer') W.arms = null; }, 1800); } }
+  if (internFree()) setTimeout(() => sayI('짝짝짝 👏 해냈다!', 1.6), 900);
+}
+setInterval(() => {
+  if (!pomoEnd) return;
+  const left = pomoEnd - Date.now();
+  if (left <= 0) return pomoDone();
+  if (!pomoHalf && left < POMO_MS / 2) { pomoHalf = true; if (calm()) say('반 왔어요! 조금만 더 🔥', 1.6); }
+  pomoDraw();
+}, 500);
+pomoDraw();
 let panicOn = false;
 async function panicScene() {
   if (panicOn || document.querySelector('.tdo')) return;
@@ -1806,7 +1923,8 @@ async function mealRun() {
   foodA.material.color.set(food[1]); foodB.material.color.set(food[2]);
   const key = A.today() + '-' + hr; if (meal.key !== key) { meal.key = key; meal.stage = 'none'; }
   try {
-    W.state = 'stand'; await wait(.5);
+    const seated = meal.stage === 'table' && W.state === 'sit' && Math.hypot(W.x - TABLE_SEAT[0], W.z - TABLE_SEAT[1]) < .3;
+    if (!seated) { W.state = 'stand'; await wait(.5); }
     if (meal.stage === 'none' || meal.stage === 'in') {
       say(meal.stage === 'in' ? '아 맞다, 밥 데우던 중이었지 🍱' : { 8: '아침은 먹고 일해야지… 🍙', 12: '점심시간이다!! 🍱', 18: '저녁… 오늘도 회사 밥이네 🍛' }[hr] || '밥 먹자! 🍱', 1.8);
       await walk([HUB, BREAK_WP, COFFEE_AT]); W.yawT = -Math.PI / 2; await wait(.3);
@@ -1836,8 +1954,8 @@ async function mealRun() {
     }
     if (!mealPhase()) return;
     if (meal.stage === 'hand' || meal.stage === 'table') {
-      await walk(meal.stage === 'table' ? [HUB, BREAK_WP, COFFEE_AT, TABLE_SEAT] : [TABLE_SEAT]);
-      W.yawT = Math.PI; await wait(.25);
+      if (!(meal.stage === 'table' && Math.hypot(W.x - TABLE_SEAT[0], W.z - TABLE_SEAT[1]) < .3)) { await walk(meal.stage === 'table' ? [HUB, BREAK_WP, COFFEE_AT, TABLE_SEAT] : [TABLE_SEAT]); W.yawT = Math.PI; await wait(.25); }
+      else if (meal.resume) { meal.resume = false; say(['자, 다시 먹자 🍱', '어디까지 먹었더라… 🥄', '밥이 좀 식었네… 그래도 냠 😋'][Math.floor(Math.random() * 3)], 1.6); }
       if (meal.stage === 'hand') { heldR = null; bento.position.set(TABLE[0], .765, TABLE[1] + .2); bento.rotation.set(0, 0, 0); meal.stage = 'table'; }
       W.arms = null; W.state = 'sit'; W.sitAct = 'eat';
       if (intern.here && !intern.meal && !inter.on && intern.where === 'desk') internMeal();
@@ -1856,6 +1974,8 @@ async function mealRun() {
   } catch (e) { console.error(e); }
   finally {
     W.smart = false; W.sitAct = null; meal.running = false;
+    const toScroll = qBreak() && meal.stage === 'table' && mealPhase() && Math.hypot(W.x - TABLE_SEAT[0], W.z - TABLE_SEAT[1]) < .3;
+    if (toScroll) { say(['앗, 두루마리다! 밥은 잠깐만… 🥄', '헉, 배달 왔다! 금방 먹으러 올게 🏃', '(숟가락 내려놓고) 일이 먼저지… 📜'][Math.floor(Math.random() * 3)], 1.6); meal.on = false; away = false; return; }
     if (Math.hypot(W.x - SEAT[0], W.z - SEAT[1]) > .05) { W.state = 'stand'; await wait(.3); W.arms = meal.stage === 'hand' ? 'mug' : null; await walk(Math.hypot(W.x - TABLE_SEAT[0], W.z - TABLE_SEAT[1]) < .3 ? [COFFEE_AT, BREAK_WP, HUB, SEAT] : [HUB, SEAT]); }
     if (meal.stage === 'hand') { heldR = null; bento.visible = false; meal.stage = 'none'; }
     W.yawT = Math.PI; await wait(.2); W.state = 'sit'; W.arms = null; idleVar = 'type'; idleT = 0;
@@ -2032,6 +2152,7 @@ function internPose(dt, t) {
   else if (a === 'jolt') Object.assign(P, { sp: -.25, hx: -.25, lx: -2.3, rx: -2.3, lz: .5, rz: -.5, lex: -.2, rex: -.2 });
   else if (a === 'rps') Object.assign(P, { rx: -1.35 + (intern.rpsShake ? Math.sin(t * 16) * .35 : 0), rex: -.35, rz: .05 });
   else if (a === 'browse') Object.assign(P, { lx: .45, rx: .45, lz: -.12, rz: .12, lex: -.7, rex: -.7, hx: -.22, hy: Math.sin(t * .6) * .25 });
+  else if (a === 'watch') Object.assign(P, { rx: -1.72, rex: -.05, rz: .2, lx: .1, lex: -.25, lz: .05, hx: -.05 });
   else if (a === 'push') Object.assign(P, { lx: -1.55, rx: -1.55, lex: -.25, rex: -.25, lz: -.05, rz: .05, sp: .12 });
   else if (a === 'take') Object.assign(P, { lx: -1.45, rx: -1.45, lex: -.1, rex: -.1, lz: -.08, rz: .08 });
   else if (a === 'laugh') Object.assign(P, { sp: -.1 + Math.sin(t * 18) * .06, hx: -.25, lx: -.9, lex: -1.2, rx: -.9, rex: -1.2 });
@@ -2041,6 +2162,7 @@ function internPose(dt, t) {
   for (const key in P) iCur[key] = iCur[key] == null ? P[key] : lerp(iCur[key], P[key], k);
   I.pelvis.position.y = iCur.py; I.spine.rotation.x = iCur.sp; I.head.rotation.set(iCur.hx, iCur.hy, iCur.hz || 0);
   unclip(I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX); unclip(I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX);
+  I.R.sh.scale.y = iArmS; I.R.hand.scale.y = 1 / iArmS; if (holdWatch) { I.R.hand.getWorldPosition(watch3d.position); watch3d.position.lerp(camera.position, .07); watch3d.lookAt(camera.position); }
   I.L.sh.rotation.set(iCur.lx, iCur.ly, iCur.lz); I.L.el.rotation.x = iCur.lex; I.R.sh.rotation.set(iCur.rx, iCur.ry, iCur.rz); I.R.el.rotation.x = iCur.rex;
   I.LL.hip.rotation.x = iCur.hl; I.LR.hip.rotation.x = iCur.hr; I.LL.kn.rotation.x = iCur.kl; I.LR.kn.rotation.x = iCur.kr;
   if (a === 'spin') intern.yaw += dt * 7; else { let dy = intern.yawT - intern.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); intern.yaw += dy * (1 - Math.exp(-dt * 8)); }
@@ -2533,4 +2655,4 @@ cam.r = 40; cam.tr = 26; cam.ph = .5;
 resize(); cam.tr = overR(); sync(); drawMenu();
 requestAnimationFrame(frame);
 window.__orbitReady = true; document.body.classList.add('orbit-ready');
-window.ROOM = { errand, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
+window.ROOM = { errand, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
