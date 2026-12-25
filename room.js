@@ -932,7 +932,7 @@ function frame(now) {
   if (held === 'cap') { handsMid(cap.position); }
   if (held === 'scroll') { handsMid(rolled.position); rolled.rotation.y = W.yaw; }
   chair.position.z = lerp(chair.position.z, W.state === 'sit' ? .78 : 1.3, 1 - Math.exp(-dt * 6));
-  if (introOn || chair.rotation.y) { chair.rotation.y = Math.abs(chair.rotation.y - chairTurn) < .002 ? chairTurn : lerp(chair.rotation.y, chairTurn, 1 - Math.exp(-dt * 8)); introTick(); }
+  if (introOn || panicOn || chair.rotation.y) { chair.rotation.y = Math.abs(chair.rotation.y - chairTurn) < .002 ? chairTurn : lerp(chair.rotation.y, chairTurn, 1 - Math.exp(-dt * 8)); introTick(); }
   // monitor error flicker
   // spreadsheet for a while, then an error popup for a couple of seconds (was flipping every .9s, read as a glitch)
   if ((scrT += dt) > (scrF ? 2.4 : 4 + (scrF0 % 3))) { scrT = 0; scrF = scrF ? 0 : 1 + (scrF0++ % 3); drawScreen(scrF); }
