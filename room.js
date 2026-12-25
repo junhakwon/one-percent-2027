@@ -119,6 +119,7 @@ root.innerHTML = `
 <div class="rm-bar">
  <button class="sq" id="bMenu" aria-label="메뉴">☰</button>
  <button class="main" id="bScroll">📜 두루마리 쓰기</button>
+ <button class="sq panic" id="bPanic" aria-label="패닉 To-do 적기">😱<small>To-do</small></button>
  <button class="sq" id="bReset" aria-label="처음 시점으로 (R)">⟲</button>
  <button class="ff" id="bFF" hidden>⏩ 빨리 감기</button>
 </div>
@@ -505,6 +506,7 @@ function poseTarget(t) {
     else if (a === 'stoop') Object.assign(P, { rx: -1.0, rex: -.2, sp: .75, hx: .3 });
     else if (a === 'eat') Object.assign(P, { rx: -2.0, rex: -2.1 + Math.sin(t * 9) * .12, rz: .12, hx: .05 + Math.sin(t * 9) * .04 });
     else if (a === 'shake') Object.assign(P, { lx: -1.5, rx: -1.5, lex: -.1, rex: -.1, sp: .1 + Math.sin(t * 20) * .1 });
+    else if (a === 'panic') { Object.assign(P, { lx: -2.7, rx: -2.7, lz: .55, rz: -.55, lex: -.25, rex: -.25, hx: -.3, sp: -.12 }); P.py += Math.abs(Math.sin(t * 13)) * .07; }
     else if (a === 'offer') Object.assign(P, { lx: -1.52, rx: -1.52, lex: -.04, rex: -.04, lz: -.07, rz: .07, sp: .04, hx: -.05 });
     else if (a === 'slap') Object.assign(P, { lx: -2.0, rx: -2.0, lex: -.05, rex: -.05, lz: -.12, rz: .12, sp: .05, hx: -.15 });
     else if (a === 'phone') { Object.assign(P, { lx: -.6, rx: -.6, lz: -1.0, rz: 1.0, lex: -1.3, rex: -1.3, hx: .45 }); P.rex += Math.sin(t * 7) * .05; }
@@ -589,7 +591,7 @@ async function walk(pts) {
   for (const [x, z] of pts) {
     const x0 = W.x, z0 = W.z, d = Math.hypot(x - x0, z - z0); if (d < .02) continue;
     W.yawT = Math.atan2(x - x0, z - z0);
-    await step(d / 1.55, (k, dt) => { W.x = lerp(x0, x, k); W.z = lerp(z0, z, k); W.ph += (dt || .016) * 9 * SPEED; });
+    await step(d / (W.run ? 3.4 : 1.55), (k, dt) => { W.x = lerp(x0, x, k); W.z = lerp(z0, z, k); W.ph += (dt || .016) * (W.run ? 16 : 9) * SPEED; });
   }
   W.walking = false;
 }
@@ -879,6 +881,7 @@ const labelEls = [...document.querySelectorAll('.wl')], bWork = $('#bWork'), bAl
 document.getElementById('rlabels').addEventListener('click', e => { const b = e.target.closest('[data-wall]'); if (b) openWall(+b.dataset.wall); });
 $('#bScroll').onclick = () => openScroll();
 $('#bReset').onclick = () => { closeWall(); resetCam(); };
+$('#bPanic').onclick = () => panicScene();
 $('#bFF').onclick = () => { SPEED = SPEED > 1 ? 1 : 3.5; $('#bFF').textContent = SPEED > 1 ? '▶ 보통 속도' : '⏩ 빨리 감기'; };
 $('#hIdx').onclick = () => A.openHolo('capsule');
 const menu = $('#menu');
@@ -1486,6 +1489,122 @@ async function introScene(again) {
   armS = 1; holdA4 = false; a4.visible = false; pen.visible = false; W.carry = false; W.arms = null; if (cine.mode) endCine();
   introOn = false; if (queue.length) nextDelivery(); else busy = false;
 }
+/* ---------- 패닉 To-do: the worker jumps up, sprints to you and hands over paper + pen; the list lives in a capsule (bottom right) ---------- */
+let panicOn = false;
+async function panicScene() {
+  if (panicOn || document.querySelector('.tdo')) return;
+  if (REDUCE || introOn || busy || calling || away || night.inBag || night.running || cine.mode) { openTodoPad(); return; } // no time for theatre
+  panicOn = true; busy = true; closeWall(true); menu.hidden = true; let n = 0;
+  try {
+    sfx.pop(); say('헉!! 😱 할 일이요?!', 1.1); W.state = 'stand'; W.arms = 'panic'; await wait(.8);
+    a4.visible = true; a4.position.copy(DESK_P).y += .005; a4.rotation.set(-Math.PI / 2, 0, 0);
+    holdA4 = true; pen.visible = true; W.arms = null; W.carry = true; say('잠깐만요, 지금 갑니다!! 🏃💨', 1.3);
+    const a = cam.phi; W.run = true;
+    { const a0 = angOf(...HUB), d = Math.atan2(Math.sin(a - a0), Math.cos(a - a0)), m = Math.max(1, Math.ceil(Math.abs(d) / .3)), arc = [HUB];
+      for (let i = 0; i <= m; i++) { const q = a0 + d * i / m; arc.push([Math.sin(q) * 1.9, Math.cos(q) * 1.9]); } await walk(arc); }
+    W.run = false; W.yawT = towardCam(); await wait(.3);
+    cine.mode = 'intro'; cine.stage = 'panic'; cine.look.copy(cam.tgt); cine.dist = 3.1; cine.blend = 0; await wait(.45);
+    W.carry = false; W.arms = 'offer'; sfx.whoosh();
+    say('해야 하는 일을 여기 바로 적으세요! 하고 싶은 것들이라도 지금 머리에 있다면 바로 적어놓으세요. 뭐든 좋아요! ✍️', 3.2);
+    await step(.7, u => { armS = 1 + ease(u) * 3.2; cine.dist = 3.1 - ease(u) * .6; }); await wait(1.4);
+    holdA4 = false; a4.visible = false;
+    n = await new Promise(r => openTodoPad(r));
+    a4.visible = true; holdA4 = true; await step(.6, u => { armS = 4.2 - ease(u) * 3.2; cine.dist = 2.5 + ease(u) * .6; }); armS = 1;
+    say(n ? `${n}개 접수! 캡슐에 잘 넣어둘게요 🫡` : '휴… 괜찮아요. 생각나면 또 불러 주세요 😮‍💨', 2.2); await wait(1.8);
+    endCine(); W.carry = true;
+    await walk(route([W.x, W.z], HUB).concat([SEAT])); W.yawT = Math.PI; await wait(.2); W.state = 'sit';
+  } catch (err) { console.error(err); }
+  armS = 1; holdA4 = false; a4.visible = false; pen.visible = false; W.carry = false; W.arms = null; W.run = false; if (cine.mode) endCine();
+  idleVar = 'type'; idleT = 0; panicOn = false; if (queue.length) nextDelivery(); else busy = false;
+}
+{ const st = document.createElement('style'); st.textContent = `
+.rm-bar .panic{background:linear-gradient(180deg,#ff7a7a,#e11d48);color:#fff;flex-direction:column;gap:2px;font-size:19px;border:1.5px solid #9f1239}
+.rm-bar .panic small{font:900 9px/1 ${FONT};letter-spacing:.02em}
+.tcap{position:absolute;right:14px;bottom:calc(var(--sa-b) + 76px);width:66px;height:34px;padding:0;display:flex;background:none;filter:drop-shadow(0 6px 10px rgba(0,0,0,.4));z-index:3}
+.tcap[hidden]{display:none}
+.tcap .sc{position:absolute;left:12px;top:9px;width:42px;height:16px;border-radius:4px;background:linear-gradient(90deg,#d9bf82,#fff7df 45%,#d9bf82);box-shadow:inset 0 0 0 1px #b08537;transition:transform .35s cubic-bezier(.3,1.5,.5,1)}
+.tcap .h1,.tcap .h2{position:relative;width:50%;height:100%;transition:transform .35s cubic-bezier(.3,1.5,.5,1)}
+.tcap .h1{border-radius:17px 0 0 17px;background:linear-gradient(180deg,rgba(255,255,255,.7),rgba(190,225,255,.35));border:1.5px solid rgba(255,255,255,.95);border-right:1px dashed rgba(255,255,255,.6)}
+.tcap .h2{border-radius:0 17px 17px 0;background:linear-gradient(180deg,#fb7185,#be123c);border:1.5px solid #9f1239;border-left:none}
+.tcap b{position:absolute;top:-9px;right:-7px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#111827;color:#fff;font:900 11px/20px ${FONT};z-index:2}
+.tcap.open .h1{transform:translateX(-16px) rotate(-14deg)}.tcap.open .h2{transform:translateX(16px) rotate(14deg)}.tcap.open .sc{transform:translateY(-20px) scale(1.25)}
+.tcap.pop{animation:tcpop .6s}@keyframes tcpop{30%{transform:scale(1.4)}60%{transform:scale(.9)}}
+.tdo{position:fixed;inset:0;z-index:60;background:rgba(10,12,20,.55);display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 12px) 10px calc(env(safe-area-inset-bottom) + 12px)}
+.tdo .pp{width:100%;max-width:540px;height:100%;max-height:860px;display:flex;flex-direction:column;background:#fffaf0;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.55);overflow:hidden;transform-origin:var(--ox) var(--oy);animation:tdIn .45s cubic-bezier(.2,1.15,.4,1)}
+@keyframes tdIn{from{transform:scale(.05);opacity:.3}}
+.tdo.out .pp{animation:tdOut .28s forwards}@keyframes tdOut{to{transform:scale(.05);opacity:0}}
+.tdo .rod{height:16px;flex:none;background:linear-gradient(180deg,#a86a17,#f6d28b 45%,#a86a17)}
+.tdo header{padding:14px 16px 8px;display:flex;gap:10px;align-items:flex-start;border-bottom:2px solid #f0e2c4}
+.tdo header div{flex:1}.tdo h3{margin:0;font:900 21px/1.2 ${FONT};color:#9f1239}
+.tdo header p{margin:5px 0 0;font:650 13.5px/1.5 ${FONT};color:#6b4f2a}
+.tdo .x{width:42px;height:42px;border-radius:12px;background:#f3e8d2;color:#5a3d12;font-size:18px;flex:none}
+.tdo textarea{flex:1;margin:0;padding:6px 18px;border:none;outline:none;resize:none;color:#1d2333;font:650 17px/32px ${FONT};background:repeating-linear-gradient(transparent 0 31px,#eadfc6 31px 32px);background-attachment:local}
+.tdo .ft{display:flex;gap:8px;padding:10px 14px 14px;border-top:2px solid #f0e2c4}
+.tdo .ft button{flex:1;height:50px;border-radius:14px;font:850 15px/1 ${FONT};background:#f3e8d2;color:#5a3d12}
+.tdo .ft .ok{flex:2;background:linear-gradient(180deg,#fb7185,#e11d48);color:#fff}
+.tdo ul{list-style:none;margin:0;padding:4px 12px;overflow:auto;flex:1;-webkit-overflow-scrolling:touch}
+.tdo li{display:flex;align-items:center;gap:10px;min-height:48px;padding:4px;border-bottom:1px dashed #eadfc6}
+.tdo li .ck{width:30px;height:30px;border-radius:9px;border:2px solid #be123c;background:#fff;color:#fff;font:900 16px/1 ${FONT};flex:none}
+.tdo li.done .ck{background:#be123c}
+.tdo li span{flex:1;min-width:0;font:650 16px/1.4 ${FONT};color:#1d2333;word-break:break-word}
+.tdo li.done span{text-decoration:line-through;color:#a3a3a3}
+.tdo li time{font:700 11px/1 ${FONT};color:#a8916a;flex:none}
+.tdo li .dl{width:36px;height:36px;border-radius:10px;background:#fff1f2;color:#be123c;flex:none;font-size:15px}
+.tdo .add{display:flex;gap:8px;padding:10px 12px 14px;border-top:2px solid #f0e2c4}
+.tdo .add input{flex:1;min-width:0;height:48px;border-radius:12px;border:1.5px solid #eadfc6;background:#fff;padding:0 12px;font:600 16px ${FONT};color:#1d2333}
+.tdo .add button{width:56px;border-radius:12px;background:#e11d48;color:#fff;font:900 22px/1 ${FONT}}
+.tdo .clr{margin:0 12px;padding:8px;border-radius:10px;background:transparent;color:#9f1239;font:750 13px/1 ${FONT}}
+.tdo .empty{padding:44px 10px;text-align:center;color:#a8916a;font:650 14.5px/1.7 ${FONT}}`; document.head.appendChild(st); }
+const todos = () => (A.S.todo = A.S.todo || []);
+const tid = () => 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const tcap = document.createElement('button'); tcap.className = 'tcap'; tcap.innerHTML = '<i class="sc"></i><i class="h1"></i><i class="h2"></i><b></b>'; root.appendChild(tcap);
+function drawCap(pop) {
+  const L = todos(), n = L.filter(x => !x.done).length; tcap.hidden = !L.length; tcap.querySelector('b').textContent = n || '✓';
+  tcap.setAttribute('aria-label', `패닉 To-do 캡슐 열기, 남은 일 ${n}개`);
+  if (pop) { tcap.classList.remove('pop'); void tcap.offsetWidth; tcap.classList.add('pop'); }
+}
+drawCap();
+function tdoShell(label, ox, oy, inner) {
+  const ov = document.createElement('div'); ov.className = 'tdo'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', label);
+  ov.innerHTML = `<div class="pp" style="--ox:${ox};--oy:${oy}"><div class="rod"></div>${inner}</div>`; document.body.appendChild(ov); return ov;
+}
+const closeTdo = (ov, cb) => { ov.classList.add('out'); setTimeout(() => { ov.remove(); cb && cb(); }, 260); };
+function openTodoPad(cb) {
+  const ov = tdoShell('패닉 To-do 적기', '50%', '45%', `<header><div><h3>😱 패닉 To-do</h3><p>해야 하는 일을 여기 바로 적으세요.<br>하고 싶은 것들이라도 지금 머리에 있다면 바로 적어놓으세요. 뭐든 좋아요!</p></div><button class="x" aria-label="닫기 (적은 건 저장돼요)">✕</button></header>
+    <textarea aria-label="할 일, 한 줄에 하나씩" placeholder="한 줄에 하나씩 적어요&#10;예) 엄마한테 전화하기&#10;예) 우유 사기&#10;예) 언젠가 제주도 한 달 살기"></textarea>
+    <div class="ft"><button class="ok">🧪 캡슐에 넣기</button></div>`);
+  const ta = ov.querySelector('textarea'); setTimeout(() => ta.focus(), 380);
+  const finish = () => { let n = 0; const now = Date.now();
+    for (const line of ta.value.split('\n')) { const t = line.trim().replace(/^[-•*·]\s*/, '').slice(0, 200); if (t) todos().push({ id: tid(), text: t, done: 0, t: now + n++ }); }
+    if (n) A.save(); closeTdo(ov, () => { drawCap(n > 0); if (n) A.toast(`🧪 ${n}개를 캡슐에 넣었어요 (오른쪽 아래)`); cb && cb(n); }); };
+  ov.querySelector('.ok').onclick = finish; ov.querySelector('.x').onclick = finish;
+}
+const mdT = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
+function openTodoList() {
+  tcap.classList.add('open'); sfx.pop();
+  setTimeout(() => {
+    tcap.classList.remove('open');
+    const ov = tdoShell('패닉 To-do 목록', '100%', '100%', `<header><div><h3>😱 패닉 To-do</h3><p id="tdN"></p></div><button class="x" aria-label="닫기">✕</button></header>
+      <ul></ul><button class="clr" hidden>✔ 끝낸 일 지우기</button><form class="add"><input aria-label="할 일 추가" placeholder="생각난 거 바로 추가…" maxlength="200" enterkeyhint="done"><button aria-label="추가">＋</button></form>`);
+    const ul = ov.querySelector('ul'), clr = ov.querySelector('.clr'), inp = ov.querySelector('input');
+    const del = ids => { const g = new Set(ids); A.S.todo = todos().filter(x => !g.has(x.id)); (A.S.del = A.S.del || []).push(...ids); };
+    const draw = () => {
+      const L = todos().slice().sort((a, b) => (!!a.done - !!b.done) || a.t - b.t), left = L.filter(x => !x.done).length;
+      ov.querySelector('#tdN').textContent = L.length ? `남은 일 ${left}개 · 끝낸 일 ${L.length - left}개` : '';
+      ul.innerHTML = L.length ? L.map(x => `<li class="${x.done ? 'done' : ''}" data-id="${x.id}"><button class="ck" aria-pressed="${!!x.done}" aria-label="${x.done ? '다시 할 일로' : '끝냈어요'}">${x.done ? '✓' : ''}</button><span>${A.esc(x.text)}</span><time>${mdT(x.t)}</time><button class="dl" aria-label="삭제">🗑</button></li>`).join('')
+        : '<div class="empty">캡슐이 텅 비었어요 🎉<br>생각나는 게 있으면 아래에 바로 적어요</div>';
+      clr.hidden = !(L.length - left);
+    };
+    ul.onclick = e => { const li = e.target.closest('li'); const x = li && todos().find(y => y.id === li.dataset.id); if (!x) return;
+      if (e.target.closest('.ck')) { x.done = x.done ? 0 : Date.now(); if (x.done) A.haptic && A.haptic(15); A.save(); draw(); }
+      else if (e.target.closest('.dl')) { del([x.id]); A.save(); draw(); } };
+    clr.onclick = () => { del(todos().filter(x => x.done).map(x => x.id)); A.save(); draw(); };
+    ov.querySelector('.add').onsubmit = e => { e.preventDefault(); const t = inp.value.trim().slice(0, 200); if (!t) return; todos().push({ id: tid(), text: t, done: 0, t: Date.now() }); inp.value = ''; A.save(); draw(); ul.scrollTop = 1e6; };
+    ov.querySelector('.x').onclick = () => closeTdo(ov, () => drawCap(true));
+    draw();
+  }, 330);
+}
+tcap.onclick = openTodoList;
 /* ---------- office life: microwave meals (8·12·18시), soft-drink machine, the smartphone, and the intern ---------- */
 // microwave on the lower shelf of the coffee table (door faces the room)
 const mwG = new THREE.Group(); coffeeG.add(mwG); mwG.position.set(0, .27, -.01);
@@ -2139,4 +2258,4 @@ cam.r = 40; cam.tr = 26; cam.ph = .5;
 resize(); cam.tr = overR(); sync(); drawMenu();
 requestAnimationFrame(frame);
 window.__orbitReady = true; document.body.classList.add('orbit-ready');
-window.ROOM = { errand, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', null, W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
+window.ROOM = { errand, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', null, W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };

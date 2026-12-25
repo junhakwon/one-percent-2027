@@ -40,6 +40,8 @@ async function init() {
     const logs = [...by.values()].filter(l => !gone.has(l.id)).map(l => { l = JSON.parse(JSON.stringify(l)); if (won.has(l.id)) { l.f = l.f || {}; l.f.won = won.get(l.id); } else if (l.f) delete l.f.won; return l; })
       .sort((a, b) => (a.t || 0) - (b.t || 0) || String(a.id).localeCompare(String(b.id)));
     const o = { ...older, ...newer, logs, del };
+    const tb = new Map(); for (const x of older.todo || []) tb.set(x.id, x); for (const x of newer.todo || []) tb.set(x.id, x);
+    o.todo = [...tb.values()].filter(x => !gone.has(x.id)).sort((a, b) => (a.t || 0) - (b.t || 0) || String(a.id).localeCompare(String(b.id)));
     for (const k of ['days', 'ms', 'rv']) o[k] = { ...(older[k] || {}), ...(newer[k] || {}) };
     o.set = { ...(newer.set || {}), saveM: L.set ? L.set.saveM ?? null : null };
     o.upd = Math.max(lu, ru);
