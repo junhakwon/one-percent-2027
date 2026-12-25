@@ -885,7 +885,7 @@ function renderWall(k) {
   wallp.innerHTML = h + '</div>';
 }
 // ---- ✨ 목표 너머: the goal's character + how it can grow past the finish line ----
-let wallTab = localStorage.getItem('onepct.wtab') === 'ideas' ? 'ideas' : 'notes', ideaRoll = 0, wallIdeas = [];
+let wallTab = 'notes', ideaRoll = 0, wallIdeas = [];
 function ideasHTML(g) {
   const I = ideasFor(g, A.GOALS, Math.floor(Date.now() / 864e5) + ideaRoll * 13), have = new Set(todos().map(t => t.text)); wallIdeas = [];
   const row = (x, w) => { const i = wallIdeas.push(x) - 1, got = have.has(`${g.e} ${x}`);
@@ -895,13 +895,13 @@ function ideasHTML(g) {
   if (I.combos.length) h += `<h5>🔀 다른 벽과 섞으면<em>목표끼리 시너지</em></h5>` + I.combos.map(c => row(c.text, c.with)).join('');
   return h + `<button class="roll" data-roll>🎲 다른 아이디어 보기</button><p class="note">마음에 드는 건 「+ 할 일」로 오른쪽 아래 캡슐에 담아 두세요</p></div>`;
 }
-function openWall(k) { if (k < 0 || k > 7) return; wallOpen = k; renderWall(k); wallp.hidden = false; aimWall(k); A.haptic(6); }
+function openWall(k, tab) { if (k < 0 || k > 7) return; if (tab) wallTab = tab; wallOpen = k; renderWall(k); wallp.hidden = false; aimWall(k); A.haptic(6); }
 function closeWall(keepCam) { if (wallOpen < 0) return; wallOpen = -1; wallp.hidden = true; if (!keepCam) resetCam(); else mode = 'over'; }
 wallp.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const k = wallOpen;
   if (b.dataset.wx != null) closeWall();
   else if (b.dataset.wsend != null) openScroll(k);
-  else if (b.dataset.wtab) { wallTab = b.dataset.wtab; localStorage.setItem('onepct.wtab', wallTab); renderWall(k); if (wallTab === 'ideas' && !busy && !away && !calling) say(['이 목표, 더 크게 키워 볼까요? ✨', '목표 너머엔 뭐가 있을까요? 🔭', '이거 다 하면… 그다음은요? 😏'][Math.floor(Math.random() * 3)], 2.2); }
+  else if (b.dataset.wtab) { wallTab = b.dataset.wtab; renderWall(k); if (wallTab === 'ideas' && !busy && !away && !calling) say(['이 목표, 더 크게 키워 볼까요? ✨', '목표 너머엔 뭐가 있을까요? 🔭', '이거 다 하면… 그다음은요? 😏'][Math.floor(Math.random() * 3)], 2.2); }
   else if (b.dataset.roll != null) { ideaRoll++; renderWall(k); const wl = wallp.querySelector('.wlist'); if (wl) wl.scrollTop = 0; A.haptic(8); }
   else if (b.dataset.idea != null) { const x = wallIdeas[+b.dataset.idea], g = A.GOALS[k]; if (!x) return;
     todos().push({ id: tid(), text: `${g.e} ${x}`, done: 0, t: Date.now() }); A.save(); drawCap(true); A.toast('🧪 할 일 캡슐에 담았어요'); A.haptic(12);
@@ -914,7 +914,7 @@ wallp.addEventListener('click', e => {
 
 /* ---------- HUD ---------- */
 const labelEls = [...document.querySelectorAll('.wl')], bWork = $('#bWork'), bAlarm = $('#bAlarm');
-document.getElementById('rlabels').addEventListener('click', e => { const b = e.target.closest('[data-wall]'); if (b) openWall(+b.dataset.wall); });
+document.getElementById('rlabels').addEventListener('click', e => { const b = e.target.closest('[data-wall]'); if (b) { openWall(+b.dataset.wall, 'ideas'); if (!busy && !away && !calling) say(['이 목표, 더 크게 키워 볼까요? ✨', '목표 너머엔 뭐가 있을까요? 🔭', '이거 다 하면… 그다음은요? 😏'][Math.floor(Math.random() * 3)], 2.2); } });
 $('#bScroll').onclick = () => openScroll();
 $('#bReset').onclick = () => { closeWall(); resetCam(); };
 $('#bPanic').onclick = () => panicScene();
@@ -1812,7 +1812,7 @@ async function mealRun() {
       await walk([HUB, BREAK_WP, COFFEE_AT]); W.yawT = -Math.PI / 2; await wait(.3);
       if (meal.stage === 'none') { // pop the tray in
         W.arms = 'stoop'; await step(.4, u => mwDoor.rotation.y = -1.6 * ease(u));
-        bento.visible = true; turn.add(bento); bento.position.set(0, .006, 0); bento.rotation.set(0, 0, 0);
+        bento.visible = true; wFood = 1; turn.add(bento); bento.position.set(0, .006, 0); bento.rotation.set(0, 0, 0);
         await step(.35, u => mwDoor.rotation.y = -1.6 * (1 - ease(u))); sfx.pop();
         if (alarmOn()) for (let i = 0; i < 4; i++) beep(1900, .05, .03, 'square', i * .12);
         meal.stage = 'in'; W.arms = null; say(`${food[0]} 데우는 중… ⏲️`, 1.6); await wait(1.2);
@@ -1862,7 +1862,37 @@ async function mealRun() {
   }
 }
 let mwT = 0;
+function mkSpoon() { const g = new THREE.Group(); scene.add(g); g.visible = false; const m = M(0xd1d5db, { metalness: .8, roughness: .25 });
+  mesh(new THREE.BoxGeometry(.008, .12, .004), m, g, 0, 0, 0, false);
+  const bowl = mesh(new THREE.SphereGeometry(.018, 12, 8), m, g, 0, .075, 0, false); bowl.scale.set(1, 1.3, .35);
+  g.userData.rice = mesh(new THREE.SphereGeometry(.012, 8, 6), M(0xf8fafc, { roughness: .9 }), g, 0, .075, .007, false); return g; }
+function mkFork() { const g = new THREE.Group(); scene.add(g); g.visible = false; const m = M(0xd1d5db, { metalness: .8, roughness: .25 });
+  mesh(new THREE.BoxGeometry(.008, .11, .004), m, g, 0, 0, 0, false); mesh(new THREE.BoxGeometry(.02, .012, .004), m, g, 0, .058, 0, false);
+  for (const x of [-.0075, 0, .0075]) mesh(new THREE.BoxGeometry(.0028, .032, .003), m, g, x, .079, 0, false); return g; }
+const wSpoon = mkSpoon(), wFork = mkFork(), iSpoon = mkSpoon(), iFork = mkFork();
+let wFood = 1, iFood = 1;
+const _ua = new THREE.Vector3(), _ub = new THREE.Vector3(), _uY = new THREE.Vector3(0, 1, 0);
+function inHand(u, arm, out) { arm.el.getWorldPosition(_ua); arm.hand.getWorldPosition(_ub); _ua.subVectors(_ub, _ua).normalize(); u.position.copy(_ub).addScaledVector(_ua, out); u.quaternion.setFromUnitVectors(_uY, _ua); u.visible = true; }
+function onTable(u, x, z, ax, az) { u.position.set(x, .764, z); u.quaternion.setFromUnitVectors(_uY, _ua.set(ax, 0, az).normalize()); u.visible = true; if (u.userData.rice) u.userData.rice.visible = false; }
+const mealEnd = () => { if (meal.force) return Date.now() + 150e3; const d = new Date(); d.setMinutes(60, 0, 0); return d.getTime(); };
+const eatRate = f => (f - .04) / (Math.max(30, (mealEnd() - Date.now()) / 1000) * .5);   // finish just before the meal hour ends
+function setFood(box, f, y0, h) { box.scale.set(.55 + .45 * f, Math.max(.06, f), .55 + .45 * f); box.position.y = y0 - h / 2 + h * Math.max(.06, f) / 2; }
+function cutleryTick(dt, t) {
+  // the worker at the table with his bento
+  const wAt = bento.visible && meal.stage === 'table' && W.state === 'sit' && Math.hypot(W.x - TABLE_SEAT[0], W.z - TABLE_SEAT[1]) < .3;
+  if (wAt && W.sitAct === 'eat') { inHand(wSpoon, W.R, .035); inHand(wFork, W.L, .035); const ph = t * 2.3; wSpoon.userData.rice.visible = wFood > .08 && Math.sin(ph) > 0 && Math.cos(ph) > 0; wFood = Math.max(.04, wFood - dt * eatRate(wFood)); }
+  else if (wAt) { onTable(wSpoon, TABLE[0] + .14, TABLE[1] + .22, 0, -1); onTable(wFork, TABLE[0] + .175, TABLE[1] + .22, 0, -1); }
+  else { wSpoon.visible = wFork.visible = false; }
+  setFood(foodA, wFood, .05, .02); setFood(foodB, Math.min(1, wFood * 1.25), .05, .022);
+  // the intern with her tray
+  const iAt = tray2.visible && intern.atTable && intern.meal && !heldI;
+  if (iAt && intern.pose === 'eat') { inHand(iSpoon, I.R, .035); inHand(iFork, I.L, .035); const ph = t * 2.6 + 1; iSpoon.userData.rice.visible = iFood > .08 && Math.sin(ph) > 0 && Math.cos(ph) > 0; iFood = Math.max(.04, iFood - dt * eatRate(iFood)); }
+  else if (iAt) { onTable(iSpoon, TABLE[0] + .2, TABLE[1] + .1, 1, 0); onTable(iFork, TABLE[0] + .2, TABLE[1] + .13, 1, 0); }
+  else { iSpoon.visible = iFork.visible = false; }
+  setFood(tray2.children[1], iFood, .05, .022); setFood(tray2.children[2], Math.min(1, iFood * 1.3), .055, .024);
+}
 function mealTick(dt, t) {
+  cutleryTick(dt, t);
   const ph = mealPhase();
   if (ph && !meal.on && !away && !busy && !calling && !introOn && W.state === 'sit' && scrollEl.hidden && !queue.length && meal.stage !== 'done') mealRun();
   if (!ph && meal.stage === 'done') meal.stage = 'none';
@@ -2103,7 +2133,20 @@ async function walkI(pts) { intern.state = 'stand'; intern.walking = true; pts =
 const I_TO_MW = [[2.4, 1.7], [.1, 2.05], [-1.45, 1.25], [-2.1, -.3], COFFEE_AT];
 const I_MW_TO_T = [[-2.1, -.3], [-1.45, 1.25], [.5, 1.35], [2.0, 1.15], [2.1, -1.3], [.3, -1.75], I_TSEAT];
 const I_T_TO_DESK = [[.3, -1.75], [2.1, -1.3], [2.0, 1.15], [2.4, 1.6], INT_SEAT];
-const BANTER = [['인턴은 뭐 데워 왔어?', '편의점 김치볶음밥이요! 🍳'], ['회사 밥보다 이게 낫지?', '전자레인지 요리는 과학이죠 🔬'], ['나 신입 때는 말이야…', '(또 시작이다…) 네네 😆'], ['천천히 먹어, 체한다', '선배님도요! 🍚'], ['오후엔 같이 보고서 보자', '넵! 밥 먹고 바로요 🫡'], ['그거 맛있어 보인다', '한 입 드실래요? 🥄', '…아니야 됐어 (침 꿀꺽)'], ['같이 먹으니까 좋네', '저도요! 혼밥 너무 외로웠어요 🥲']];
+const BANTER = [
+  ['그 배우 K씨 이혼했다며? 기사 봤어?', '봤어요! 결혼 3년 만이래요… 😮', '사람 일 모른다니까. 우린 밥이나 먹자 🍚'],
+  ['아이돌 □□ 열애설 떴던데, 진짜일까?', '소속사가 「친한 동료 사이」래요 ㅋㅋ', '그 말 나오면 거의 맞던데… 🤔'],
+  ['요즘 볼 만한 예능 있어?', '「무인도 반찬 대결」이요! 완전 웃겨요 🤣', '오, 그거 우리 엄마도 보시더라'],
+  ['요즘 주식 좀 해?', '조금요… 근데 사면 떨어지고 팔면 올라요 📉', '그게 국룰이야. 나도 존버 중이다 😂'],
+  ['요즘 코인은 어때?', '그 얘기는 하지 말아 주세요… 😇', '아… 미안 🫢'],
+  ['요즘 MZ들은 문제라고들 하던데, 넌 어떻게 생각해?', '저희가 문제가 아니라 세상이 빨라진 거죠! 😤', '하하, 맞는 말이다. 나 때는 말이야…', '선배님, 그게 바로 꼰대 멘트예요 🤭'],
+  ['@MZ 오피스 영상 보셨어요? 저랑 똑같대요', '이어폰 끼고 일하는 거? 너 맞던데 😂', '그건 집중하려고 그런 거예요!! 🎧'],
+  ['부모님은 잘 지내셔?', '네! 아빠가 요즘 등산에 푹 빠지셨어요 ⛰️', '좋다~ 나도 이번 주말엔 본가 가 봐야겠다'],
+  ['@선배님 어머님은 건강하세요?', '응, 요즘 동네 탁구 모임 나가셔 🏓', '와, 멋지세요! 저희 엄마한테도 추천해 드려야지'],
+  ['@선배님 아버님 허리는 좀 괜찮으세요?', '덕분에 많이 좋아지셨어. 기억해 줘서 고마워 🙏', '다행이에요! 😊'],
+  ['@선배님, 드라마 「회사 탈출 시즌2」 보세요?', '봤지! 마지막 회 반전 미쳤더라', '스포 금지예요!! 🙉'],
+  ['@가수 □□ 결혼 소식 들으셨어요?', '진짜? 아… 내 학창 시절이 끝났구나 💔', 'ㅋㅋㅋ 선배님 팬이셨어요?'],
+  ['연말정산 준비는 했어?', '그게 뭐예요…? 😳', '…이따 나랑 같이 보자 📋'],['인턴은 뭐 데워 왔어?', '편의점 김치볶음밥이요! 🍳'], ['회사 밥보다 이게 낫지?', '전자레인지 요리는 과학이죠 🔬'], ['나 신입 때는 말이야…', '(또 시작이다…) 네네 😆'], ['천천히 먹어, 체한다', '선배님도요! 🍚'], ['오후엔 같이 보고서 보자', '넵! 밥 먹고 바로요 🫡'], ['그거 맛있어 보인다', '한 입 드실래요? 🥄', '…아니야 됐어 (침 꿀꺽)'], ['같이 먹으니까 좋네', '저도요! 혼밥 너무 외로웠어요 🥲']];
 async function internMeal() {
   if (intern.meal || !intern.here) return; intern.meal = true; intern.where = 'away';
   try {
@@ -2111,7 +2154,7 @@ async function internMeal() {
     sayI('넵!! 저도 도시락 싸 왔어요 😋', 1.8); intern.pose = null; await wait(.6);
     await walkI(I_TO_MW); intern.yawT = -Math.PI / 2; await wait(.3);
     intern.pose = 'stoop'; await step(.4, u => mwDoor.rotation.y = -1.6 * ease(u));
-    tray2.visible = true; turn.add(tray2); tray2.position.set(0, .006, 0); tray2.rotation.set(0, 0, 0);
+    tray2.visible = true; iFood = 1; turn.add(tray2); tray2.position.set(0, .006, 0); tray2.rotation.set(0, 0, 0);
     await step(.35, u => mwDoor.rotation.y = -1.6 * (1 - ease(u))); sfx.pop(); if (alarmOn()) for (let i = 0; i < 3; i++) beep(1900, .05, .03, 'square', i * .12);
     intern.pose = null; sayI('2분이면 돼요~ ⏲️', 1.6);
     intern.heating = true; intern.heatLeft = 120;
@@ -2124,13 +2167,14 @@ async function internMeal() {
     await step(.3, u => mwDoor.rotation.y = -1.6 * (1 - ease(u))); sayI('앗 뜨거뜨거 🔥', 1.1);
     if (!mealPhase()) throw 0;
     await walkI(I_MW_TO_T); intern.yawT = -Math.PI / 2; await wait(.3);
-    heldI = null; tray2.position.set(I_TSEAT[0] - .4, .765, I_TSEAT[1]); tray2.rotation.set(0, Math.PI / 2, 0);
+    heldI = null; tray2.position.set(TABLE[0] + .2, .765, TABLE[1]); tray2.rotation.set(0, Math.PI / 2, 0);
     intern.state = 'sit'; intern.pose = 'eat'; intern.atTable = true;
     sayI('잘 먹겠습니다! 🙏', 1.5); if (W.sitAct) setTimeout(() => say('그래, 많이 먹어 😊', 1.5), 1300); await wait(2.5);
     const order = [...BANTER].sort(() => Math.random() - .5); let n = 0;
     while (mealPhase()) {
       if (W.sitAct && Math.hypot(W.x - TABLE_SEAT[0], W.z - TABLE_SEAT[1]) < .2) { const b = order[n++ % order.length];
-        for (let i = 0; i < b.length && mealPhase(); i++) { if (i % 2 === 0) say(b[i], 2.1); else sayI(b[i], 2.1); await wait(2.4); } }
+        const iFirst = b[0][0] === '@';
+        for (let i = 0; i < b.length && mealPhase(); i++) { const ln = b[i].replace(/^@/, ''), dur = Math.min(3.4, 1.6 + ln.length * .045); if ((i % 2 === 0) !== iFirst) say(ln, dur); else sayI(ln, dur); await wait(dur + .3); } }
       else { if (n++ % 3 === 0) sayI(['선배님 일하러 가셨네… 혼밥 🥲', '(냠냠) 🍳', '(먹방 보면서) 📱'][n % 3], 1.8); }
       intern.pose = n % 4 === 2 ? 'phone' : 'eat'; await wait(4.5); intern.pose = 'eat';
     }
@@ -2154,7 +2198,7 @@ mesh(new THREE.CircleGeometry(.033, 16), M(0x3b1f0e, { roughness: .3 }), iCoffee
 mesh(new THREE.CylinderGeometry(.037, .036, .025, 16), M(0x92400e, { roughness: .9 }), iCoffee, 0, -.005, 0, false);   // cardboard sleeve
 const iSnack = new THREE.Group(); scene.add(iSnack); iSnack.visible = false;
 mesh(new THREE.BoxGeometry(.1, .13, .03), M(0xf59e0b, { roughness: .5 }), iSnack, 0, 0, 0, false); mesh(new THREE.BoxGeometry(.1, .03, .031), M(0xdc2626), iSnack, 0, .03, 0, false);
-const I_TO_BREAK = [[2.4, 1.7], [.1, 2.05], [-1.45, 1.25]], I_TBL_ITEM = new THREE.Vector3(I_TSEAT[0] - .42, .765, I_TSEAT[1] + .05);
+const I_TO_BREAK = [[2.4, 1.7], [.1, 2.05], [-1.45, 1.25]], I_TBL_ITEM = new THREE.Vector3(TABLE[0] + .22, .765, TABLE[1] + .1);
 const ERR = {
   cooler: { at: COOL_AT, item: iCup, pose: 'drink', go: '물 마시러 가야지 💧', get: '(졸졸졸…) 🚰', tbl: ['(꿀꺽꿀꺽) 살 것 같다 💧', '물이 제일 맛있어…', '하루 2리터 챌린지 중 💪'] },
   coffee: { at: COFFEE_AT, item: iCoffee, pose: 'drink', go: '선배님 커피 한 잔만 훔쳐 마실게요 ☕', get: '(쪼르륵) 향 좋다~', tbl: ['쓰다… 이게 어른의 맛? 😖', '카페인 들어간다 ⚡', '(후 불면서) 앗 뜨거'] },
@@ -2188,7 +2232,7 @@ async function internErrand(kind) {
       intern.pose = 'stoop'; if (alarmOn()) noise(.5, 600, 150, .1); { const g0 = vendG.position.clone(); await step(.3, u => vendG.position.x = g0.x + Math.sin(u * 40) * .01 * (1 - u)); vendG.position.copy(g0); } sfx.thunk(); await wait(.8);
       iSnack.visible = true; heldI = iSnack; intern.pose = 'carry'; await wait(.4);
       await walkI([[-2.1, -.3], [-1.45, 1.25], [.5, 1.35], [2.0, 1.15], [2.1, -1.3], [.3, -1.75], I_TSEAT]); intern.yawT = -Math.PI / 2; await wait(.3);
-      heldI = null; iSnack.visible = false; iPlate.position.set(I_TSEAT[0] - .42, .765, I_TSEAT[1] + .02); iPlate.rotation.y = -Math.PI / 2; iPlate.userData.cr.forEach(c => c.visible = true); iPlate.visible = true;
+      heldI = null; iSnack.visible = false; iPlate.position.set(TABLE[0] + .21, .765, TABLE[1] - .02); iPlate.rotation.y = -Math.PI / 2; iPlate.userData.cr.forEach(c => c.visible = true); iPlate.visible = true;
       intern.state = 'sit'; intern.atTable = true; intern.pose = null; await wait(.6);
       const T0 = performance.now(), dur = (250 + Math.random() * 90) * 1000, IB = ['(바삭바삭) 🍘', '이 맛에 회사 다니지 😋', '쉬는 시간 최고… 😌', '(먹방 보면서 바삭) 📱', '크래커 하나 더…', '선배님한텐 비밀이에요 🤫'];
       let i = 0, left = 7;
