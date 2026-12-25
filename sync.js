@@ -14,11 +14,13 @@ const V = '10.12.2', CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const A = window.APP, KEY = 'onepct27.v1', DEV = (() => { let d = localStorage.getItem('onepct.dev'); if (!d) { d = Math.random().toString(36).slice(2, 10); localStorage.setItem('onepct.dev', d); } return d; })();
 const C = { ready: false, user: null, status: 'off', last: 0 };
 window.CLOUD = C;
-const label = () => C.user ? `☁️ 동기화 켜짐 · ${C.status === 'saving' ? '저장 중…' : C.last ? new Date(C.last).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) + ' 저장됨' : '연결됨'}` : '☁️ 클라우드 동기화 (구글 로그인)';
+const label = () => C.user ? C.status === 'error' ? '⚠️ 동기화 오류 · 눌러서 다시 시도' : `☁️ 동기화 켜짐 · ${C.status === 'saving' ? '저장 중…' : C.last ? new Date(C.last).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) + ' 저장됨' : '연결됨'}` : '☁️ 클라우드 동기화 (구글 로그인)';
 C.label = label;
 const emit = () => dispatchEvent(new Event('onepct:cloud'));
 
-if (FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey) init().catch(e => { console.error('[cloud]', e); C.status = 'error'; emit(); });
+// the sample office never touches the cloud (it would upload, or merge into, the sample records)
+if (A.SAMPLE) C.toggle = () => A.toast('샘플 사무실에서는 동기화를 쓸 수 없어요');
+else if (FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey) init().catch(e => { console.error('[cloud]', e); C.status = 'error'; emit(); });
 else C.toggle = () => A.toast('클라우드 동기화가 아직 설정되지 않았어요');
 
 async function init() {
@@ -68,7 +70,9 @@ async function init() {
     if (changedHere) {
       applying = true; localStorage.setItem(KEY, JSON.stringify(M));
       const n = (M.logs || []).length - (L.logs || []).length;
-      A.toast(n > 0 ? `☁️ 다른 기기의 기록 ${n}개를 합쳤어요` : '☁️ 다른 기기의 변경을 불러왔어요'); setTimeout(() => location.reload(), 900);
+      A.toast(n > 0 ? `☁️ 다른 기기의 기록 ${n}개를 합쳤어요` : '☁️ 다른 기기의 변경을 불러왔어요');
+      const typing = () => { const a = document.activeElement; return (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) || document.querySelector('.sheet.on,.tdo,.a4wrap,#scroll:not([hidden]),.pomov'); };
+      const go = () => typing() ? setTimeout(go, 1000) : location.reload(); setTimeout(go, 900);
     } else if (!cloudBehind) { C.last = remote.upd; emit(); }
   }
   addEventListener('onepct:saved', () => { if (C.user && !applying) schedule(); });
@@ -85,6 +89,7 @@ async function init() {
   });
   AU.getRedirectResult(auth).catch(e => console.warn('[cloud] redirect', e));
   C.toggle = async () => {
+    if (C.user && C.status === 'error') { C.status = 'ok'; emit(); A.toast('☁️ 다시 동기화하는 중…'); return push(); }
     if (C.user) { if (confirm('클라우드 동기화를 끌까요? (이 기기의 기록은 그대로 남아요)')) await AU.signOut(auth); return; }
     const pv = new AU.GoogleAuthProvider();
     try { await AU.signInWithPopup(auth, pv); A.toast('☁️ 동기화 시작! 이제 다른 기기에서도 같은 기록을 볼 수 있어요'); }

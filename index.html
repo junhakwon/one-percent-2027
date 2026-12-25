@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="1% 2027">
-<meta name="theme-color" content="#070b18">
+<meta name="theme-color" content="#1b2233">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
@@ -517,7 +517,7 @@ function vOnb(){return `<section class="card onb" style="margin-top:20px">
  <div style="font-size:54px;filter:drop-shadow(0 0 18px rgba(125,211,252,.6))">🏢</div><h2>2027, 매일 1%</h2>
  <p>8개의 벽이 있는 사무실에 한 해를 기록해요.<br>벽 하나가 목표 하나예요.</p>
  <ul><li>📜 <b>두루마리</b>에 목표와 한 일을 적으면, 직원이 그 목표의 <b>벽</b>에 붙여요</li><li>🧱 <b>벽</b>을 누르면 날짜·시간순으로 쌓인 기록 전체</li><li>⭕ 하루 ${S.set.daily}개 영역 이상이면 <b>+1%</b>, 쉬면 −1%</li><li>🗓️ 사무실은 <b>매달 새 테마</b>로 꾸며져요</li><li>💌 <b>타임캡슐</b>: 12월 31일에 열리는 편지와 설정·백업</li></ul>
- <p class="muted" style="font-size:13px">기록은 이 휴대폰에만 저장돼요.</p>
+ <p class="muted" style="font-size:13px">기록은 이 기기에 저장되고, 원하면 ☁️ 클라우드 동기화로 다른 기기와 맞출 수 있어요.</p>
  <button class="big-btn" data-onb>시작하기</button></section>`}
 
 /* ===== sheets ===== */
@@ -548,7 +548,7 @@ function drawLog(fresh){const g=G[SH.g];const P=primary(g);
   if(f.type==='text'){h+=`<input class="note" data-txt="${f.k}" placeholder="${f.ph}" value="${esc(SH.f[f.k]||'')}">`;continue}
   h+=`<div class="stepper"><button data-step="${f.k}" data-d="-1" aria-label="${f.l} 줄이기">−</button><input inputmode="decimal" data-fk="${f.k}" value="${esc(SH.f[f.k]??'')}" placeholder="-" aria-label="${f.l}"><button data-step="${f.k}" data-d="1" aria-label="${f.l} 늘리기">+</button><span class="u">${f.u}</span></div>`;
   if(f.p)h+=`<div class="chips" style="margin-top:7px">${f.p.map(v=>`<button class="chip sm ${+SH.f[f.k]===v?'on':''}" data-pv="${f.k}" data-v="${v}">${v}${f.u}</button>`).join('')}</div>`}
- h+=`<div class="fl">오늘 한 만다라트 행동 <em>여러 개 가능, 별자리에 별이 떠요</em></div><div class="acts">${g.acts.map((a,i)=>`<button class="act ${SH.a.has(i)?'on':''}" data-act="${i}" aria-pressed="${SH.a.has(i)}"><b>${SH.a.has(i)?'★':'☆'}</b>${esc(a)}</button>`).join('')}</div>`;
+ h+=`<div class="fl">오늘 한 만다라트 행동 <em>여러 개 고를 수 있어요</em></div><div class="acts">${g.acts.map((a,i)=>`<button class="act ${SH.a.has(i)?'on':''}" data-act="${i}" aria-pressed="${SH.a.has(i)}"><b>${SH.a.has(i)?'★':'☆'}</b>${esc(a)}</button>`).join('')}</div>`;
  h+=`<div class="fl">메모 <em>선택</em></div><input class="note" id="lnote" placeholder="느낀 점, 컨디션" value="${esc(SH.note)}">`;
  h+=`<button class="big-btn" data-save>${SH.id?'수정 저장':g.monthly?'금고에 도장 찍기':'기록하기'}</button>`;
  if(SH.id)h+=`<button class="big-btn danger" data-del="${SH.id}">이 기록 삭제</button>`;
@@ -559,7 +559,7 @@ const pol=(r,a)=>[125+r*Math.sin(a*Math.PI/180),125-r*Math.cos(a*Math.PI/180)];
 function arcD(r,a0,a1){const[x0,y0]=pol(r,a0),[x1,y1]=pol(r,a1);return `M${x0.toFixed(1)} ${y0.toFixed(1)}A${r} ${r} 0 ${a1-a0>180?1:0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`}
 function v2a(k,v){const[mn,mx]=DR[k];return A0+(Math.max(mn,Math.min(mx,v))-mn)/(mx-mn)*(A1-A0)}
 function dialHtml(f,v){v=+v||0;const a=v2a(f.k,v);const[kx,ky]=pol(100,a);const[mn,mx]=DR[f.k];
- let ticks='';for(let i=0;i<=10;i++){const ta=A0+i*(A1-A0)/10;const[x0,y0]=pol(116,ta),[x1,y1]=pol(122,ta);ticks+=`<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="rgba(255,255,255,.25)" stroke-width="1.5"/>`}
+ let ticks='';for(let i=0;i<=10;i++){const ta=A0+i*(A1-A0)/10;const[x0,y0]=pol(116,ta),[x1,y1]=pol(122,ta);ticks+=`<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="rgba(90,61,18,.3)" stroke-width="1.5"/>`}
  return `<div class="dial" id="dial" role="slider" aria-label="${f.l}" aria-valuemin="${mn}" aria-valuemax="${mx}" aria-valuenow="${v}" tabindex="0"><svg viewBox="0 0 250 250">${ticks}<path d="${arcD(100,A0,A1)}" fill="none" stroke="rgba(90,61,18,.14)" stroke-width="18" stroke-linecap="round"/>
  <path id="darc" d="${arcD(100,A0,Math.max(A0+.1,a))}" fill="none" stroke="var(--gc)" stroke-width="18" stroke-linecap="round" style="filter:drop-shadow(0 0 8px var(--gc))"/>
  <circle id="dknob" cx="${kx}" cy="${ky}" r="15" fill="#fff" stroke="var(--gc)" stroke-width="4"/></svg>
@@ -586,8 +586,8 @@ function commitLog(){readForm();const g=G[SH.g];const f={};
  const undo=()=>{S.logs=S.logs.filter(l=>l.id!==entry.id);(S.del=S.del||[]).push(entry.id)};
  const pr=checkPR(g,before,entry);
  if(pr){celebrate(g.c);toast(pr,undo)}
- else if(a0<S.set.daily&&areasOn(entry.d)>=S.set.daily){celebrate('#7dd3fc');toast('🔥 오늘의 1% 달성! 나이테에 새겨졌어요',undo)}
- else if(entry.a.length){toast('✨ 별 '+entry.a.length+'개가 떴어요 · '+g.n+' '+summ(g,entry),undo)}
+ else if(a0<S.set.daily&&areasOn(entry.d)>=S.set.daily){celebrate('#7dd3fc');toast('🔥 오늘의 1% 달성! 성장 지수가 올라갔어요',undo)}
+ else if(entry.a.length){toast('✨ 만다라트 행동 '+entry.a.length+'개 · '+g.n+' '+summ(g,entry),undo)}
  else toast(g.e+' '+g.n+' 기록 · '+summ(g,entry),undo)}
 function snap(g){const A=logsOf(g.id);return{max:maxF(A,'max'),t25:minF(A,'t25'),jpt:maxF(A,'jpt'),mock:maxF(A,'mock'),km:sumF(logsOf(g.id,Y0,Y1),'km'),phr:sumF(A,'phr'),months:new Set(logsOf('money',Y0,Y1).map(l=>l.d.slice(0,7))).size}}
 function checkPR(g,b,e){const f=e.f;
@@ -646,7 +646,7 @@ function goalChart(g){let pts=[],tg=null,unit='',bars=false;const A=logsOf(g.id)
  if(!bars&&!pts.length)return '';if(bars&&!pts.some(p=>p[1]))return '';
  const W=320,H=130,P=20;const vals=pts.map(p=>p[1]).concat(tg!=null?[tg]:[]);let mn=bars?0:Math.min(...vals),mx=Math.max(...vals,1);if(mn===mx){mn-=1;mx+=1}const pp=(mx-mn)*.12;mx+=pp;if(!bars)mn-=pp;
  const Yv=v=>H-P-(v-mn)/(mx-mn)*(H-P-10);let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${g.n} 추이">`;
- if(tg!=null)s+=`<line x1="0" x2="${W}" y1="${Yv(tg)}" y2="${Yv(tg)}" stroke="#eef1f8" stroke-dasharray="4 4" opacity=".3"/><text x="${W-2}" y="${Yv(tg)-4}" text-anchor="end" font-size="10" fill="#a6aec4">목표 ${fmtN(tg)}${unit}</text>`;
+ if(tg!=null)s+=`<line x1="0" x2="${W}" y1="${Yv(tg)}" y2="${Yv(tg)}" stroke="#6b5536" stroke-dasharray="4 4" opacity=".45"/><text x="${W-2}" y="${Yv(tg)-4}" text-anchor="end" font-size="10" fill="#6b5536">목표 ${fmtN(tg)}${unit}</text>`;
  if(bars){const bw=W/pts.length;pts.forEach((p,i)=>{const y=Yv(p[1]);s+=`<rect x="${i*bw+8}" y="${y}" width="${bw-16}" height="${Math.max(0,H-P-y)}" rx="4" fill="${g.c}" opacity="${p[0]===monthKey()?1:.5}"/><text x="${i*bw+bw/2}" y="${H-5}" text-anchor="middle" font-size="10" fill="#7a829a">${+p[0].slice(5)}월</text>`;if(p[1])s+=`<text x="${i*bw+bw/2}" y="${y-4}" text-anchor="middle" font-size="10" font-weight="700" fill="#2b1d0c">${fmtN(Math.round(p[1]))}</text>`})}
  else{const n=pts.length;const X=i=>n<2?W/2:14+i/(n-1)*(W-28);s+=`<path d="${pts.map((p,i)=>(i?'L':'M')+X(i)+' '+Yv(p[1])).join('')}" fill="none" stroke="${g.c}" stroke-width="2.5" stroke-linejoin="round"/>`;
   pts.forEach((p,i)=>{s+=`<circle cx="${X(i)}" cy="${Yv(p[1])}" r="3.5" fill="#fffaf0" stroke="${g.c}" stroke-width="2"/>`;if(i===n-1||i===0)s+=`<text x="${X(i)}" y="${Yv(p[1])-8}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#2b1d0c">${fmtN(p[1])}${unit}</text><text x="${X(i)}" y="${H-5}" text-anchor="middle" font-size="9.5" fill="#7a829a">${fmtS(p[0])}</text>`})}
@@ -676,7 +676,7 @@ function vCapsule(){const ser=series(),cur=ser[ser.length-1].v;const days=new Se
  <div class="row"><span>📲 메모 앱으로 내보내기</span><button class="lk" data-notes>내보내기</button></div>
  <div class="row"><span>백업 파일 저장</span><button class="lk" data-export>내보내기</button></div>
  <div class="row"><span>백업에서 복원</span><button class="lk" data-import>불러오기</button></div>
- <p class="muted" style="font-size:12.5px;line-height:1.55;margin:8px 0 0">모든 기록은 이 휴대폰에만 저장돼요 (서버 전송 없음). 한 달에 한 번 백업을 권해요.${S.set.lastBackup?' 마지막 백업 '+fmtS(S.set.lastBackup)+'.':''}</p>
+ <p class="muted" style="font-size:12.5px;line-height:1.55;margin:8px 0 0">기록은 이 기기에 저장돼요. 메뉴의 ☁️ 클라우드 동기화를 켜면 내 구글 계정으로 다른 기기와 맞춰져요 (저축 금액은 올라가지 않아요). 한 달에 한 번 백업 파일도 권해요.${S.set.lastBackup?' 마지막 백업 '+fmtS(S.set.lastBackup)+'.':''}</p>
  <div class="row"><span style="color:#be123c">🗑 모든 기록 삭제</span><button class="lk" style="color:#be123c" data-dellall>삭제…</button></div>
  <input type="file" id="impf" accept="application/json,.json" hidden></section>`;
  return h}
@@ -698,19 +698,19 @@ function curve(ser){const W=330,H=170,P=28;const n=Math.max(ser.length,30);const
  <circle cx="${lx}" cy="${Yv(last.v)}" r="5" fill="#7dd3fc" stroke="#070b18" stroke-width="2"/>
  <text x="${lx>W-70?lx-8:lx+8}" y="${Yv(last.v)-9}" text-anchor="${lx>W-70?'end':'start'}" font-size="12" font-weight="800" fill="#7dd3fc">${last.v.toFixed(2)}배</text>
  <text x="${P}" y="${H-3}" font-size="9.5" fill="#7a829a">${fmtS(ser[0].d)}</text><text x="${W-10}" y="${H-3}" text-anchor="end" font-size="9.5" fill="#7a829a">${n}일</text></svg>`}
-function balance(){const from=addD(today(),-29);return DAILY.map(g=>{const n=new Set(logsOf(g.id,from).map(l=>l.d)).size;return `<div class="bal"><span>${g.e} ${g.n}</span><span class="b"><i style="width:${n/30*100}%;background:${g.c}"></i></span><b class="num" style="width:36px;text-align:right">${n}일</b></div>`}).join('')+`<div class="bal"><span>💰 저축</span><span class="b"><i style="width:${savedIn(monthKey())?100:0}%;background:#facc15"></i></span><b style="width:36px;text-align:right;font-size:12px">${savedIn(monthKey())?'완료':'이번 달'}</b></div>`}
+function balance(){const from=addD(today(),-29);return DAILY.map(g=>{const n=new Set(logsOf(g.id,from).map(l=>l.d)).size;return `<div class="bal"><span>${g.e} ${g.n}</span><span class="b"><i style="width:${n/30*100}%;background:${g.c}"></i></span><b class="num" style="width:36px;text-align:right">${n}일</b></div>`}).join('')+`<div class="bal"><span>${G.money.e} ${esc(G.money.n)}</span><span class="b"><i style="width:${savedIn(monthKey())?100:0}%;background:#facc15"></i></span><b style="width:36px;text-align:right;font-size:12px">${savedIn(monthKey())?'완료':'이번 달'}</b></div>`}
 function reviewCard(){const t=today();const wk=monday(t);const dow=pd(t).getDay();const key=(dow===0||dow===6)?wk:addD(wk,-7);
  const r=S.rv[key]||{};const end=addD(key,6);
  const per=DAILY.map(g=>[g,new Set(logsOf(g.id,key,end).map(l=>l.d)).size]);const hit=per.filter(([g,n])=>n>=g.lead.n).length;
  return `<section class="card rv"><div class="ttl">🔁 주간 회고 <small>${fmtS(key)} ~ ${fmtS(end)}</small></div>
  <div class="chips" style="margin-bottom:8px">${per.map(([g,n])=>`<span class="pill ${n>=g.lead.n?'good':n?'warn':''}">${g.e} ${n}/${g.lead.n}</span>`).join('')}</div>
- <p class="sub" style="font-size:13px;margin:0 0 10px">주간 선행지표 달성 ${hit}/7. 주말엔 이번 주, 평일엔 지난주 회고예요.</p>
+ <p class="sub" style="font-size:13px;margin:0 0 10px">주간 선행지표 달성 ${hit}/${DAILY.length}. 주말엔 이번 주, 평일엔 지난주 회고예요.</p>
  <textarea data-rv="${key}:good" placeholder="👍 잘한 것 하나">${esc(r.good||'')}</textarea>
  <textarea data-rv="${key}:fix" placeholder="🔧 막힌 것, 바꿀 것 하나">${esc(r.fix||'')}</textarea>
  <textarea data-rv="${key}:next" placeholder="🎯 다음 주 가장 중요한 한 가지">${esc(r.next||'')}</textarea></section>`}
-function journal(){const ent=Object.entries(S.days).filter(([d,v])=>v.note&&v.note.trim()).sort((a,b)=>a[0]<b[0]?1:-1).slice(0,10);
- if(!ent.length)return '<p class="muted" style="font-size:14px;margin:0">나이테 화면의 한 줄 기록이 여기에 모여요.</p>';
- return ent.map(([d,v])=>`<div class="it"><small>${fmtD(d)} · ${areasOn(d)}개 영역</small>${esc(v.note)}</div>`).join('')}
+function journal(){const ent=S.logs.filter(l=>l.note&&l.note.trim()).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:(b.t||0)-(a.t||0)).slice(0,10);
+ if(!ent.length)return '<p class="muted" style="font-size:14px;margin:0">두루마리에 적은 한 줄들이 여기에 모여요.</p>';
+ return ent.map(l=>{const g=G[l.g];return `<div class="it"><small>${fmtD(l.d)} · ${g?g.e+' '+esc(g.n):''}</small>${esc(l.note)}</div>`}).join('')}
 
 /* ===== celebrate ===== */
 function celebrate(col){if(reduce)return;const c=$('#conf'),x=c.getContext('2d');const dpr=devicePixelRatio||1;c.width=innerWidth*dpr;c.height=innerHeight*dpr;x.setTransform(dpr,0,0,dpr,0,0);
@@ -732,7 +732,7 @@ document.addEventListener('click',e=>{
  if(d.seal!=null){const v=($('#lt')?.value||'').trim();if(!v)return;S.letter={text:v,sealed:today()};save();celebrate('#facc15');toast('💌 편지를 봉인했어요. 12월 31일에 열려요');render();return}
  if(d.peek!=null){toast('🔒 12월 31일까지 봉인이에요. 그때의 나를 위해 참아 주세요');return}
  if(d.setmoney!=null){const back=SH?{...SH,a:new Set(SH.a)}:null;readForm();ask('월 저축 목표','한 달에 한 번 저축할 금액이에요. 공개 저장소가 아닌 이 휴대폰에만 저장돼요.',S.set.saveM,'만원',n=>{if(n>0){S.set.saveM=n;save();toast('월 '+fmtN(n)+'만원, 연 '+fmtN(n*12)+'만원 목표')}render();if(back){SH=back;SHK='log';if(!SH.id)SH.f.won=n;drawLog(true)}});return}
- if(d.setpull!=null){ask('풀업 시작점','지금 반동 없이 연속으로 할 수 있는 최대 개수.',S.set.pullBase,'개',n=>{S.set.pullBase=n;save();render();openGoal('pull')});return}
+ if(d.setpull!=null){ask('풀업 시작점','지금 반동 없이 연속으로 할 수 있는 최대 개수.',S.set.pullBase,'개',n=>{if(n>=0){S.set.pullBase=Math.round(n);save()}render();openGoal('pull')});return}
  if(d.setjpt!=null){ask('JPT 시작 점수','가장 최근 정기시험 점수.',S.set.jptBase,'점',n=>{if(n>0){S.set.jptBase=n;save()}render()});return}
  if(d.askok!=null){const v=parseFloat(String($('#askv').value).replace(/,/g,''));const cb=ASK;ASK=null;closeSheet();if(isFinite(v)&&cb)setTimeout(()=>cb(v),300);return}
  if(d.export!=null){const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const name='one-percent-2027-'+today()+'.json';const f=new File([b],name,{type:'application/json'});
@@ -757,7 +757,7 @@ document.addEventListener('input',e=>{const t=e.target;
  if(t.dataset.rv){const[k,f]=t.dataset.rv.split(':');S.rv[k]=S.rv[k]||{};S.rv[k][f]=t.value;save();return}});
 document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='dailySel'){S.set.daily=+t.value;save();render();return}
- if(t.id==='impf'&&t.files[0]){t.files[0].text().then(s=>{const o=JSON.parse(s);if(!o||!Array.isArray(o.logs))throw 0;if(!confirm('백업('+o.logs.length+'개 기록)으로 지금 기록을 바꿀까요?'))return;localStorage.setItem(KEY,JSON.stringify(o));load();render();toast('복원 완료')}).catch(()=>toast('백업 파일을 읽지 못했어요'));t.value=''}});
+ if(t.id==='impf'&&t.files[0]){t.files[0].text().then(s=>{const o=JSON.parse(s);if(!o||!Array.isArray(o.logs))throw 0;if(!confirm('백업('+o.logs.length+'개 기록)으로 지금 기록을 바꿀까요?'))return;o.upd=Date.now();localStorage.setItem(KEY,JSON.stringify(o));toast('복원 완료 · 다시 불러오는 중…');setTimeout(()=>location.reload(),700)}).catch(()=>toast('백업 파일을 읽지 못했어요'));t.value=''}});
 let lastDay=today(),rsT;
 addEventListener('resize',()=>{clearTimeout(rsT);rsT=setTimeout(()=>{if(false)render()},200)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&today()!==lastDay){if(VIEW===lastDay)VIEW=today();lastDay=today();if(!SHK)render()}});

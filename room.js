@@ -32,7 +32,7 @@ css.textContent = `
 .wl b{background:var(--gc);color:#fff;border-radius:99px;padding:2px 6px;font-size:11px;min-width:18px;text-align:center}
 .wl.flash{animation:wlf 1.2s ease-out}
 @keyframes wlf{0%{transform:var(--tf) scale(1.5)}100%{transform:var(--tf) scale(1)}}
-.bub{pointer-events:none;padding:7px 11px;border-radius:14px;background:#fff;color:#1d2333;font:700 13.5px/1.2 ${FONT};box-shadow:0 6px 18px rgba(0,0,0,.3);white-space:nowrap;opacity:0}
+.bub{pointer-events:none;padding:7px 11px;border-radius:14px;background:#fff;color:#1d2333;font:700 13.5px/1.3 ${FONT};box-shadow:0 6px 18px rgba(0,0,0,.3);width:max-content;max-width:min(76vw,300px);text-align:center;word-break:keep-all;overflow-wrap:anywhere;opacity:0}
 .bub::after{content:'';position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:#fff}
 .bub.alarm{background:#ef4444;color:#fff;animation:ring .18s infinite alternate}
 .bub.alarm::after{border-top-color:#ef4444}
@@ -52,9 +52,9 @@ css.textContent = `
 .rm-bar button{height:50px;border-radius:16px;background:rgba(255,255,255,.95);color:#1d2333;font:800 15px/1 ${FONT};box-shadow:0 8px 24px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;gap:6px}
 .rm-bar .sq{width:50px;font-size:19px}
 .rm-bar .main{flex:1;max-width:260px;background:linear-gradient(180deg,#fff7df,#f4e3b8);color:#5a3d12;border:1.5px solid #c89b4a}
-.rm-bar .ff{position:absolute;right:14px;bottom:62px;height:38px;padding:0 12px;font-size:13px}
+.rm-bar .ff{position:absolute;left:14px;bottom:62px;height:38px;padding:0 12px;font-size:13px}
 .rm-bar .ff[hidden]{display:none}
-.rm-menu{position:absolute;left:14px;bottom:calc(var(--sa-b) + 72px);background:#fff;border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.35);padding:6px;min-width:210px}
+.rm-menu{position:absolute;left:14px;bottom:calc(var(--sa-b) + 72px);background:#fff;border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.35);padding:6px;min-width:210px;max-height:calc(100% - var(--sa-b) - var(--sa-t) - 96px);overflow:auto;overscroll-behavior:contain;z-index:5}
 .rm-menu[hidden]{display:none}
 .rm-menu button{display:flex;width:100%;gap:10px;align-items:center;padding:12px;border-radius:11px;color:#1d2333;font:650 14.5px/1 ${FONT};text-align:left}
 .rm-menu button:active{background:#eef2f8}
@@ -122,7 +122,7 @@ css.textContent = `
 .wlist .del{flex:none;width:46px;border-radius:14px;background:#fff1f2;color:#be123c;font-size:18px}
 .wh .dl2{display:flex;gap:8px;margin-top:8px}.wh .dl2 button{flex:1;padding:10px;border-radius:12px;font:750 13px/1 ${FONT};background:#fff7ed;color:#9a3412;border:1px solid #fed7aa}
 .wlist .none{padding:28px 0;text-align:center;color:#6b7280;font-size:14px;line-height:1.6}
-body.m3d .toast{bottom:calc(var(--sa-b) + 76px)}
+body.m3d .toast{bottom:calc(var(--sa-b) + 122px)}
 .glfail{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:rgba(5,7,15,.92);z-index:9;padding:30px;color:#fff}
 .glfail[hidden]{display:none}`;
 document.head.appendChild(css);
@@ -133,7 +133,7 @@ root.innerHTML = `
 <div id="rlabels">${A.GOALS.map((g, k) => `<button class="wl" data-wall="${k}" style="--gc:${g.c}" aria-label="${g.n} 벽 열기"><span>${g.e}</span>${g.n}<b>0</b></button>`).join('')}
  <div class="bub" id="bWork"></div><div class="bub alarm" id="bAlarm">🔔 띠링!</div><div class="bub phone" id="bPhone"></div></div>
 <div class="rm-top"><div class="l"><b id="hDate"></b><span id="hDay"></span><em id="hTheme"></em></div>
- <button class="r" id="hIdx" aria-label="오늘 한눈에"><span class="k">성장 지수</span><b id="hIdxV">1.00×</b><span id="hToday"></span></button></div>
+ <button class="r" id="hIdx" aria-label="성장 지수 · 타임캡슐 열기"><span class="k">성장 지수</span><b id="hIdxV">1.00×</b><span id="hToday"></span></button></div>
 <div class="rm-bar">
  <button class="sq" id="bMenu" aria-label="메뉴">☰</button>
  <button class="main" id="bScroll">📜 두루마리 쓰기</button>
@@ -339,7 +339,7 @@ mesh(new THREE.BoxGeometry(.19, .003, .17), M(0x1e3a5f, { roughness: 1 }), mouse
   mesh(new THREE.TubeGeometry(cab, 24, .0022, 5, false), M(0x374151, { roughness: .6 }), mouseG, 0, 0, 0, false); }
 function kbTick(dt) { if ((kb.T -= dt) > 0) return; kb.T = .07 + Math.random() * .06;
   kb.keys.forEach(k => k.position.y = .02);
-  if (W.state === 'sit' && !W.sitAct && idleVar === 'type' && !away) for (let i = 0; i < 2; i++) kb.keys[Math.floor(Math.random() * kb.keys.length)].position.y = .016; }
+  if (W.state === 'sit' && !W.sitAct && idleVar === 'type' && !away && Math.hypot(W.x - SEAT[0], W.z - SEAT[1]) < .1) for (let i = 0; i < 2; i++) kb.keys[Math.floor(Math.random() * kb.keys.length)].position.y = .016; }
 const mug = mesh(new THREE.CylinderGeometry(.05, .045, .11, 22, 1, true), M(0xffffff, { roughness: .3, side: THREE.DoubleSide }), desk, .31, .83, -.07); mug.rotation.y = -Math.PI / 2;
 mesh(new THREE.CircleGeometry(.045, 22), M(0xffffff, { roughness: .3 }), mug, 0, -.054, 0).rotation.x = Math.PI / 2;
 mesh(new THREE.TorusGeometry(.0495, .0045, 6, 28), M(0xffffff, { roughness: .3 }), mug, 0, .055, 0).rotation.x = Math.PI / 2;
@@ -620,7 +620,7 @@ function route(from, to) {
   for (let i = 0; i <= n; i++) { const t = a + d * i / n; out.push([Math.sin(t) * RING, Math.cos(t) * RING]); }
   out.push(to); return out;
 }
-let sayT = 0, sayTxt = '';
+let sayT = 0, sayTxt = '', bubW = null;
 function say(t, dur = 1.4) { sayTxt = t; sayT = dur; bWork.textContent = t; }
 
 /* ---------- sound (alarm on by default; everything else follows the sound setting) ---------- */
@@ -649,8 +649,9 @@ const queue = []; let busy = false; const delivered = new Set(A.S.logs.map(l => 
 const DESK_P = new THREE.Vector3(-.45, .79, .02);
 function enqueue(e) { if (delivered.has(e.id)) return; if (W.out) A.toast('🚻 직원이 화장실에 갔어요. 금방 와서 붙여 줄게요!'); delivered.add(e.id); pending.add(e.id); const k = A.GOALS.findIndex(g => g.id === e.g); if (k >= 0) drawBoard(k); queue.push(e); if (!busy) nextDelivery(); }
 async function nextDelivery() {
-  const e = queue.shift(); if (!e) { busy = false; $('#bFF').hidden = true; SPEED = 1; return; }
-  busy = true; $('#bFF').hidden = REDUCE; while (calling || (away && !night.inBag)) await new Promise(r => setTimeout(r, 400)); try { await deliver(e); } catch (err) { console.error(err); pending.delete(e.id); }
+  if (!queue.length) { busy = false; $('#bFF').hidden = true; SPEED = 1; $('#bFF').textContent = '⏩ 빨리 감기'; return; }
+  busy = true; $('#bFF').hidden = REDUCE; while (calling || pomoScene || (away && !night.inBag)) await new Promise(r => setTimeout(r, 400));
+  const e = queue.shift(); if (!e) return nextDelivery(); try { await deliver(e); } catch (err) { console.error(err); pending.delete(e.id); }
   resetProps(); nextDelivery();
 }
 function resetProps() { cap.visible = false; rolled.visible = false; notePlane.visible = false; hatch.rotation.y = 0; capLid.rotation.z = 0; W.arms = null; W.carry = false; held = null;
@@ -823,6 +824,7 @@ function pick(x, y) {
   if (h) openWall(h.object.userData.wall); else if (wallOpen >= 0) closeWall();
 }
 addEventListener('keydown', e => {
+  if (e.key === 'Escape') { const pv = $('.pomov'); if (pv) { closePomo(); return; } const td = $('.tdo .x'); if (td) { td.click(); return; } }
   if (!document.body.classList.contains('m3d') || document.body.classList.contains('holo') || ($('#sheet') && $('#sheet').classList.contains('on'))) return;
   if (!$('#scroll').hidden) { if (e.key === 'Escape') closeScroll(); else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) sendScroll(); else if (/^[1-8]$/.test(e.key) && e.altKey) pickGoal(+e.key - 1); return; }
   if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -867,7 +869,7 @@ document.getElementById('gpick').addEventListener('click', e => { const b = e.ta
 stext.addEventListener('input', canSend);
 sSend.onclick = sendScroll;
 $('#sLater').onclick = closeScroll;
-$('#sNum').onclick = () => { const k = selG >= 0 ? selG : 0; closeScroll(); A.openLog(A.GOALS[k].id); };
+$('#sNum').onclick = () => { if (selG < 0) { A.toast('어느 벽인지 먼저 골라 주세요 👆'); const gp = $('#gpick'); gp.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }], { duration: 300 }); return; } const k = selG; closeScroll(); A.openLog(A.GOALS[k].id); };
 scrollEl.addEventListener('click', e => { if (e.target === scrollEl) closeScroll(); });
 
 /* ---------- wall panel (everything pinned to a wall) ---------- */
@@ -932,6 +934,7 @@ const menu = $('#menu');
 function drawMenu() { $('#mAlarm').textContent = alarmOn() ? '🔕 알람 소리 끄기' : '🔔 알람 소리 켜기'; $('#mCloud').textContent = window.CLOUD && window.CLOUD.label ? window.CLOUD.label() : '☁️ 클라우드 동기화'; }
 addEventListener('onepct:cloud', () => { if (!menu.hidden) drawMenu(); });
 $('#bMenu').onclick = () => { drawMenu(); menu.hidden = !menu.hidden; };
+addEventListener('pointerdown', e => { if (!menu.hidden && !e.target.closest('#menu,#bMenu')) menu.hidden = true; }, true);
 menu.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; const m = b.dataset.m; menu.hidden = true;
   if (m === 'alarm') { A.S.set.alarm = alarmOn() ? 0 : 1; A.save(); A.toast(alarmOn() ? '🔔 알람 소리 켬' : '🔕 알람 소리 끔'); if (alarmOn()) sfx.pop(); }
   else if (m === 'cloud') { if (window.CLOUD && window.CLOUD.toggle) window.CLOUD.toggle(); else A.toast('잠시 후 다시 눌러 주세요'); }
@@ -949,7 +952,8 @@ addEventListener('onepct:logged', e => { const gid = e.detail && e.detail.g; con
 /* ---------- labels + bubbles projection ---------- */
 function proj(v) { tmp2.copy(v).project(camera); if (tmp2.z > 1) return null; return [(tmp2.x * .5 + .5) * innerWidth, (-tmp2.y * .5 + .5) * innerHeight]; }
 function placeEl(el, q, op, dy = 0) { if (!q || op <= 0) { el.style.opacity = 0; el.style.pointerEvents = 'none'; return; }
-  const tf = `translate(${q[0].toFixed(1)}px,${(q[1] + dy).toFixed(1)}px) translate(-50%,-100%)`; el.style.setProperty('--tf', tf); el.style.transform = tf; el.style.opacity = op; el.style.pointerEvents = el.classList.contains('wl') ? 'auto' : 'none'; }
+  const hw = (el.offsetWidth || 0) / 2 + 6, x = hw * 2 < innerWidth ? clamp(q[0], hw, innerWidth - hw) : innerWidth / 2, y = Math.max((el.offsetHeight || 0) + 4, q[1] + dy);
+  const tf = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; el.style.setProperty('--tf', tf); el.style.transform = tf; el.style.opacity = op; el.style.pointerEvents = el.classList.contains('wl') ? 'auto' : 'none'; }
 
 /* ---------- context loss + resize ---------- */
 let lost = false;
@@ -979,7 +983,8 @@ function frame(now) {
   if (introOn || panicOn || chair.rotation.y) { chair.rotation.y = Math.abs(chair.rotation.y - chairTurn) < .002 ? chairTurn : lerp(chair.rotation.y, chairTurn, 1 - Math.exp(-dt * 8)); introTick(); }
   // monitor error flicker
   // spreadsheet for a while, then an error popup for a couple of seconds (was flipping every .9s, read as a glitch)
-  if ((scrT += dt) > (scrF ? 2.4 : 4 + (scrF0 % 3))) { scrT = 0; scrF = scrF ? 0 : 1 + (scrF0++ % 3); drawScreen(scrF); }
+  if (night.inBag || W.out) { if (scrF !== -1) { scrF = -1; sx.fillStyle = '#05070d'; sx.fillRect(0, 0, 512, 300); sx.fillStyle = '#334155'; sx.font = `800 34px ${FONT}`; sx.textAlign = 'center'; sx.fillText(W.out ? '자리 비움 🚻' : 'z Z z', 256, 160); sx.textAlign = 'left'; scrTex.needsUpdate = true; } }
+  else if (scrF === -1 || (scrT += dt) > (scrF ? 2.4 : 4 + (scrF0 % 3))) { scrT = 0; scrF = scrF ? 0 : 1 + (scrF0++ % 3); drawScreen(scrF); }
   // alarm lamp
   if (alarmT > 0) alarmT -= dt * SPEED;
   lampM.emissiveIntensity = alarmT > 0 ? (Math.sin(t * 22) > 0 ? 3 : .4) : .15;
@@ -995,7 +1000,8 @@ function frame(now) {
   // DOM layer: wall labels, speech bubbles
   walls.forEach(w => { const d = dirOf(w.k); tmp.set(d.x * (AP - .25), H + .35 - (w.cut * 3), d.z * (AP - .25)); const q = proj(tmp);
     placeEl(labelEls[w.k], q, cine.mode || w.cut > .5 || (wallOpen >= 0 && wallOpen !== w.k) ? 0 : 1); });
-  if (sayT > 0) { sayT -= dt * SPEED; W.head.getWorldPosition(tmp); tmp.y += .55; placeEl(bWork, proj(tmp), Math.min(1, sayT * 3)); } else bWork.style.opacity = 0;
+  if (sayT > 0 && W.out) sayT = 0;
+  if (sayT > 0) { sayT -= dt * SPEED; W.head.getWorldPosition(tmp); tmp.y += .55; const q = proj(tmp); bubW = sayT > 0 && q ? q : null; placeEl(bWork, q, Math.min(1, sayT * 3)); } else { bWork.style.opacity = 0; bubW = null; }
   if (alarmT > 0) { alarmLamp.getWorldPosition(tmp); tmp.y += .3; placeEl(bAlarm, proj(tmp), 1); } else bAlarm.style.opacity = 0;
 }
 
@@ -1034,9 +1040,9 @@ const CALLS = [
   { who: '☎️ 02-1234-XXXX', mood: 'phish', lines: ['네 여보세요?', '…서울중앙지검이요?', '제 계좌가 범죄에 연루됐다고요?', '…저 지금 엑셀 하느라 바빠요 😑', '(쾅) 보이스피싱이잖아 🚫'] },
   { who: '❓ 발신자 표시 제한', mood: 'prank', lines: ['여보세요?', '……여보세요?', '누구세요??', '(킥킥 웃음소리) …', '장난전화 하지 마세요! 💢'] },
 ];
-let calling = null, ringing = 0, onEar = false, callT = 8 + Math.random() * 7, lastCall = -1;
+let calling = null, ringing = 0, onEar = false, callT = 60 + Math.random() * 90, lastCall = -1;
 async function startCall(c) {
-  if (calling || busy || away || W.state !== 'sit') return;
+  if (calling || busy || away || pomoScene || W.state !== 'sit' || Math.hypot(W.x - SEAT[0], W.z - SEAT[1]) > .1) return;
   if (!c) { let i; do i = Math.floor(Math.random() * CALLS.length); while (i === lastCall); lastCall = i; c = CALLS[i]; }
   calling = c; ringing = 1; idleVar = 'type'; idleT = 0; bPhone.textContent = '📞 따르릉! ' + c.who; sfx.ring();
   await wait(2.4);
@@ -1045,7 +1051,7 @@ async function startCall(c) {
   for (const ln of c.lines) { say(ln, 1.75); await wait(1.9); }
   if (c.mood === 'phish') { sfx.thunk(); A.haptic(20); }
   W.state = 'sit'; W.call = 'pick'; await wait(.35); onEar = false; W.call = null; idleVar = 'type'; idleT = 0;
-  calling = null; callT = 18 + Math.random() * 22;
+  calling = null; callT = 180 + Math.random() * 240;
 }
 function callPose(P, t) {
   const m = W.call;
@@ -1108,7 +1114,7 @@ function phoneTick(dt, t) {
   handset.updateMatrixWorld(true); cordB.set(-.1, -.012, 0).applyMatrix4(handset.matrixWorld); // mouthpiece end of the handset
   if (cordA.distanceToSquared(cordLastA) > 1e-6 || cordB.distanceToSquared(cordLastB) > 1e-6) { cordLastA.copy(cordA); cordLastB.copy(cordB); buildCord(onEar); }
   phLed.material.emissiveIntensity = ringing ? (Math.sin(t * 16) > 0 ? 2.2 : 0) : .25;
-  if (!calling && !busy && W.state === 'sit' && scrollEl.hidden) { callT -= dt; if (callT <= 0) startCall(); }
+  if (!calling && !busy && !away && W.state === 'sit' && !W.sitAct && scrollEl.hidden && Math.hypot(W.x - SEAT[0], W.z - SEAT[1]) < .1 && !nightPhase() && !mealPhase() && !pomoEnd && !pomoScene && !panicOn && !introOn) { callT -= dt; if (callT <= 0) startCall(); }
   if (ringing) { phone.getWorldPosition(tmp); tmp.y += .4; placeEl(bPhone, proj(tmp), 1); } else bPhone.style.opacity = 0;
 }
 
@@ -1216,7 +1222,7 @@ const steam = Array.from({ length: 3 }, (_, i) => mesh(new THREE.SphereGeometry(
 let away = false, errandT = 40 + Math.random() * 30, heldR = null;
 const COOL_AT = [-2.62, -.6], VEND_AT = [-2.72, .7], BREAK_WP = [-1.45, .85];
 async function errand(kind) {
-  if (away || busy || calling || W.state !== 'sit') return false;
+  if (away || busy || calling || pomoScene || panicOn || W.state !== 'sit') return false;
   away = true; idleVar = 'type'; idleT = 0;
   if (kind === 'cooler') {
     say(coffee <= .25 ? '커피 리필하러… ☕' : '목 마르다… 💧', 1.3); W.state = 'stand'; await wait(.55);
@@ -1250,7 +1256,7 @@ async function errand(kind) {
     W.arms = null; say(stuck ? '고생해서 먹으니 더 맛있네 😋' : '역시 이 맛이지 😋', 1.2); await wait(.6); heldR = null; scene.remove(item);
   }
   await walk([BREAK_WP, HUB, SEAT]); W.yawT = Math.PI; await wait(.2); W.state = 'sit'; W.arms = null; mugCarry = false; idleVar = 'coffee'; idleT = 4.0;
-  away = false; errandT = 50 + Math.random() * 50; return true;
+  away = false; errandT = 150 + Math.random() * 150; return true;
 }
 // ---- snack break (~5 min): crackers from the machine, eaten at the dining table; the intern sometimes joins ----
 function mkCrackers() {
@@ -1317,7 +1323,7 @@ function breakTick(dt, t) {
   steam.forEach((s, i) => { const k = ((t * .45 + i / 3) % 1); s.visible = coffee > 0 && mugK < .15; s.position.set(mug.position.x + Math.sin(t * 2 + i) * .02, mug.position.y + .07 + k * .28, mug.position.z); s.material.opacity = .35 * (1 - k); s.scale.setScalar(.6 + k * 1.4); });
   if (bubbles[0].visible) bubbles.forEach((b, i) => { b.position.y = 1.08 + ((t * .6 + i / 6) % 1) * .42; });
   wcTick();
-  if (!away && !busy && !calling && W.state === 'sit' && scrollEl.hidden && !mealPhase()) { errandT -= dt; if (errandT <= 0) errand(coffee <= .25 ? 'coffee' : performance.now() - lastBreak > 20 * 60e3 && !nightPhase() && Math.random() < .45 ? 'break' : ['cooler', 'vend', 'coffee', 'soda'][Math.floor(Math.random() * 4)]); }
+  if (!away && !busy && !calling && !pomoEnd && W.state === 'sit' && scrollEl.hidden && !mealPhase()) { errandT -= dt; if (errandT <= 0) errand(coffee <= .25 ? 'coffee' : performance.now() - lastBreak > 20 * 60e3 && !nightPhase() && Math.random() < .45 ? 'break' : ['cooler', 'vend', 'coffee', 'soda'][Math.floor(Math.random() * 4)]); }
 }
 
 /* ---------- monthly theme: the office redecorates itself and the worker dresses up ---------- */
@@ -1588,14 +1594,14 @@ async function introScene(again) {
 /* ---------- 패닉 To-do: the worker jumps up, sprints to you and hands over paper + pen; the list lives in a capsule (bottom right) ---------- */
 /* ---------- 🍅 5-minute pomodoro: the intern runs up, stretches out a stopwatch, and it fills the screen ---------- */
 const POMO_MS = 5 * 60e3;
-let pomoEnd = +localStorage.getItem('onepct.pomo') || 0, pomoHalf = false, iArmS = 1, holdWatch = false, pomoScene = false;
+let pomoEnd = +localStorage.getItem('onepct.pomo') || 0, pomoHalf = pomoEnd > 0 && pomoEnd - Date.now() < POMO_MS / 2, iArmS = 1, holdWatch = false, pomoScene = false;
 { const st = document.createElement('style'); st.textContent = `
 .rm-bar .pomo{background:linear-gradient(180deg,#fff,#ffe4e6);color:#b91c1c;flex-direction:column;gap:2px;font-size:19px;border:1.5px solid #fecdd3}
 .rm-bar .pomo small{font:900 9px/1 ${FONT};font-variant-numeric:tabular-nums}
 .rm-bar .pomo.run{border-color:#ef4444;background:radial-gradient(closest-side,#fff 76%,transparent 79%),conic-gradient(#ef4444 calc(var(--p,0) * 360deg),#fecaca 0)}
 .rm-bar .pomo.run small{font-size:10.5px;color:#991b1b}
 @media (max-width:430px){.rm-bar{gap:7px;padding:0 10px}.rm-bar .sq{width:46px}.rm-bar .main{font-size:14px;gap:4px}}
-.pomov{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 18px);background:radial-gradient(circle at 50% 42%,rgba(153,27,27,.6),rgba(8,10,18,.9));animation:pwIn .5s cubic-bezier(.2,1.25,.4,1)}
+.pomov{position:fixed;inset:0;z-index:58;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 18px);background:radial-gradient(circle at 50% 42%,rgba(153,27,27,.6),rgba(8,10,18,.9));animation:pwIn .5s cubic-bezier(.2,1.25,.4,1)}
 @keyframes pwIn{from{transform:scale(.12);opacity:0}}
 .pomov.out{animation:pwOut .3s forwards}@keyframes pwOut{to{transform:translate(30vw,40vh) scale(.08);opacity:0}}
 .pomov svg{width:min(90vw,66vh);height:auto;filter:drop-shadow(0 22px 40px rgba(0,0,0,.55))}
@@ -1678,6 +1684,7 @@ async function pomoBegin() {
   pomoScene = false;
 }
 function pomoDone() {
+  if (Date.now() - pomoEnd > 90e3) { pomoEnd = 0; localStorage.removeItem('onepct.pomo'); pomoDraw(); const d = A.today(); A.S.pomo = A.S.pomo || {}; A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save(); closePomo(); A.toast('🍅 지난번 뽀모도로도 완료로 세어 뒀어요'); return; }
   pomoEnd = 0; localStorage.removeItem('onepct.pomo'); pomoDraw();
   const d = A.today(); A.S.pomo = A.S.pomo || {}; const n = A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save();
   if (alarmOn()) [0, .18, .36, .6].forEach((t, i) => beep([1047, 1319, 1568, 2093][i], .2, .05, 'sine', t));
@@ -1698,7 +1705,7 @@ pomoDraw();
 let panicOn = false;
 async function panicScene() {
   if (panicOn || document.querySelector('.tdo')) return;
-  if (REDUCE || introOn || busy || calling || away || night.inBag || night.running || cine.mode) { openTodoPad(); return; } // no time for theatre
+  if (REDUCE || introOn || busy || calling || away || pomoScene || night.inBag || night.running || cine.mode) { openTodoPad(); return; } // no time for theatre
   panicOn = true; busy = true; closeWall(true); menu.hidden = true; let n = 0;
   try {
     sfx.pop(); say('헉!! 😱 할 일이요?!', 1.1); W.state = 'stand'; W.arms = 'panic'; await wait(.8);
@@ -2185,7 +2192,7 @@ const ASSIGN = [['인턴, 금요일까지 시장 조사 정리해 줄 수 있지
 async function walkToIntern() { W.state = 'stand'; await wait(.45); await walk([HUB, [.55, 1.3], INT_STAND]); W.yawT = Math.atan2(intern.x - W.x, intern.z - W.z); intern.yawT = Math.atan2(W.x - intern.x, W.z - intern.z); await wait(.3); }
 async function talkSeq(lines, wPose, iPose) { for (let i = 0; i < lines.length; i++) { if (i % 2 === 0) { W.arms = wPose ? wPose(i) : null; say(lines[i], 2); } else { intern.pose = iPose ? iPose(i) : 'listen'; sayI(lines[i], 2); } await wait(2.1); } }
 async function interact(kind) {
-  if (inter.on || away || busy || calling || !intern.here || intern.meal || intern.where !== 'desk') return;
+  if (inter.on || away || busy || calling || pomoScene || panicOn || !intern.here || intern.gone || intern.out || intern.meal || intern.where !== 'desk') return;
   inter.on = true; away = true; idleVar = 'type'; idleT = 0;
   const act0 = intern.act;
   try {
@@ -2240,21 +2247,23 @@ async function interact(kind) {
   } catch (e) { console.error(e); }
   if (intern.where !== 'desk') { intern.x = INT_SEAT[0]; intern.z = INT_SEAT[1]; intern.state = 'sit'; intern.where = 'desk'; intern.walking = false; heldI = null; can2.visible = false; }
   if (paperSheet.visible && !W.carryPaper) setTimeout(() => paperSheet.visible = false, 30000);
-  W.carryPaper = false; W.rpsShake = false; intern.pose = null; inter.on = false; away = false; inter.T = 60 + Math.random() * 70; errandT = Math.max(errandT, 25);
+  W.carryPaper = false; W.rpsShake = false; intern.pose = null; inter.on = false; away = false; inter.T = 150 + Math.random() * 120; errandT = Math.max(errandT, 25);
 }
 function internTick(dt, t) {
   const vis = intern.here && !intern.gone && !intern.out; I.root.visible = vis; if (!vis) { bIntern.style.opacity = 0; zzz.forEach(z => z.visible = false); return; }
   if (!inter.on && intern.where === 'desk' && (intern.actT -= dt) < 0) setIAct(ILIST[iN++ % ILIST.length]);
-  if (performance.now() > (intern.wcAt ??= performance.now() + wcGap()) && !inter.on && !intern.errand && intern.where === 'desk' && !intern.meal && !intern.gone && !introOn && !night.leaving && nightPhase() !== 'sleep') { intern.wcAt = performance.now() + wcGap(); internWC(Math.random() < .35); }
-  if (!inter.on && !intern.errand && intern.where === 'desk' && !intern.meal && !intern.gone && !introOn && !mealPhase() && nightPhase() !== 'sleep' && (intern.errT = (intern.errT ?? 25) - dt) <= 0) {
-    intern.errT = 45 + Math.random() * 55; internErrand(performance.now() - (intern.lastBreak ?? performance.now() - 15 * 60e3) > 18 * 60e3 && !nightPhase() && Math.random() < .4 ? 'snackbreak' : ['cooler', 'coffee', 'vend', 'soda', 'stroll', 'stroll'][Math.floor(Math.random() * 6)]); }
+  if (performance.now() > (intern.wcAt ??= performance.now() + wcGap()) && !pomoEnd && !inter.on && !intern.errand && intern.where === 'desk' && !intern.meal && !intern.gone && !introOn && !night.leaving && nightPhase() !== 'sleep') { intern.wcAt = performance.now() + wcGap(); internWC(Math.random() < .35); }
+  if (!inter.on && !intern.errand && intern.where === 'desk' && !intern.meal && !intern.gone && !introOn && !mealPhase() && nightPhase() !== 'sleep' && !pomoEnd && (intern.errT = (intern.errT ?? 60) - dt) <= 0) {
+    intern.errT = 150 + Math.random() * 150; internErrand(performance.now() - (intern.lastBreak ?? performance.now() - 15 * 60e3) > 18 * 60e3 && !nightPhase() && Math.random() < .4 ? 'snackbreak' : ['cooler', 'coffee', 'vend', 'soda', 'stroll', 'stroll'][Math.floor(Math.random() * 6)]); }
   if (heldI) { I.R.hand.getWorldPosition(heldI.position); heldI.rotation.y = intern.yaw; }
   internPose(dt, t);
   const napping = (intern.pose || intern.act) === 'nap';
   zzz.forEach((z, i) => { const k = (t * .35 + i / 3) % 1; z.visible = napping; if (napping) { I.head.getWorldPosition(tmp); z.position.set(tmp.x + .15 + k * .25, tmp.y + .25 + k * .45, tmp.z); z.lookAt(camera.position); z.material.opacity = 1 - k; z.scale.setScalar(.6 + k); } });
-  if (sayIT > 0) { sayIT -= dt * SPEED; I.head.getWorldPosition(tmp); tmp.y += .55; placeEl(bIntern, proj(tmp), Math.min(1, sayIT * 3)); } else bIntern.style.opacity = 0;
+  if (sayIT > 0) { sayIT -= dt * SPEED; I.head.getWorldPosition(tmp); tmp.y += .55; const q = proj(tmp); let dy = 0;
+    if (q && bubW && Math.abs(q[0] - bubW[0]) < (bWork.offsetWidth + bIntern.offsetWidth) / 2 + 8 && Math.abs(q[1] - bubW[1]) < bWork.offsetHeight + 8) dy = (q[1] <= bubW[1] ? -1 : 1) * (bWork.offsetHeight + 10) - (q[1] - bubW[1]);
+    placeEl(bIntern, q, Math.min(1, sayIT * 3), dy); } else bIntern.style.opacity = 0;
   if (W.carryPaper) { handsMid(paperSheet.position); paperSheet.rotation.set(-1.2, W.yaw, 0); }
-  if (!inter.on && !away && !busy && !calling && !introOn && W.state === 'sit' && scrollEl.hidden && !mealPhase() && intern.where === 'desk' && !intern.meal) { inter.T -= dt; if (inter.T <= 0) interact(intern.act === 'nap' && Math.random() < .55 ? 'wake' : ['joke', 'rps', 'paper', 'assign', 'scold', 'soda', 'soda'][Math.floor(Math.random() * 7)]); }
+  if (!inter.on && !away && !busy && !calling && !introOn && !pomoEnd && !panicOn && W.state === 'sit' && scrollEl.hidden && !mealPhase() && !nightPhase() && intern.where === 'desk' && !intern.meal) { inter.T -= dt; if (inter.T <= 0) interact(intern.act === 'nap' && Math.random() < .55 ? 'wake' : ['joke', 'rps', 'paper', 'assign', 'scold', 'soda', 'soda'][Math.floor(Math.random() * 7)]); }
 }
 let heldI = null;
 const can2 = new THREE.Group(); scene.add(can2); can2.visible = false;
@@ -2509,7 +2518,7 @@ const one = a => a[Math.floor(Math.random() * a.length)];
 const DIN = [DOOR_IN.x, DOOR_IN.z], DOUT = [DOOR_OUT.x, DOOR_OUT.z], yawOut = () => Math.atan2(dD.x, dD.z);
 function wcTick() {
   if (W.wcAt == null) W.wcAt = performance.now() + wcGap();
-  if (performance.now() < W.wcAt || away || busy || calling || W.state !== 'sit' || W.sitAct || !scrollEl.hidden || mealPhase() || night.running || nightPhase() === 'sleep' || introOn || panicOn) return;
+  if (performance.now() < W.wcAt || away || busy || calling || pomoEnd || pomoScene || W.state !== 'sit' || W.sitAct || !scrollEl.hidden || mealPhase() || night.running || nightPhase() === 'sleep' || introOn || panicOn) return;
   W.wcAt = performance.now() + wcGap(); wcTrip(Math.random() < .35);
 }
 async function wcTrip(urgent) {
@@ -2650,6 +2659,7 @@ function officeTick(dt, t) { nightTick(dt, t); mealTick(dt, t); internTick(dt, t
 let chairTurn = 0;
 addEventListener('onepct:intro', e => introScene(!!(e.detail && e.detail.again)));
 
+{ let day = A.today(); setInterval(() => { if (A.today() !== day) { day = A.today(); sync(); } }, 30e3); }
 /* ---------- boot ---------- */
 cam.r = 40; cam.tr = 26; cam.ph = .5;
 resize(); cam.tr = overR(); sync(); drawMenu();
