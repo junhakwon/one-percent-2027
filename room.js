@@ -1812,7 +1812,7 @@ async function mealRun() {
       await walk([HUB, BREAK_WP, COFFEE_AT]); W.yawT = -Math.PI / 2; await wait(.3);
       if (meal.stage === 'none') { // pop the tray in
         W.arms = 'stoop'; await step(.4, u => mwDoor.rotation.y = -1.6 * ease(u));
-        bento.visible = true; wFood = 1; turn.add(bento); bento.position.set(0, .006, 0); bento.rotation.set(0, 0, 0);
+        bento.visible = true; wFood = 1; meal.portion = 1; turn.add(bento); bento.position.set(0, .006, 0); bento.rotation.set(0, 0, 0);
         await step(.35, u => mwDoor.rotation.y = -1.6 * (1 - ease(u))); sfx.pop();
         if (alarmOn()) for (let i = 0; i < 4; i++) beep(1900, .05, .03, 'square', i * .12);
         meal.stage = 'in'; W.arms = null; say(`${food[0]} 데우는 중… ⏲️`, 1.6); await wait(1.2);
@@ -1847,6 +1847,7 @@ async function mealRun() {
         const [act, ln] = EAT_LINES[m++ % EAT_LINES.length]; if (!intern.meal) say(ln, 2);
         W.sitAct = act === 'phone' ? 'eatphone' : act === 'sigh' ? 'sigh' : 'eat'; W.smart = act === 'phone';
         if (!(await holdFor(act === 'phone' ? 10 : 7))) return;
+        if (wFood <= .06 && (meal.portion || 1) < 2 && mealPhase()) await secondHelping();
       }
       W.smart = false; W.sitAct = null; say('잘 먹었습니다! 🙏', 1.4); await wait(1);
       W.state = 'stand'; await wait(.4); heldR = bento; meal.stage = 'done'; W.arms = 'mug';
@@ -1875,12 +1876,12 @@ const _ua = new THREE.Vector3(), _ub = new THREE.Vector3(), _uY = new THREE.Vect
 function inHand(u, arm, out) { arm.el.getWorldPosition(_ua); arm.hand.getWorldPosition(_ub); _ua.subVectors(_ub, _ua).normalize(); u.position.copy(_ub).addScaledVector(_ua, out); u.quaternion.setFromUnitVectors(_uY, _ua); u.visible = true; }
 function onTable(u, x, z, ax, az) { u.position.set(x, .764, z); u.quaternion.setFromUnitVectors(_uY, _ua.set(ax, 0, az).normalize()); u.visible = true; if (u.userData.rice) u.userData.rice.visible = false; }
 const mealEnd = () => { if (meal.force) return Date.now() + 150e3; const d = new Date(); d.setMinutes(60, 0, 0); return d.getTime(); };
-const eatRate = f => (f - .04) / (Math.max(30, (mealEnd() - Date.now()) / 1000) * .5);   // finish just before the meal hour ends
+const eatRate = (f, k = .5) => (f - .04) / (Math.max(30, (mealEnd() - Date.now()) / 1000) * k);   // finish just before the meal hour ends (smaller k = sooner)
 function setFood(box, f, y0, h) { box.scale.set(.55 + .45 * f, Math.max(.06, f), .55 + .45 * f); box.position.y = y0 - h / 2 + h * Math.max(.06, f) / 2; }
 function cutleryTick(dt, t) {
   // the worker at the table with his bento
   const wAt = bento.visible && meal.stage === 'table' && W.state === 'sit' && Math.hypot(W.x - TABLE_SEAT[0], W.z - TABLE_SEAT[1]) < .3;
-  if (wAt && W.sitAct === 'eat') { inHand(wSpoon, W.R, .035); inHand(wFork, W.L, .035); const ph = t * 2.3; wSpoon.userData.rice.visible = wFood > .08 && Math.sin(ph) > 0 && Math.cos(ph) > 0; wFood = Math.max(.04, wFood - dt * eatRate(wFood)); }
+  if (wAt && W.sitAct === 'eat') { inHand(wSpoon, W.R, .035); inHand(wFork, W.L, .035); const ph = t * 2.3; wSpoon.userData.rice.visible = wFood > .08 && Math.sin(ph) > 0 && Math.cos(ph) > 0; wFood = Math.max(.04, wFood - dt * eatRate(wFood, (meal.portion || 1) < 2 ? .2 : .5)); }
   else if (wAt) { onTable(wSpoon, TABLE[0] + .14, TABLE[1] + .22, 0, -1); onTable(wFork, TABLE[0] + .175, TABLE[1] + .22, 0, -1); }
   else { wSpoon.visible = wFork.visible = false; }
   setFood(foodA, wFood, .05, .02); setFood(foodB, Math.min(1, wFood * 1.25), .05, .022);
@@ -1891,12 +1892,32 @@ function cutleryTick(dt, t) {
   else { iSpoon.visible = iFork.visible = false; }
   setFood(tray2.children[1], iFood, .05, .022); setFood(tray2.children[2], Math.min(1, iFood * 1.3), .055, .024);
 }
+// he is always starving: the first bento never fills him up, so he heats a second one
+async function secondHelping() {
+  meal.portion = 2; W.smart = false; W.sitAct = null;
+  say(['아직도 배고파… 😩', '이걸로는 어림도 없다… 🤤', '한 그릇 더!! 🍱'][Math.floor(Math.random() * 3)], 1.8); await wait(1.5);
+  if (intern.atTable && intern.meal) { sayI(['선배님 또 드세요?! 😳', '와… 대식가시네요 👀', '그게 다 어디로 들어가요?! 😮'][Math.floor(Math.random() * 3)], 1.7); await wait(1.5); say(['아침을 굶었거든… 🥲', '머리를 많이 써서 그래 🧠', '한국인은 밥심이야 💪'][Math.floor(Math.random() * 3)], 1.7); await wait(1.3); }
+  W.state = 'stand'; await wait(.4); heldR = bento; W.arms = 'mug'; meal.stage = 'hand';
+  await walk([COFFEE_AT]); W.yawT = -Math.PI / 2; await wait(.3);
+  W.arms = 'stoop'; await step(.4, u => mwDoor.rotation.y = -1.6 * ease(u));
+  heldR = null; turn.add(bento); bento.position.set(0, .006, 0); bento.rotation.set(0, 0, 0); wFood = 1;
+  await step(.35, u => mwDoor.rotation.y = -1.6 * (1 - ease(u))); sfx.pop(); if (alarmOn()) for (let i = 0; i < 4; i++) beep(1900, .05, .03, 'square', i * .12);
+  W.arms = null; meal.reheat = true; say('두 번째 판 데우는 중… ⏲️ (꼬르륵)', 1.8); await wait(2.2);
+  W.arms = 'phone'; W.smart = true; await wait(4); W.smart = false; W.arms = null; meal.reheat = false;
+  if (alarmOn()) for (let i = 0; i < 3; i++) beep(1568, .18, .05, 'sine', i * .35);
+  say('띵! 2차전 시작이다 🔔', 1.2); await wait(.5);
+  W.arms = 'stoop'; await step(.4, u => mwDoor.rotation.y = -1.6 * ease(u)); turn.remove(bento); scene.add(bento); heldR = bento; W.arms = 'mug';
+  await step(.3, u => mwDoor.rotation.y = -1.6 * (1 - ease(u))); say('앗 뜨거 🔥', 1.0);
+  await walk([TABLE_SEAT]); W.yawT = Math.PI; await wait(.25);
+  heldR = null; bento.position.set(TABLE[0], .765, TABLE[1] + .2); bento.rotation.set(0, 0, 0); meal.stage = 'table'; W.arms = null; W.state = 'sit'; W.sitAct = 'eat';
+  say('잘 먹겠습니다… 두 번째로 🙏', 1.6); await wait(1.2);
+}
 function mealTick(dt, t) {
   cutleryTick(dt, t);
   const ph = mealPhase();
   if (ph && !meal.on && !away && !busy && !calling && !introOn && W.state === 'sit' && scrollEl.hidden && !queue.length && meal.stage !== 'done') mealRun();
   if (!ph && meal.stage === 'done') meal.stage = 'none';
-  const on = (meal.running && ph === 'heat' && meal.stage === 'in') || intern.heating;
+  const on = (meal.running && ph === 'heat' && meal.stage === 'in') || intern.heating || meal.reheat;
   if (on) turn.rotation.y += dt * 1.6;
   mwInLight.emissiveIntensity = mwGlass.material.emissiveIntensity = on ? .9 + Math.sin(t * 9) * .05 : 0;
   if ((mwT -= dt) < 0) { mwT = .5; if (on) { const s = intern.heating ? Math.max(0, Math.ceil(intern.heatLeft)) : heatLeft(); drawLcd(`${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`, true); } else { const d = new Date(); drawLcd(`${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`, false); } }
@@ -2472,4 +2493,4 @@ cam.r = 40; cam.tr = 26; cam.ph = .5;
 resize(); cam.tr = overR(); sync(); drawMenu();
 requestAnimationFrame(frame);
 window.__orbitReady = true; document.body.classList.add('orbit-ready');
-window.ROOM = { errand, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
+window.ROOM = { errand, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
