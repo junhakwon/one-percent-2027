@@ -127,6 +127,7 @@ root.innerHTML = `
  <button data-m="shop">🛒 사무실 상점</button>
  <button data-m="capsule">💌 타임캡슐 · 설정 · 백업</button>
  <button data-m="notes">📲 메모 앱으로 내보내기</button>
+ <button data-m="cloud" id="mCloud">☁️ 클라우드 동기화</button>
  <button data-m="book0">📚 가운데 책 표지 바꾸기</button>
  <button data-m="book1">📚 왼쪽 책 표지 바꾸기</button>
  <button data-m="book2">📚 오른쪽 책 표지 바꾸기</button>
@@ -852,10 +853,12 @@ $('#bReset').onclick = () => { closeWall(); resetCam(); };
 $('#bFF').onclick = () => { SPEED = SPEED > 1 ? 1 : 3.5; $('#bFF').textContent = SPEED > 1 ? '▶ 보통 속도' : '⏩ 빨리 감기'; };
 $('#hIdx').onclick = () => A.openHolo('capsule');
 const menu = $('#menu');
-function drawMenu() { $('#mAlarm').textContent = alarmOn() ? '🔕 알람 소리 끄기' : '🔔 알람 소리 켜기'; }
+function drawMenu() { $('#mAlarm').textContent = alarmOn() ? '🔕 알람 소리 끄기' : '🔔 알람 소리 켜기'; $('#mCloud').textContent = window.CLOUD && window.CLOUD.label ? window.CLOUD.label() : '☁️ 클라우드 동기화'; }
+addEventListener('onepct:cloud', () => { if (!menu.hidden) drawMenu(); });
 $('#bMenu').onclick = () => { drawMenu(); menu.hidden = !menu.hidden; };
 menu.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; const m = b.dataset.m; menu.hidden = true;
   if (m === 'alarm') { A.S.set.alarm = alarmOn() ? 0 : 1; A.save(); A.toast(alarmOn() ? '🔔 알람 소리 켬' : '🔕 알람 소리 끔'); if (alarmOn()) sfx.pop(); }
+  else if (m === 'cloud') { if (window.CLOUD && window.CLOUD.toggle) window.CLOUD.toggle(); else A.toast('잠시 후 다시 눌러 주세요'); }
   else if (m.startsWith('book')) pickBook(+m.slice(4)); else if (m === '2d') A.set2D(); else if (m === 'notes') A.exportNotes(); else if (m === 'paper') introScene(true); else A.openHolo(m); });
 function hud() {
   const t = A.today(), ser = A.series(), v = ser[ser.length - 1].v, a = A.areasOn(t), T = A.S.set.daily, pre = t < A.Y0;
