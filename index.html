@@ -583,7 +583,7 @@ function commitLog(){readForm();const g=G[SH.g];const f={};
  const entry={id:SH.id||uid(),d:SH.d,g:g.id,f,a:[...SH.a].sort((a,b)=>a-b),note:SH.note,t:Date.now()};
  if(SH.id){const i=S.logs.findIndex(l=>l.id===SH.id);const old=S.logs[i];S.logs[i]=entry;save();closeSheet();render();toast('수정했어요',()=>{S.logs[S.logs.findIndex(l=>l.id===entry.id)]=old});return}
  const a0=areasOn(entry.d);S.logs.push(entry);save();closeSheet();render();haptic(20);dispatchEvent(new CustomEvent('onepct:logged',{detail:{g:g.id}}));
- const undo=()=>{S.logs=S.logs.filter(l=>l.id!==entry.id)};
+ const undo=()=>{S.logs=S.logs.filter(l=>l.id!==entry.id);(S.del=S.del||[]).push(entry.id)};
  const pr=checkPR(g,before,entry);
  if(pr){celebrate(g.c);toast(pr,undo)}
  else if(a0<S.set.daily&&areasOn(entry.d)>=S.set.daily){celebrate('#7dd3fc');toast('🔥 오늘의 1% 달성! 나이테에 새겨졌어요',undo)}
@@ -772,7 +772,7 @@ function quickLog(gid){const g=G[gid];const d=today();const ex=dayLogs(d).filter
  dispatchEvent(new CustomEvent('onepct:logged',{detail:{g:gid}}));
  const k1=kr(g),v1=series().slice(-1)[0].v,pc=x=>Math.round(Math.max(0,Math.min(1,x))*100);
  const diff=(pc(k1.pct)!==pc(k0.pct)?' · 진도 '+pc(k0.pct)+'→'+pc(k1.pct)+'%':'')+(v1.toFixed(2)!==v0.toFixed(2)?' · 지수 '+v0.toFixed(2)+'→'+v1.toFixed(2):' · 오늘 '+areasOn(d)+'/'+S.set.daily);
- const undo=()=>{S.logs=S.logs.filter(l=>l.id!==e.id)};
+ const undo=()=>{S.logs=S.logs.filter(l=>l.id!==e.id);(S.del=S.del||[]).push(e.id)};
  if(a0<S.set.daily&&areasOn(d)>=S.set.daily){celebrate('#7dd3fc');toast('🔥 오늘의 1% 달성'+diff,undo)}else toast(g.e+' '+summ(g,e)+diff,undo)}
 /* scroll note from the 3D room: goal + free text. Numbers stay optional (detail sheet). */
 function addNote(gid,text,acts){const g=G[gid];const d=today();const f={};if(g.monthly&&S.set.saveM&&!savedIn(monthKey(d)))f.won=S.set.saveM;
@@ -850,7 +850,7 @@ function sure(o,cb){SURE=cb;SHK='sure';const sw=o.sw!==false;
  <button class="big-btn ${sw?'kill':''}" data-sureok ${sw?'disabled':''} style="${sw?'':'--gc:#f59e0b'}">${esc(o.yes||'삭제하기')}</button><button class="big-btn ghost" data-close>취소</button>`,sw?'#e11d48':'#f59e0b')}
 document.addEventListener('change',e=>{if(e.target.id==='sureSw'){const b=document.querySelector('[data-sureok]');if(b)b.disabled=!e.target.checked}});
 function delLogs(ids,label){ids=[].concat(ids).filter(Boolean);if(!ids.length)return;
- sure({title:'정말 삭제할까요?',msg:`${label||('메모 '+ids.length+'개')}를 삭제해요.${ids.length>1?` (${ids.length}개)`:''}`,yes:ids.length>1?`${ids.length}개 삭제하기`:'삭제하기'},()=>{const set=new Set(ids);S.logs=S.logs.filter(l=>!set.has(l.id));save();render();haptic(25);toast(`🗑 ${ids.length}개 삭제했어요`)})}
+ sure({title:'정말 삭제할까요?',msg:`${label||('메모 '+ids.length+'개')}를 삭제해요.${ids.length>1?` (${ids.length}개)`:''}`,yes:ids.length>1?`${ids.length}개 삭제하기`:'삭제하기'},()=>{const set=new Set(ids);S.logs=S.logs.filter(l=>!set.has(l.id));(S.del=S.del||[]).push(...ids);save();render();haptic(25);toast(`🗑 ${ids.length}개 삭제했어요`)})}
 function delLog(id){const l=S.logs.find(x=>x.id===id);if(!l)return;const g=G[l.g];delLogs([id],`${g.e} ${g.n} · ${fmtS(l.d)} 메모 "${(l.note||summ(g,l)).slice(0,24)}"`)}
 /* ===== export every note to the phone's notes app (share sheet → iPhone 메모 / Samsung Notes / Keep), txt fallback ===== */
 function notesText(){const lines=[`📒 1% 2027 · 꿈의 사무실 기록`,`내보낸 날 ${today()} · 총 ${S.logs.length}개`,''];

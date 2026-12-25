@@ -519,10 +519,39 @@ function poseTarget(t) {
   if (W.call) callPose(P, t);
   return P;
 }
+// ---- arms never pass through the torso: push shoulder/elbow angles out of the chest box (spine space) ----
+const _mS = new THREE.Matrix4(), _mE = new THREE.Matrix4(), _aq = new THREE.Quaternion(), _ae = new THREE.Euler(), _ap = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1), _elp = new THREE.Vector3(0, -.3, 0);
+const ARM_R = .052;
+function armPen(arm, x, y, z, e, B) {
+  _mS.compose(arm.sh.position, _aq.setFromEuler(_ae.set(x, y, z)), _one);
+  _mE.compose(_elp, _aq.setFromEuler(_ae.set(e, 0, 0)), _one).premultiply(_mS);
+  let f = 0;
+  for (let i = 0; i < 12; i++) {
+    const up = i < 5, k = up ? .1 + i * .05 : (i - 5) * .046;
+    _ap.set(0, -k, 0).applyMatrix4(up ? _mS : _mE);
+    const d = Math.min(B[0] + ARM_R - Math.abs(_ap.x), _ap.y - B[1] + ARM_R, B[2] + ARM_R - _ap.y, B[3] + ARM_R - Math.abs(_ap.z));
+    if (d > 0) f += d * d;
+  }
+  return f;
+}
+function unclip(arm, c, kx, kz, ke, ky, B) {
+  if (c[kx] == null) return;
+  let x = c[kx], z = c[kz], e = c[ke]; const y = ky ? c[ky] || 0 : 0, h = .015;
+  for (let it = 0; it < 8; it++) {
+    const f = armPen(arm, x, y, z, e, B); if (f < 1e-7) break;
+    const gx = (armPen(arm, x + h, y, z, e, B) - f) / h, gz = (armPen(arm, x, y, z + h, e, B) - f) / h, ge = (armPen(arm, x, y, z, e + h, B) - f) / h;
+    const g2 = gx * gx + gz * gz + ge * ge; if (g2 < 1e-12) break;
+    let st = 1.6 * f / g2; const n = st * Math.sqrt(g2); if (n > .18) st *= .18 / n;
+    x -= gx * st; z -= gz * st; e = Math.min(0, e - ge * st);
+  }
+  c[kx] = x; c[kz] = z; c[ke] = e;
+}
+const W_BOX = [.21, .02, .56, .12], I_BOX = [.205, .02, .54, .125];
 function applyPose(dt, t) {
   const P = poseTarget(t), k = REDUCE ? 1 : 1 - Math.exp(-dt * (W.walking ? 18 : 10));
   for (const key in P) cur[key] = cur[key] == null ? P[key] : lerp(cur[key], P[key], k);
   W.pelvis.position.y = cur.py; W.spine.rotation.x = cur.sp; W.head.rotation.set(cur.hx, cur.hy, cur.hz);
+  unclip(W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX); unclip(W.R, cur, 'rx', 'rz', 'rex', null, W_BOX);
   W.L.sh.rotation.set(cur.lx, cur.ly, cur.lz); W.L.el.rotation.x = cur.lex; W.R.sh.rotation.set(cur.rx, 0, cur.rz); W.R.el.rotation.x = cur.rex;
   W.LL.hip.rotation.x = cur.hl; W.LR.hip.rotation.x = cur.hr; W.LL.kn.rotation.x = cur.kl; W.LR.kn.rotation.x = cur.kr;
   let dy = W.yawT - W.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); W.yaw += dy * (REDUCE ? 1 : 1 - Math.exp(-dt * 9));
@@ -1721,7 +1750,7 @@ async function throwPlane() { if (!intern.here || intern.act !== 'plane' || inte
   plane.visible = true; await step(1.6, u => { plane.position.lerpVectors(p0, p1, u); plane.position.y = lerp(p0.y, p1.y, u) + Math.sin(u * Math.PI) * .9; plane.lookAt(lerp(p0.x, p1.x, u + .02), plane.position.y - .01, lerp(p0.z, p1.z, u + .02)); });
   sayI('…추락했다 😅', 1.2); await wait(6); plane.visible = false; }
 function internPose(dt, t) {
-  const P = { py: .55, sp: .04, hx: 0, hy: 0, hz: 0, lx: -.6, lz: .05, lex: -.9, rx: -.6, rz: -.05, rex: -.9, hl: -1.5, hr: -1.5, kl: 1.5, kr: 1.5 };
+  const P = { py: .55, sp: .04, hx: 0, hy: 0, hz: 0, ly: 0, ry: 0, lx: -.6, lz: .05, lex: -.9, rx: -.6, rz: -.05, rex: -.9, hl: -1.5, hr: -1.5, kl: 1.5, kr: 1.5 };
   const a = intern.pose || (intern.where === 'desk' ? intern.act : null);
   if (intern.state === 'stand') { Object.assign(P, { py: .92, sp: 0, lx: .05, rx: .05, lz: .06, rz: -.06, lex: -.12, rex: -.12, hl: 0, hr: 0, kl: 0, kr: 0 });
     if (intern.walking) { const w = Math.sin(intern.ph); P.hl = w * .55; P.hr = -w * .55; P.kl = Math.max(0, -w) * .85 + .05; P.kr = Math.max(0, w) * .85 + .05; P.py = .92 - Math.abs(Math.cos(intern.ph)) * .025; P.lx = -w * .45; P.rx = w * .45; } }
@@ -1731,7 +1760,7 @@ function internPose(dt, t) {
   else if (a === 'can') Object.assign(P, { rx: -.95, rex: -.85, rz: .08 });
   else if (a === 'phone') { Object.assign(P, { lx: -.6, rx: -.6, lz: -1.0, rz: 1.0, lex: -1.3, rex: -1.3, hx: .45 }); P.rex += Math.sin(t * 7) * .05; }
   else if (a === 'eat') { const b = Math.max(0, Math.sin(t * 2.6 + 1)); Object.assign(P, { lx: -.7, lex: -.8, rx: -1.0 - b * 1.05, rex: -1.1 - b * 1.0, rz: .1, hx: .18 - b * .12, sp: .12 }); }
-  else if (a === 'nap') { const br = Math.sin(t * 1.1); Object.assign(P, { py: .5, sp: -.38 + br * .02, hx: -.2, hy: .15, hz: .42, lx: .2, rx: .2, lz: -.55, rz: .55, lex: -1.2 + br * .03, rex: -1.2 + br * .03, hl: -1.05, hr: -1.15, kl: .55, kr: .7 }); }
+  else if (a === 'nap') { const br = Math.sin(t * 1.1); Object.assign(P, { py: .5, sp: -.38 + br * .02, hx: -.2, hy: .15, hz: .42, lx: .66, rx: .66, ly: -1.28, ry: 1.28, lz: 1.2, rz: -1.2, lex: -1.55 + br * .03, rex: -1.55 + br * .03, hl: -1.05, hr: -1.15, kl: .55, kr: .7 }); }
   else if (a === 'game') Object.assign(P, { lx: -1.2, rx: -1.2, lex: -1.35 + Math.sin(t * 22) * .05, rex: -1.35 + Math.sin(t * 19) * .05, lz: .28, rz: -.28, hx: .35 });
   else if (a === 'snack') { const b = Math.max(0, Math.sin(t * 2.4)); Object.assign(P, { rx: -1.0 - b * 1.0, rex: -1.0 - b * 1.1, rz: .1, lx: -1.0, lex: -1.0, lz: .2, hx: .1 - b * .1 }); }
   else if (a === 'video') Object.assign(P, { sp: -.2 + (Math.sin(t * 13) > .6 ? .06 : 0), lx: -2.9, rx: -2.9, lex: -2.3, rex: -2.3, lz: .65, rz: -.65, hx: -.05 });
@@ -1751,7 +1780,8 @@ function internPose(dt, t) {
   const k = REDUCE ? 1 : 1 - Math.exp(-dt * 9);
   for (const key in P) iCur[key] = iCur[key] == null ? P[key] : lerp(iCur[key], P[key], k);
   I.pelvis.position.y = iCur.py; I.spine.rotation.x = iCur.sp; I.head.rotation.set(iCur.hx, iCur.hy, iCur.hz || 0);
-  I.L.sh.rotation.set(iCur.lx, 0, iCur.lz); I.L.el.rotation.x = iCur.lex; I.R.sh.rotation.set(iCur.rx, 0, iCur.rz); I.R.el.rotation.x = iCur.rex;
+  unclip(I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX); unclip(I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX);
+  I.L.sh.rotation.set(iCur.lx, iCur.ly, iCur.lz); I.L.el.rotation.x = iCur.lex; I.R.sh.rotation.set(iCur.rx, iCur.ry, iCur.rz); I.R.el.rotation.x = iCur.rex;
   I.LL.hip.rotation.x = iCur.hl; I.LR.hip.rotation.x = iCur.hr; I.LL.kn.rotation.x = iCur.kl; I.LR.kn.rotation.x = iCur.kr;
   if (a === 'spin') intern.yaw += dt * 7; else { let dy = intern.yawT - intern.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); intern.yaw += dy * (1 - Math.exp(-dt * 8)); }
   I.root.position.set(intern.x, 0, intern.z); I.root.rotation.y = intern.yaw; if (intern.where === 'desk') iChair.userData.seat.rotation.y = intern.yaw - Math.PI;
@@ -2109,4 +2139,4 @@ cam.r = 40; cam.tr = 26; cam.ph = .5;
 resize(); cam.tr = overR(); sync(); drawMenu();
 requestAnimationFrame(frame);
 window.__orbitReady = true; document.body.classList.add('orbit-ready');
-window.ROOM = { errand, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; } };
+window.ROOM = { errand, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', null, W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };

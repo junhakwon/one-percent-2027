@@ -26,20 +26,48 @@ async function init() {
   const app = initializeApp(FIREBASE_CONFIG), auth = AU.getAuth(app), db = FS.getFirestore(app);
   let unsub = null, pushT = 0, applying = false;
   const ref = () => FS.doc(db, 'users', C.user.uid);
-  const pack = () => { const o = JSON.parse(JSON.stringify(A.S)); if (o.set) o.set.saveM = null; return o; };
-  async function push() {
-    if (!C.user || applying) return; C.status = 'saving'; emit();
-    const S = A.S; S.upd = S.upd || Date.now();
-    try { await FS.setDoc(ref(), { data: JSON.stringify(pack()), upd: S.upd, dev: DEV, n: (S.logs || []).length }); C.last = Date.now(); C.status = 'ok'; }
+  // savings amounts never leave the device: the target (set.saveM) and per-record amounts (f.won)
+  const pack = (src = A.S) => { const o = JSON.parse(JSON.stringify(src)); if (o.set) o.set.saveM = null; (o.logs || []).forEach(l => { if (l.f && 'won' in l.f) delete l.f.won; }); return o; };
+  const canon = v => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().filter(k => k !== 'upd').map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(v ?? null);
+  // combine both copies: every record from either device (minus deleted ones), per-day notes / milestones / reviews unioned;
+  // on a clash the newer copy wins. Local savings amounts are kept.
+  function merge(L, R) {
+    const lu = L.upd || 0, ru = R.upd || 0, newer = ru > lu ? R : L, older = newer === R ? L : R;
+    const del = [...new Set([...(L.del || []), ...(R.del || [])])], gone = new Set(del), by = new Map();
+    for (const l of older.logs || []) by.set(l.id, l);
+    for (const l of newer.logs || []) by.set(l.id, l);
+    const won = new Map((L.logs || []).filter(l => l.f && l.f.won != null).map(l => [l.id, l.f.won]));
+    const logs = [...by.values()].filter(l => !gone.has(l.id)).map(l => { l = JSON.parse(JSON.stringify(l)); if (won.has(l.id)) { l.f = l.f || {}; l.f.won = won.get(l.id); } else if (l.f) delete l.f.won; return l; })
+      .sort((a, b) => (a.t || 0) - (b.t || 0) || String(a.id).localeCompare(String(b.id)));
+    const o = { ...older, ...newer, logs, del };
+    for (const k of ['days', 'ms', 'rv']) o[k] = { ...(older[k] || {}), ...(newer[k] || {}) };
+    o.set = { ...(newer.set || {}), saveM: L.set ? L.set.saveM ?? null : null };
+    o.upd = Math.max(lu, ru);
+    return o;
+  }
+  async function pushObj(S) {
+    C.status = 'saving'; emit(); S.upd = S.upd || Date.now();
+    try { await FS.setDoc(ref(), { data: JSON.stringify(pack(S)), upd: S.upd, dev: DEV, n: (S.logs || []).length }); C.last = Date.now(); C.status = 'ok'; }
     catch (e) { console.error('[cloud] push', e); C.status = 'error'; }
     emit();
   }
+  // a normal save: merge with the cloud first, so a record made on another device is never overwritten
+  async function push() {
+    if (!C.user || applying) return;
+    try { const snap = await FS.getDoc(ref()); if (snap.exists()) return sync(snap.data()); } catch (e) { console.error('[cloud] read', e); }
+    await pushObj(A.S);
+  }
   const schedule = () => { clearTimeout(pushT); pushT = setTimeout(push, 1500); };
-  function apply(remote) { // replace local state with the cloud copy, keep the device-only savings target
-    const o = JSON.parse(remote.data), mine = A.S.set && A.S.set.saveM;
-    o.set = o.set || {}; o.set.saveM = mine ?? null; o.upd = remote.upd;
-    applying = true; localStorage.setItem(KEY, JSON.stringify(o));
-    A.toast('☁️ 다른 기기의 기록을 불러왔어요'); setTimeout(() => location.reload(), 900);
+  // merge the cloud copy into this device; reload if anything here changed, upload if the cloud is missing something
+  async function sync(remote) {
+    const R = JSON.parse(remote.data); R.upd = remote.upd || 0;
+    const L = A.S, M = merge(L, R), changedHere = canon(pack(M)) !== canon(pack(L)), cloudBehind = canon(pack(M)) !== canon(pack(R));
+    if (cloudBehind) { M.upd = Math.max(M.upd, Date.now()); await pushObj(M); }
+    if (changedHere) {
+      applying = true; localStorage.setItem(KEY, JSON.stringify(M));
+      const n = (M.logs || []).length - (L.logs || []).length;
+      A.toast(n > 0 ? `☁️ 다른 기기의 기록 ${n}개를 합쳤어요` : '☁️ 다른 기기의 변경을 불러왔어요'); setTimeout(() => location.reload(), 900);
+    } else if (!cloudBehind) { C.last = remote.upd; emit(); }
   }
   addEventListener('onepct:saved', () => { if (C.user && !applying) schedule(); });
   AU.onAuthStateChanged(auth, async u => {
@@ -47,10 +75,10 @@ async function init() {
     C.user = u ? { uid: u.uid, name: u.displayName || '' } : null; C.status = u ? 'ok' : 'off'; emit();
     if (!u) return;
     try {
-      const snap = await FS.getDoc(ref()), local = A.S, lu = local.upd || 0;
-      if (snap.exists() && snap.data().upd > lu && snap.data().dev !== DEV) return apply(snap.data());
-      if (!snap.exists() || lu > (snap.data().upd || 0)) await push(); else { C.last = snap.data().upd; emit(); }
-      unsub = FS.onSnapshot(ref(), s => { const d = s.data(); if (d && d.dev !== DEV && d.upd > (A.S.upd || 0)) apply(d); });
+      const snap = await FS.getDoc(ref());
+      if (snap.exists()) await sync(snap.data()); else await pushObj(A.S);
+      if (applying) return;
+      unsub = FS.onSnapshot(ref(), s => { const d = s.data(); if (d && d.dev !== DEV && !applying && !s.metadata.hasPendingWrites) sync(d); });
     } catch (e) { console.error('[cloud] sync', e); C.status = 'error'; emit(); }
   });
   AU.getRedirectResult(auth).catch(e => console.warn('[cloud] redirect', e));
