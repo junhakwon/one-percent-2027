@@ -1503,7 +1503,7 @@ async function panicScene() {
     { const a0 = angOf(...HUB), d = Math.atan2(Math.sin(a - a0), Math.cos(a - a0)), m = Math.max(1, Math.ceil(Math.abs(d) / .3)), arc = [HUB];
       for (let i = 0; i <= m; i++) { const q = a0 + d * i / m; arc.push([Math.sin(q) * 1.9, Math.cos(q) * 1.9]); } await walk(arc); }
     W.run = false; W.yawT = towardCam(); await wait(.3);
-    cine.mode = 'intro'; cine.stage = 'panic'; cine.look.copy(cam.tgt); cine.dist = 3.1; cine.blend = 0; await wait(.45);
+    cine.mode = 'intro'; cine.stage = 'intro'; cine.look.copy(cam.tgt); cine.dist = 3.1; cine.blend = 0; await wait(.45);
     W.carry = false; W.arms = 'offer'; sfx.whoosh();
     say('해야 하는 일을 여기 바로 적으세요! 하고 싶은 것들이라도 지금 머리에 있다면 바로 적어놓으세요. 뭐든 좋아요! ✍️', 3.2);
     await step(.7, u => { armS = 1 + ease(u) * 3.2; cine.dist = 3.1 - ease(u) * .6; }); await wait(1.4);
