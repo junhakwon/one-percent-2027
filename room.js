@@ -625,20 +625,22 @@ function runAnims(dt) { for (let i = anims.length - 1; i >= 0; i--) { const a = 
 // solid furniture footprints near the walls [xmin, xmax, zmin, zmax]: walks detour around them
 // [x0, x1, z0, z1] boxes people walk around (+ the intern's desk)
 // every piece of furniture is solid: footprints are measured from the meshes themselves (decor and the crate included) before each walk is planned
-const OBST = [], OBST0 = [[-3.95, -3.15, .25, 2.15], [-3.5, -3.1, -.8, -.4], [-3.54, -3.06, -1.94, -1.16], [2.53, 3.77, -.01, .61]], PAD = .3;
+const OBST = [], OBST0 = [[-3.95, -3.15, .25, 2.15], [-3.5, -3.1, -.8, -.4], [-3.54, -3.06, -1.94, -1.16], [2.53, 3.77, -.01, .61]];
+let PAD = .3;
 const _ob = new THREE.Box3();
 function solidList() { const L = []; try { L.push(desk, station, coolerG, vendG, coffeeG, tableG, sodaG, intG, plant, crate.g); } catch (e) { }
+  try { L.push(dog.bedG); } catch (e) { }
   try { for (const c of decorG.children) if (c.visible) L.push(c); } catch (e) { } return L; }
 function refreshObst() {
   OBST.length = 0; OBST.push(...OBST0);
   for (const o of solidList()) { if (!o || !o.visible) continue; o.updateMatrixWorld(true); _ob.setFromObject(o); if (_ob.isEmpty()) continue;
-    const h = _ob.max.y - _ob.min.y, sx = _ob.max.x - _ob.min.x, sz = _ob.max.z - _ob.min.z; if (h < .12 || sx > 4.5 || sz > 4.5) continue; // rugs and anything flat are walkable
+    const h = _ob.max.y - _ob.min.y, sx = _ob.max.x - _ob.min.x, sz = _ob.max.z - _ob.min.z; if ((h < .12 && !o.userData.solid) || sx > 4.5 || sz > 4.5) continue; // rugs and anything flat are walkable
     OBST.push([_ob.min.x + .03, _ob.max.x - .03, _ob.min.z + .03, _ob.max.z - .03]); }
 }
 // DYN: the other person, as a box, while a walk is being planned (nobody walks through anybody)
-let DYN = null;
+let DYN = [];
 const inBox = (o, x, z) => x > o[0] - PAD && x < o[1] + PAD && z > o[2] - PAD && z < o[3] + PAD;
-const blockedAt = (x, z) => OBST.some(o => inBox(o, x, z)) || (DYN !== null && inBox(DYN, x, z));
+const blockedAt = (x, z) => OBST.some(o => inBox(o, x, z)) || DYN.some(b => inBox(b, x, z));
 const personBox = (x, z, r) => [x - r, x + r, z - r, z + r];
 function internBox() { try { return intern.here && !intern.gone && !intern.out ? personBox(intern.x, intern.z, intern.state === 'sit' ? .3 : .2) : null; } catch (e) { return null; } }
 function workerBox() { return W.out ? null : personBox(W.x, W.z, W.state === 'sit' || W.state === 'lie' ? .3 : .2); }
@@ -650,7 +652,7 @@ function plan(a0, b0) {
   if (blockedAt(a[0], a[1]) || blockedAt(b[0], b[1])) return [b0];
   if (segClear(a, b)) return [...pre, b, ...post];
   const P = PAD + .08, nodes = [a, b];
-  for (const o of DYN ? OBST.concat([DYN]) : OBST) for (const x of [o[0] - P, o[1] + P]) for (const z of [o[2] - P, o[3] + P]) if (!blockedAt(x, z)) nodes.push([x, z]);
+  for (const o of OBST.concat(DYN)) for (const x of [o[0] - P, o[1] + P]) for (const z of [o[2] - P, o[3] + P]) if (!blockedAt(x, z)) nodes.push([x, z]);
   const n = nodes.length, dist = Array(n).fill(Infinity), prev = Array(n).fill(-1), done = Array(n).fill(false); dist[0] = 0;
   for (;;) {
     let u = -1; for (let i = 0; i < n; i++) if (!done[i] && dist[i] < Infinity && (u < 0 || dist[i] < dist[u])) u = i;
@@ -662,7 +664,7 @@ function plan(a0, b0) {
 }
 const planAll = (from, pts) => { const out = []; let c = from; for (const p of pts) { out.push(...plan(c, p)); c = p; } return out; };
 async function walk(pts) {
-  W.walking = true; refreshObst(); DYN = internBox(); try { pts = planAll([W.x, W.z], pts); } finally { DYN = null; }
+  W.walking = true; refreshObst(); DYN = [internBox(), dogBox()].filter(Boolean); try { pts = planAll([W.x, W.z], pts); } finally { DYN = []; }
   for (const [x, z] of pts) {
     const x0 = W.x, z0 = W.z, d = Math.hypot(x - x0, z - z0); if (d < .02) continue;
     W.yawT = Math.atan2(x - x0, z - z0);
@@ -906,6 +908,7 @@ function pick(x, y) {
   ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
   { const vis = holos.filter(h => h && h.root.visible); const hh = vis.length && ray.intersectObjects(vis.map(h => h.hit), true).find(x => x.object.type !== 'Points');
     if (hh) { const h = vis.find(v => { for (let o = hh.object; o; o = o.parent) if (o === v.hit) return true; return false; }); if (h) { h.perform(); const k = holos.indexOf(h), pz = ideasFor(A.GOALS[k], A.GOALS).persona; A.toast(`✨ 2027년의 나 · ${pz.name}`); A.haptic(10); return; } } }
+  if (dog.root.visible && ray.intersectObject(dog.root, true)[0]) { dogPet(); return; }
   if (ray.intersectObjects([phone, handset], true)[0]) { if (!calling && !busy && W.state === 'sit') startCall(); else if (!calling) say('지금은 바빠요! 📵', 1.2); return; }
   { const bi = BOOKS.findIndex(B => ray.intersectObject(B.g, true)[0]); if (bi >= 0) { pickBook(bi); return; } }
   for (const [g2, kind] of [[coolerG, 'cooler'], [vendG, 'vend'], [coffeeG, 'coffee'], [sodaG, 'soda']]) if (ray.intersectObject(g2, true)[0]) { errand(kind).then(ok => { if (!ok) say('지금은 못 가요! 😵', 1.2); }); return; }
@@ -1295,7 +1298,7 @@ function frame(now) {
     w.grp.scale.y = 1 - w.cut * .92; w.board.visible = w.frame.visible = w.cut < .5; for (const u of w.ups) u.visible = w.cut < .5;
     if (w.flash > 0) { w.flash -= dt * .8; w.board.material.emissiveIntensity = .12 + Math.max(0, w.flash) * .5; } });
   pillars.forEach((p, i) => { const a = walls[(i + 7) % 8], b = walls[i]; const s = 1 - Math.max(a.cut, b.cut) * .92; p.scale.y = s; p.position.y = H * s / 2; });
-  holoTick(dt, t); word.tick(dt, t); ONE.tick(dt, t); themeTick(dt, t); phoneTick(dt, t); breakTick(dt, t); decorTick(dt, t); officeTick(dt, t);
+  holoTick(dt, t); word.tick(dt, t); ONE.tick(dt, t); dogTick(dt, t); themeTick(dt, t); phoneTick(dt, t); breakTick(dt, t); decorTick(dt, t); officeTick(dt, t);
   renderer.render(scene, camera);
   // DOM layer: wall labels, speech bubbles
   walls.forEach(w => { const d = dirOf(w.k); tmp.set(d.x * (AP - .25), H + .35 - (w.cut * 3), d.z * (AP - .25)); const q = proj(tmp);
@@ -2775,7 +2778,7 @@ const I_TSEAT = [-.36, -2.7];
 const dChair2 = new THREE.Group(); scene.add(dChair2); dChair2.position.set(I_TSEAT[0] + .12, 0, I_TSEAT[1]); dChair2.rotation.y = Math.PI / 2;
 { const cm = M(0x0f766e, { roughness: .6 }); mesh(new THREE.BoxGeometry(.46, .05, .44), cm, dChair2, 0, .47, 0); mesh(new THREE.BoxGeometry(.44, .45, .05), cm, dChair2, 0, .75, .21);
   for (const [x, z] of [[-.19, -.18], [.19, -.18], [-.19, .18], [.19, .18]]) mesh(new THREE.CylinderGeometry(.018, .018, .46, 8), metal, dChair2, x, .23, z); }
-async function walkI(pts) { intern.state = 'stand'; intern.walking = true; refreshObst(); DYN = workerBox(); try { pts = planAll([intern.x, intern.z], pts); } finally { DYN = null; }
+async function walkI(pts) { intern.state = 'stand'; intern.walking = true; refreshObst(); DYN = [workerBox(), dogBox()].filter(Boolean); try { pts = planAll([intern.x, intern.z], pts); } finally { DYN = []; }
   for (const [x, z] of pts) { const x0 = intern.x, z0 = intern.z, d = Math.hypot(x - x0, z - z0); if (d < .02) continue; intern.yawT = Math.atan2(x - x0, z - z0);
     await step(d / (intern.run ? 3.3 : 1.6), (k, dt) => { intern.x = lerp(x0, x, k); intern.z = lerp(z0, z, k); intern.ph += (dt || .016) * (intern.run ? 16 : 9) * SPEED; }); }
   intern.walking = false; }
@@ -2965,6 +2968,201 @@ async function crateRun() {
     }
   } finally { crate.busy = false; }
 }
+/* ---------- 🐕 golden retriever: own bed, roams, runs, barks, scratches the vending machines, peeks into the tomato crate, begs at meals ----------
+   solid against furniture (planner with a dog-sized pad) and against people (they are boxes in its plan, it waits/yields at runtime, and people plan around it) */
+const BED = [-1.6, 3.1];
+const dog = (() => {
+  const fur = M(0xd4953f, { roughness: .92 }), light = M(0xeac48a, { roughness: .95 }), darkF = M(0xb8772e, { roughness: .92 }), blk = M(0x111111, { roughness: .3 }), pink = M(0xe56b7a, { roughness: .6 });
+  const root = new THREE.Group(); scene.add(root);
+  const hipG = new THREE.Group(); root.add(hipG); hipG.position.set(0, .42, -.2);
+  const spine = new THREE.Group(); hipG.add(spine);
+  const cap = (r, l, mat, par, x, y, z, rx = 0) => { const m = mesh(new THREE.CapsuleGeometry(r, l, 6, 12), mat, par, x, y, z); m.rotation.x = rx; return m; };
+  cap(.15, .36, fur, spine, 0, .05, .2, Math.PI / 2).scale.x = .88;            // torso
+  mesh(new THREE.SphereGeometry(.14, 16, 12), light, spine, 0, .02, .36).scale.set(.85, 1, .9); // chest fluff
+  cap(.06, .2, light, spine, 0, -.07, .18, Math.PI / 2).scale.x = .9;        // belly feathering
+  cap(.085, .14, fur, spine, 0, .15, .43, -.75);                             // neck
+  const head = new THREE.Group(); spine.add(head); head.position.set(0, .25, .5);
+  mesh(new THREE.SphereGeometry(.115, 18, 14), fur, head, 0, 0, 0).scale.set(.95, 1, 1.05);
+  cap(.055, .08, light, head, 0, -.035, .12, Math.PI / 2);                   // muzzle
+  mesh(new THREE.SphereGeometry(.026, 10, 8), blk, head, 0, -.012, .205);    // nose
+  const jaw = new THREE.Group(); head.add(jaw); jaw.position.set(0, -.07, .06);
+  mesh(new THREE.BoxGeometry(.07, .022, .1), light, jaw, 0, 0, .05);
+  const tongue = mesh(new THREE.BoxGeometry(.04, .008, .07), pink, jaw, 0, .012, .07, false);
+  const eyes = [-1, 1].map(s => mesh(new THREE.SphereGeometry(.017, 10, 8), blk, head, s * .05, .04, .088, false));
+  const ears = [-1, 1].map(s => { const e = new THREE.Group(); head.add(e); e.position.set(s * .095, .06, -.005); const m = mesh(new THREE.SphereGeometry(.07, 12, 10), darkF, e, s * .018, -.075, 0); m.scale.set(.35, 1, .72); e.rotation.z = s * .22; return e; });
+  const leg = (par, x, y, z, thick) => { const g = new THREE.Group(); par.add(g); g.position.set(x, y, z);
+    cap(thick, .12, fur, g, 0, -.1, 0); const k = new THREE.Group(); g.add(k); k.position.y = -.21;
+    cap(.036, .13, fur, k, 0, -.09, 0); mesh(new THREE.SphereGeometry(.044, 10, 8), light, k, 0, -.185, .02).scale.set(1, .6, 1.3); return { g, k }; };
+  const FL = [leg(spine, -.085, 0, .4, .046), leg(spine, .085, 0, .4, .046)], BL = [leg(hipG, -.085, 0, 0, .062), leg(hipG, .085, 0, 0, .062)];
+  const tail = []; { let par = hipG, pz = -.06; for (let i = 0; i < 4; i++) { const g = new THREE.Group(); par.add(g); g.position.set(0, i ? 0 : .07, pz); cap(.034 - i * .006, .09, i ? light : fur, g, 0, 0, -.06, Math.PI / 2); tail.push(g); par = g; pz = -.12; } }
+  const collar = mesh(new THREE.TorusGeometry(.08, .014, 6, 18), M(0xdc2626, { roughness: .5 }), spine, 0, .13, .45, false); collar.rotation.x = Math.PI / 2 - .75;
+  mesh(new THREE.CylinderGeometry(.018, .018, .006, 10), M(0xfacc15, { metalness: .8, roughness: .3 }), spine, 0, .07, .5, false).rotation.x = Math.PI / 2 - .3;
+  // bed: round cushion with a soft rim, a bone toy and a water bowl
+  const bedG = new THREE.Group(); scene.add(bedG); bedG.position.set(BED[0], 0, BED[1]); bedG.userData.solid = true;
+  const rim = mesh(new THREE.TorusGeometry(.44, .11, 10, 28), M(0x9a3412, { roughness: 1 }), bedG, 0, .1, 0); rim.rotation.x = Math.PI / 2; rim.scale.z = .9;
+  mesh(new THREE.CylinderGeometry(.47, .49, .07, 28), M(0x7c2d12, { roughness: 1 }), bedG, 0, .035, 0);
+  mesh(new THREE.CylinderGeometry(.38, .38, .05, 28), new THREE.MeshStandardMaterial({ roughness: 1, map: canvasTex(128, 128, (x, w, h) => { x.fillStyle = '#fde68a'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(180,83,9,.35)';
+    for (const [px, py] of [[40, 40], [86, 70], [46, 92]]) { x.beginPath(); x.arc(px, py, 9, 0, Math.PI * 2); x.fill(); for (let i = 0; i < 4; i++) { x.beginPath(); x.arc(px - 10 + i * 7, py - 12 - (i % 3 ? 2 : 0), 3.5, 0, Math.PI * 2); x.fill(); } } }) }), bedG, 0, .075, 0);
+  const bone = new THREE.Group(); bedG.add(bone); bone.position.set(.62, .02, -.25); bone.rotation.y = .7; const bm = M(0xf5f5f4, { roughness: .6 });
+  mesh(new THREE.CylinderGeometry(.015, .015, .14, 8), bm, bone, 0, 0, 0, false).rotation.z = Math.PI / 2; for (const sx of [-1, 1]) for (const sz of [-1, 1]) mesh(new THREE.SphereGeometry(.022, 8, 6), bm, bone, sx * .07, 0, sz * .016, false);
+  const bowl = mesh(new THREE.CylinderGeometry(.11, .085, .06, 18, 1, true), M(0x94a3b8, { metalness: .8, roughness: .25, side: THREE.DoubleSide }), bedG, -.62, .03, -.2, false);
+  mesh(new THREE.CircleGeometry(.1, 18), M(0x7dd3fc, { roughness: .1, transparent: true, opacity: .8 }), bedG, -.62, .045, -.2, false).rotation.x = -Math.PI / 2;
+  const S0 = { hipY: .42, pitch: 0, fl: 0, bl: 0, fk: 0, bk: 0, hp: 0, hy: 0, tailUp: -.35, jaw: 0, y: 0, roll: 0 };
+  return { root, hipG, spine, head, jaw, tongue, eyes, ears, FL, BL, tail, bedG, bowl, cur: { ...S0 }, S0,
+    x: BED[0], z: BED[1], yaw: .6, yawT: .6, pose: 'lie', path: null, speed: 1, run: false, ph: 0, moving: false, waitT: 0, wag: 1, scratch: false, bark: 0, sayT: 0, look: null, sleep: false, beg: null, mode: 'bed', y: 0, inBed: true };
+})();
+const bDog = document.createElement('div'); bDog.className = 'bub'; bDog.id = 'bDog'; bWork.parentNode.appendChild(bDog);
+function sayD(t, d = 1.4) { dog.sayT = d; bDog.textContent = '🐕 ' + t; }
+function woof(delay = 0, big = 1) { if (!alarmOn()) return; const c = actx(); if (!c) return; const t = c.currentTime + delay, o = c.createOscillator(), o2 = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain();
+  o.type = 'sawtooth'; o2.type = 'square'; o.frequency.setValueAtTime(560 * big, t); o.frequency.exponentialRampToValueAtTime(190, t + .14); o2.frequency.setValueAtTime(280 * big, t); o2.frequency.exponentialRampToValueAtTime(120, t + .14);
+  f.type = 'bandpass'; f.frequency.value = 850; f.Q.value = 1.1; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.16, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + .17);
+  o.connect(f); o2.connect(f); f.connect(g); g.connect(c.destination); o.start(t); o2.start(t); o.stop(t + .2); o2.stop(t + .2); noise(.06, 1800, 600, .05, delay); }
+function whine(delay = 0) { if (!alarmOn()) return; const c = actx(); if (!c) return; const t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain(); o.type = 'sine';
+  o.frequency.setValueAtTime(850, t); o.frequency.linearRampToValueAtTime(1350, t + .25); o.frequency.linearRampToValueAtTime(950, t + .55); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.035, t + .06); g.gain.exponentialRampToValueAtTime(.0001, t + .6);
+  o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + .65); }
+function dogBox() { try { return dog.root.visible ? personBox(dog.x, dog.z, .36) : null; } catch (e) { return null; } }
+const people = () => { const L = []; if (!W.out) L.push([W.x, W.z, W.walking]); try { if (intern.here && !intern.gone && !intern.out) L.push([intern.x, intern.z, intern.walking]); } catch (e) { } return L; };
+// furniture only, dog-sized pad: used for the runtime checks (yielding, sliding)
+const dogSolid = (x, z) => OBST.some(o => x > o[0] - .3 && x < o[1] + .3 && z > o[2] - .3 && z < o[3] + .3) || Math.hypot(x, z) > AP - .9;
+function dogPlan(to) {
+  const P0 = PAD; PAD = .42; refreshObst(); DYN = [workerBox(), internBox()].filter(Boolean);
+  try { return plan([dog.x, dog.z], to); } finally { PAD = P0; DYN = []; }
+}
+function dogGo(to, run = false) {
+  return new Promise(res => { dog.inBed = false; dog.run = run; dog.target = to; dog.path = dogPlan(to); dog.replan = 0; dog.waitT = 0; dog.res = res; dog.pose = 'walk'; });
+}
+const dogArrive = () => { const r = dog.res; dog.res = null; dog.path = null; dog.moving = false; if (r) r(); };
+function dogFree() { // a random open spot in the room
+  for (let i = 0; i < 40; i++) { const a = Math.random() * Math.PI * 2, r = 1.2 + Math.random() * 4.6, p = [Math.sin(a) * r, Math.cos(a) * r];
+    const P0 = PAD; PAD = .42; const ok = !blockedAt(p[0], p[1]); PAD = P0; if (ok && Math.hypot(p[0] - dog.x, p[1] - dog.z) > 1.2) return p; }
+  return [BED[0] + .9, BED[1] - .9];
+}
+const faceTo = (x, z) => { dog.yawT = Math.atan2(x - dog.x, z - dog.z); };
+const dogDine = () => { const L = [];
+  if (!W.out && W.state === 'sit' && Math.hypot(W.x - TABLE_SEAT[0], W.z - TABLE_SEAT[1]) < .45) L.push(['W', W.x, W.z]);
+  try { if (intern.atTable && !intern.out) L.push(['I', intern.x, intern.z]); } catch (e) { } return L; };
+const dogStop = () => nightPhase() === 'sleep' || !!pomoEnd;
+// sleeps in slices so meals/night interrupt quickly
+async function dogWait(s, until) { for (let k = 0; k < s; k += .5) { await wait(.5); if (until && until()) return true; } return false; }
+async function dogBed(minS, maxS) {
+  if (Math.hypot(dog.x - BED[0], dog.z - BED[1]) > .15) await dogGo(BED);
+  dog.inBed = true; dog.yawT = .6 + Math.random() * .6; dog.pose = 'lie'; dog.wag = .2;
+  const dur = minS + Math.random() * (maxS - minS); let t0 = 0;
+  while (t0 < dur || dogStop()) { await wait(1); t0 += 1; dog.sleep = t0 > 6 && (dogStop() || Math.random() < .6 ? true : dog.sleep);
+    if (!dogStop() && dogDine().length && t0 > 3) break; if (t0 > 600 && !dogStop()) break; }
+  dog.sleep = false; dog.pose = 'stand'; dog.wag = 1; await wait(.6);
+}
+async function dogBeg() {
+  const L = dogDine(); if (!L.length) return; const [who, px, pz] = L[Math.floor(Math.random() * L.length)];
+  // a spot beside the diner, on the open side, facing them
+  const dx = px - TABLE[0], dz = pz - TABLE[1], n = Math.hypot(dx, dz) || 1, ux = dx / n, uz = dz / n;
+  const cands = [[px + uz * .62 + ux * .12, pz - ux * .62 + uz * .12], [px - uz * .62 + ux * .12, pz + ux * .62 + uz * .12]];
+  const spot = cands.find(c => !dogSolid(c[0], c[1])) || cands[0];
+  sayD(['킁킁… 냄새 좋다 🍱', '(꼬리 살랑살랑)', '저 여기 있어요… 👀'][Math.floor(Math.random() * 3)], 1.6);
+  await dogGo(spot); faceTo(px, pz); dog.pose = 'beg'; dog.look = who; dog.wag = 1.3;
+  for (let s = 0; s < 240 && dogDine().some(d => d[0] === who) && !dogStop(); s += 1) {
+    await wait(1); faceTo(who === 'W' ? W.x : intern.x, who === 'W' ? W.z : intern.z);
+    if (Math.random() < .12) { whine(); sayD(['낑… 🥺', '한 입만요… 🥺', '(초롱초롱 👀)', '(침 꼴깍)'][Math.floor(Math.random() * 4)], 1.6); dog.paw = 1.2; }
+    if (Math.random() < .04 && who === 'W' && calm() && Math.random() < .5) say(['안 돼, 이건 사람 밥이야 😅', '그 눈빛 반칙이다…', '아까 사료 먹었잖아 🐶'][Math.floor(Math.random() * 3)], 2);
+  }
+  dog.look = null; dog.pose = 'stand'; dog.wag = 1;
+}
+async function dogVend() {
+  const m = Math.random() < .5 ? vendG : sodaG; const mz = m.position.z;
+  sayD(['간식 냄새…! 🍪', '킁킁킁 🐽'][Math.floor(Math.random() * 2)], 1.2);
+  await dogGo([-2.74, mz + (Math.random() - .5) * .2]); faceTo(-3.6, dog.z); await wait(.4);
+  dog.pose = 'rear'; dog.rearH = .62; dog.scratch = true; dog.wag = 1.5;
+  for (let i = 0; i < 6; i++) { await wait(.55); if (alarmOn()) noise(.07, 2600, 1400, .03); if (i === 2) { whine(); sayD(['멍! 이거 열어줘!', '낑낑… 간식…', '(박박박)'][Math.floor(Math.random() * 3)], 1.4); } }
+  dog.scratch = false; dog.pose = 'stand'; await wait(.4);
+  if (!W.out && W.state === 'sit' && calm() && Math.random() < .5) say(['야, 자판기 긁지 마~ 🐶', '거기 네 간식 없어 😂'][Math.floor(Math.random() * 2)], 1.8);
+}
+async function dogCrate() {
+  const cx = CRATE_AT[0], cz = CRATE_AT[1];
+  await dogGo([cx + (Math.random() - .5) * .3, cz + .29 + .5]); faceTo(cx, cz - 1); await wait(.3);
+  dog.pose = 'rear'; dog.rearH = .46; dog.peek = true; dog.wag = 1.4; sayD(['토마토다…! 🍅', '(킁킁) 이건 뭐지? 🍅', '몇 개야 이거… 👀'][Math.floor(Math.random() * 3)], 1.6);
+  await wait(2.6); dog.peek = false; dog.pose = 'stand'; await wait(.4);
+}
+async function dogRoam() { const n = 1 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < n; i++) { await dogGo(dogFree()); dog.pose = 'sniff'; if (await dogWait(1.5 + Math.random() * 2, () => dogDine().length || dogStop())) break; dog.pose = 'stand';
+    if (Math.random() < .25) await dogBark(); } }
+async function dogZoom() { sayD(['우다다다!! 💨', '신난다!!! 🐕💨'][Math.floor(Math.random() * 2)], 1.4); for (let i = 0; i < 3 + Math.floor(Math.random() * 3); i++) await dogGo(dogFree(), true); dog.pose = 'stand'; dog.wag = 2; await wait(.8); }
+async function dogBark() { dog.pose = 'bark'; const n = 2 + Math.floor(Math.random() * 2); sayD(Array(n).fill('멍!').join(' '), 1.3);
+  for (let i = 0; i < n; i++) { dog.bark = .22; woof(0, .9 + Math.random() * .2); await wait(.33); } dog.pose = 'stand'; await wait(.3);
+  if (Math.random() < .35) { if (calm() && !W.out) say(['쉿— 조용! 🤫', '누가 왔나?', '괜찮아 괜찮아 😅'][Math.floor(Math.random() * 3)], 1.5); else if (internFree()) sayI('멍멍이 귀여워 🥰', 1.5); } }
+async function dogLife() {
+  for (;;) {
+    try {
+      if (dog.hold) { await wait(.5); continue; }
+      if (dogStop()) { await dogBed(20, 30); continue; }
+      if (dogDine().length && Math.random() < .9) { await dogBeg(); await wait(1); continue; }
+      const r = Math.random();
+      if (r < .22) await dogBed(12, 35);
+      else if (r < .5) await dogRoam();
+      else if (r < .6) await dogZoom();
+      else if (r < .72) await dogVend();
+      else if (r < .84) await dogCrate();
+      else await dogBark();
+      await wait(.5);
+    } catch (e) { console.error(e); dog.path = null; dog.res = null; await wait(2); }
+  }
+}
+function dogPet() { dog.wag = 2.2; dog.pet = 1.2; dog.bark = .22; woof(0, 1.1); sayD(['멍! 🐾', '(꼬리 프로펠러)', '헥헥 😛 쓰다듬어 줘서 고마워요!'][Math.floor(Math.random() * 3)], 1.6); A.haptic(10); }
+// movement + animation
+const _dv = new THREE.Vector3();
+function dogTick(dt, t) {
+  const D = dog;
+  // follow the path; hold (then replan) if a person is in the way, never step into furniture
+  if (D.path && D.path.length) {
+    const [tx, tz] = D.path[0], dx = tx - D.x, dz = tz - D.z, d = Math.hypot(dx, dz), sp = (D.run ? 3.0 : 1.05) * SPEED;
+    if (d < .03) { D.path.shift(); if (!D.path.length) dogArrive(); }
+    else { const s = Math.min(d, sp * dt), nx = D.x + dx / d * s, nz = D.z + dz / d * s;
+      const blockP = people().some(([px, pz, wk]) => Math.hypot(nx - px, nz - pz) < (wk ? .62 : .48) && Math.hypot(nx - px, nz - pz) < Math.hypot(D.x - px, D.z - pz));
+      D.yawT = Math.atan2(dx, dz);
+      if (blockP) { D.moving = false; D.waitT += dt; if (D.waitT > 1.2) { D.waitT = 0; D.replan++; if (D.replan > 4) dogArrive(); else D.path = dogPlan(D.target); } }
+      else { D.moving = true; D.waitT = 0; D.x = nx; D.z = nz; D.ph += dt * (D.run ? 15 : 8.5) * SPEED; } }
+  } else D.moving = false;
+  // yield: a walking person coming close pushes the dog aside (never into furniture)
+  if (!D.moving) for (const [px, pz, walking] of people()) { const d = Math.hypot(D.x - px, D.z - pz); if (walking && d < .66 && !D.inBed) { const ux = (D.x - px) / (d || 1), uz = (D.z - pz) / (d || 1), nx = D.x + ux * dt * 2.2, nz = D.z + uz * dt * 2.2;
+    if (!dogSolid(nx, nz)) { D.x = nx; D.z = nz; D.ph += dt * 9; D.moving = true; } else { const tx = D.x - uz * dt * 2.2, tz = D.z + ux * dt * 2.2; if (!dogSolid(tx, tz)) { D.x = tx; D.z = tz; D.moving = true; } } } }
+  let dy = D.yawT - D.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); D.yaw += dy * Math.min(1, dt * (D.run ? 10 : 6));
+  const inBed = D.inBed && Math.hypot(D.x - BED[0], D.z - BED[1]) < .3;
+  D.root.position.set(D.x, lerp(D.root.position.y, inBed ? .085 : 0, Math.min(1, dt * 6)), D.z); D.root.rotation.y = D.yaw;
+  // pose targets
+  const walking = D.moving, P = { ...D.S0 }, run = D.run && walking;
+  const pose = walking ? 'walk' : D.pose;
+  if (pose === 'sit' || pose === 'beg') Object.assign(P, { hipY: .2, pitch: -.55, bl: -.9, bk: 1.9, fl: .55, hp: -.45, tailUp: .25 });
+  else if (pose === 'lie') Object.assign(P, { hipY: .16, pitch: .02, fl: -1.2, fk: 0, bl: -1.3, bk: 2.4, hp: D.sleep ? .42 : .15, tailUp: .5 });
+  else if (pose === 'rear') { const p = D.rearH > .55 ? -1.0 : -.6; Object.assign(P, { hipY: .4, pitch: p, bl: .12, bk: -.05, fl: D.rearH > .55 ? -.42 : -.6, fk: .15, hp: D.peek ? .75 : -.15, tailUp: -.5 }); }
+  else if (pose === 'sniff') Object.assign(P, { hp: .75, hy: Math.sin(t * 2.3) * .35, pitch: .06 });
+  else if (pose === 'bark') Object.assign(P, { hp: -.3, pitch: -.05 - D.bark * .5, tailUp: -.7 });
+  const k = 1 - Math.exp(-dt * 7);
+  for (const key in P) D.cur[key] = lerp(D.cur[key], P[key], k);
+  const C = D.cur;
+  D.hipG.position.y = C.hipY + (walking ? Math.abs(Math.sin(D.ph)) * (run ? .05 : .015) : 0); D.spine.rotation.x = C.pitch + (run ? Math.sin(D.ph * 2) * .06 : 0);
+  // legs: diagonal trot while moving, scratching paws on the machine, a begging paw now and then
+  const A1 = run ? .75 : .42, sw = walking ? Math.sin(D.ph) : 0;
+  D.FL.forEach((L, i) => { const s = i ? -sw : sw; let a = C.fl - s * A1, kn = walking ? Math.max(0, s) * (run ? 1.0 : .6) : C.fk;
+    if (D.scratch && D.pose === 'rear') { const sc = Math.sin(t * 13 + i * Math.PI); a += sc * .3; kn = .35 + Math.max(0, sc) * .6; }
+    if (D.pose === 'beg' && !walking && i === 1 && D.paw > 0) { a = -.9; kn = .9; }
+    L.g.rotation.x = a; L.k.rotation.x = kn; });
+  D.BL.forEach((L, i) => { const s = i ? sw : -sw; L.g.rotation.x = C.bl - s * A1; L.k.rotation.x = walking ? -Math.max(0, -s) * (run ? .9 : .5) + C.bk : C.bk; });
+  if (D.paw > 0) D.paw -= dt;
+  // head: look at the diner while begging, ears flop with motion, panting tongue, bark jaw
+  let hy = C.hy; if (D.look && D.pose === 'beg') { const px = D.look === 'W' ? W.x : intern.x, pz = D.look === 'W' ? W.z : intern.z; let a = Math.atan2(px - D.x, pz - D.z) - D.yaw; hy = clamp(Math.atan2(Math.sin(a), Math.cos(a)), -.9, .9); }
+  D.head.rotation.set(C.hp + (D.pose === 'beg' ? Math.sin(t * 1.3) * .06 : 0), hy, D.pose === 'beg' ? Math.sin(t * .9) * .18 : 0);
+  D.ears.forEach((e, i) => { e.rotation.x = (walking ? Math.sin(D.ph * 2 + i) * (run ? .45 : .18) : 0) + (run ? .5 : 0); });
+  if (D.bark > 0) D.bark -= dt;
+  const pant = !D.sleep && (run || D.pose === 'beg' || D.wag > 1.2);
+  D.jaw.rotation.x = D.bark > 0 ? .55 : pant ? .22 + Math.sin(t * 9) * .08 : 0; D.tongue.visible = pant || D.bark > 0;
+  D.eyes.forEach(e => e.scale.y = D.sleep ? .15 : (Math.sin(t * .7 + 1) > .985 ? .15 : 1));
+  // tail
+  const wagA = D.sleep ? 0 : Math.min(1, D.wag) * (D.pose === 'beg' ? .55 : .7), wagF = 7 + D.wag * 4;
+  D.tail.forEach((g, i) => { g.rotation.y = Math.sin(t * wagF - i * .6) * wagA * (i ? .6 : 1); g.rotation.x = i ? .22 : C.tailUp; });
+  if (D.pet > 0) D.pet -= dt; if (D.wag > 1) D.wag = Math.max(1, D.wag - dt * .25);
+  // bubble
+  if (D.sayT > 0) { D.sayT -= dt * SPEED; D.head.getWorldPosition(_dv); _dv.y += .45; placeEl(bDog, proj(_dv), Math.min(1, D.sayT * 3)); } else bDog.style.opacity = 0;
+}
+setTimeout(() => dogLife(), 6000);
 async function internErrand(kind) {
   if (intern.errand || intern.where !== 'desk' || inter.on || intern.gone) return false;
   intern.errand = kind; intern.where = 'away'; intern.pose = null; intern.act = 'listen'; drawLaptop('off');
@@ -3234,4 +3432,4 @@ cam.r = 40; cam.tr = 26; cam.ph = .5;
 resize(); cam.tr = overR(); sync(); drawMenu();
 requestAnimationFrame(frame);
 window.__orbitReady = true; document.body.classList.add('orbit-ready');
-window.ROOM = { obst: () => (refreshObst(), OBST), one: () => ONE, tomato() { const d = A.today(); A.S.pomo = A.S.pomo || {}; A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save(); crateRun(); return crate.shown; }, get crate() { return [crate.shown, pomoTotal(), crate.busy, intern.errand]; }, errand, get word() { return word.text; }, holo(k) { holos.forEach((h, i) => (k == null || i === k) && h && h.perform()); }, get ikdbg() { const m = new THREE.Vector3(), h = new THREE.Vector3(), top = new THREE.Vector3(0, iIK.h, 0); I.mouth.getWorldPosition(m); I.R.hand.getWorldPosition(h); if (iIK.item) iIK.item.localToWorld(top); return { k: +iIK.k.toFixed(2), mode: iIK.mode, rimToMouth: +top.distanceTo(m).toFixed(3), handToTarget: +h.distanceTo(iIK.target).toFixed(3), sol: iIK.sol.map(v => +v.toFixed(2)), mouth: m.toArray().map(v => +v.toFixed(2)), hand: h.toArray().map(v => +v.toFixed(2)) }; }, idrink(table) { if (table) { iCup.visible = true; iCup.position.set(INT_SEAT[0] + .17, .745 + .0375, .52); iCup.rotation.set(0, 0, 0); return iDrink(iCup, .0375, true); } heldI = can2; can2.visible = true; intern.pose = 'can'; return iDrink(can2, .06, false); }, get iobj() { return intern; }, get dq() { return { q: queue.length, busy, tubeBusy, wDel, iDel, pumping, away, calling, pomoScene, introOn, panicOn, inBag: night.inBag, iw: intern.where, ihere: intern.here, W: W.state }; }, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), set pomoLeft(ms) { pomoEnd = Date.now() + ms; pomoHalf = true; }, snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
+window.ROOM = { dog: () => dog, dogDo: k => ({ beg: dogBeg, vend: dogVend, crate: dogCrate, roam: dogRoam, zoom: dogZoom, bark: dogBark })[k](), obst: () => (refreshObst(), OBST), one: () => ONE, tomato() { const d = A.today(); A.S.pomo = A.S.pomo || {}; A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save(); crateRun(); return crate.shown; }, get crate() { return [crate.shown, pomoTotal(), crate.busy, intern.errand]; }, errand, get word() { return word.text; }, holo(k) { holos.forEach((h, i) => (k == null || i === k) && h && h.perform()); }, get ikdbg() { const m = new THREE.Vector3(), h = new THREE.Vector3(), top = new THREE.Vector3(0, iIK.h, 0); I.mouth.getWorldPosition(m); I.R.hand.getWorldPosition(h); if (iIK.item) iIK.item.localToWorld(top); return { k: +iIK.k.toFixed(2), mode: iIK.mode, rimToMouth: +top.distanceTo(m).toFixed(3), handToTarget: +h.distanceTo(iIK.target).toFixed(3), sol: iIK.sol.map(v => +v.toFixed(2)), mouth: m.toArray().map(v => +v.toFixed(2)), hand: h.toArray().map(v => +v.toFixed(2)) }; }, idrink(table) { if (table) { iCup.visible = true; iCup.position.set(INT_SEAT[0] + .17, .745 + .0375, .52); iCup.rotation.set(0, 0, 0); return iDrink(iCup, .0375, true); } heldI = can2; can2.visible = true; intern.pose = 'can'; return iDrink(can2, .06, false); }, get iobj() { return intern; }, get dq() { return { q: queue.length, busy, tubeBusy, wDel, iDel, pumping, away, calling, pomoScene, introOn, panicOn, inBag: night.inBag, iw: intern.where, ihere: intern.here, W: W.state }; }, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), set pomoLeft(ms) { pomoEnd = Date.now() + ms; pomoHalf = true; }, snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
