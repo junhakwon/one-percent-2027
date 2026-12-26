@@ -1580,7 +1580,10 @@ const DECOR = {
       const l = mesh(new THREE.SphereGeometry(.15, 12, 8), lf, g, Math.sin(a) * .22, .8 + (i % 3) * .14, Math.cos(a) * .22); l.scale.set(1, .25, .7); l.rotation.set(Math.cos(a) * .6, a, -Math.sin(a) * .6); } return g; },
   poster() { const g = spot(315, 3.6), wd = M(0x92400e);
     for (const [x, rz] of [[-.28, -.12], [.28, .12]]) { const l = mesh(new THREE.BoxGeometry(.04, 1.6, .04), wd, g, x, .8, 0); l.rotation.z = rz; }
-    const b = mesh(new THREE.BoxGeometry(.04, 1.5, .04), wd, g, 0, .74, -.3); b.rotation.x = -.22;
+    // back leg: foot behind, top leaning forward onto the hinge at the top of the front legs
+    const b = mesh(new THREE.BoxGeometry(.04, 1.6, .04), wd, g, 0, .79, -.17); b.rotation.x = .2;
+    mesh(new THREE.BoxGeometry(.44, .05, .06), wd, g, 0, 1.56, -.01); // top crossbar + hinge
+    mesh(new THREE.BoxGeometry(.78, .035, .09), wd, g, 0, .62, .03); mesh(new THREE.BoxGeometry(.78, .04, .012), wd, g, 0, .655, .075); // ledge the poster stands on
     mesh(new THREE.PlaneGeometry(.72, .96), new THREE.MeshStandardMaterial({ roughness: .8, map: canvasTex(360, 480, (x, w, h) => { const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#1e3a8a'); gr.addColorStop(1, '#f59e0b'); x.fillStyle = gr; x.fillRect(0, 0, w, h);
       x.fillStyle = '#0f172a'; x.beginPath(); x.moveTo(0, h * .78); x.lineTo(w * .45, h * .38); x.lineTo(w * .62, h * .55); x.lineTo(w * .8, h * .42); x.lineTo(w, h * .62); x.lineTo(w, h); x.lineTo(0, h); x.fill();
       x.fillStyle = '#ef4444'; x.fillRect(w * .45 - 2, h * .26, 4, h * .13); x.beginPath(); x.moveTo(w * .45 + 2, h * .26); x.lineTo(w * .45 + 40, h * .29); x.lineTo(w * .45 + 2, h * .32); x.fill();
