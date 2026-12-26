@@ -1878,14 +1878,14 @@ async function pomoBegin() {
   pomoScene = false;
 }
 function pomoDone() {
-  if (Date.now() - pomoEnd > 90e3) { pomoEnd = 0; localStorage.removeItem('onepct.pomo'); pomoDraw(); const d = A.today(); A.S.pomo = A.S.pomo || {}; A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save(); closePomo(); A.toast('🍅 지난번 뽀모도로도 완료로 세어 뒀어요'); return; }
+  if (Date.now() - pomoEnd > 90e3) { pomoEnd = 0; localStorage.removeItem('onepct.pomo'); pomoDraw(); const d = A.today(); A.S.pomo = A.S.pomo || {}; A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save(); closePomo(); A.toast('🍅 지난번 뽀모도로도 완료로 세어 뒀어요'); crateRun(); return; }
   pomoEnd = 0; localStorage.removeItem('onepct.pomo'); pomoDraw();
   const d = A.today(); A.S.pomo = A.S.pomo || {}; const n = A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save();
   if (alarmOn()) [0, .18, .36, .6].forEach((t, i) => beep([1047, 1319, 1568, 2093][i], .2, .05, 'sine', t));
   A.toast(`🍅 5분 완료! 오늘 ${n}번째 뽀모도로 🎉`); A.haptic(30);
   const ov = $('.pomov'); if (ov) { ov.classList.add('done'); ov.querySelector('#swT').textContent = '완료!'; ov.querySelector('#swH').setAttribute('transform', 'rotate(360 100 128)'); ov.querySelector('.pl').textContent = `🎉 해냈어요! 오늘 ${n}번째 뽀모도로`; const pb = ov.querySelector('.pb'); pb.innerHTML = '<button class="mini again">🔁 5분 더</button><button class="mini log">📜 한 일 기록</button><button class="stop">닫기</button>';
     pb.querySelector('.again').onclick = () => { ov.remove(); openPomo(true); }; pb.querySelector('.log').onclick = () => { closePomo(); setTimeout(() => openScroll(), 300); }; pb.querySelector('.stop').onclick = () => closePomo(); }
-  hud();
+  hud(); setTimeout(crateRun, 2500);
   if (calm()) { say(n === 1 ? '5분 완료!! 시작이 반이에요 🎉' : `벌써 ${n}번째! 오늘 집중력 미쳤다 🔥`, 2.6);
     if (W.state === 'sit' || W.state === 'stand') { W.arms = 'cheer'; setTimeout(() => { if (W.arms === 'cheer') W.arms = null; }, 1800); } }
   if (internFree()) setTimeout(() => sayI('짝짝짝 👏 해냈다!', 1.6), 900);
@@ -2782,6 +2782,72 @@ const ERR = {
   vend: { at: VEND_AT, item: iSnack, pose: 'snack', go: '과자 타임 🍪', get: '앗 두 개 나왔다!! 럭키 🍀', tbl: ['(바삭바삭) 🍪', '이 맛에 회사 다니지 😋', '선배님한테는 비밀… 🤫'] },
   soda: { at: SODA_AT, item: can2, pose: 'drink', go: '탄산 충전하러 🥤', get: '치익— 🥤', tbl: ['크으~ 🥤', '(트림 참는 중) 😳', '역시 탄산이 최고야'] },
 };
+/* ---------- tomato crate behind the intern: one tomato per finished pomodoro, counter on the side ---------- */
+const CRATE_AT = [3.4, 1.9], CRATE_STAND = [2.66, 1.9];
+OBST.push([3.08, 3.72, 1.72, 2.08]);
+const pomoTotal = () => Object.values(A.S.pomo || {}).reduce((s, v) => s + (+v || 0), 0);
+const crate = (() => {
+  const g = new THREE.Group(); scene.add(g); g.position.set(CRATE_AT[0], 0, CRATE_AT[1]);
+  const wood = canvasTex(256, 64, (x, w, h) => { x.fillStyle = '#e8c48f'; x.fillRect(0, 0, w, h); for (let i = 0; i < 26; i++) { x.strokeStyle = `rgba(150,100,50,${.12 + (i % 4) * .05})`; x.lineWidth = 1 + (i % 3); x.beginPath(); const y = (i * 37) % h; x.moveTo(0, y); x.bezierCurveTo(w * .3, y + 6, w * .6, y - 6, w, y + 3); x.stroke(); }
+    x.fillStyle = 'rgba(120,70,30,.5)'; x.beginPath(); x.ellipse(w * .7, h * .5, 7, 4, 0, 0, Math.PI * 2); x.fill(); });
+  const wm = new THREE.MeshStandardMaterial({ map: wood, roughness: .85, color: 0xf3d6a6 }), endM = wm;
+  const L = .64, D = .36, Hh = .3, t = .016;
+  // long sides: 3 slats with gaps
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) mesh(new THREE.BoxGeometry(L, .075, t), wm, g, 0, .045 + i * .1, s * (D / 2 - t / 2));
+  // ends: two wide boards with a handle gap between them, plus the handle hole bar
+  for (const s of [-1, 1]) { mesh(new THREE.BoxGeometry(t * 1.5, .17, D - t * 2), endM, g, s * (L / 2 - t), .09, 0); mesh(new THREE.BoxGeometry(t * 1.5, .06, D - t * 2), endM, g, s * (L / 2 - t), .27, 0);
+    mesh(new THREE.BoxGeometry(t * 1.5, .05, .07), endM, g, s * (L / 2 - t), .215, -.11); mesh(new THREE.BoxGeometry(t * 1.5, .05, .07), endM, g, s * (L / 2 - t), .215, .11); }
+  // corner posts + bottom
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) mesh(new THREE.BoxGeometry(.035, Hh, .035), M(0xdcb07a, { roughness: .9 }), g, sx * (L / 2 - .045), Hh / 2, sz * (D / 2 - .03));
+  for (let i = 0; i < 4; i++) mesh(new THREE.BoxGeometry(L - .02, .012, .075), wm, g, 0, .012, -.12 + i * .08);
+  // nail heads
+  const nail = M(0x6b5a45, { metalness: .4 }); for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (let i = 0; i < 3; i++) mesh(new THREE.CylinderGeometry(.005, .005, .004, 6), nail, g, sx * (L / 2 - .045), .045 + i * .1, sz * (D / 2 + .001), false).rotation.x = Math.PI / 2;
+  // counter plaque on the front side (facing the room)
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96; const ctx = cv.getContext('2d'), ct = new THREE.CanvasTexture(cv); ct.colorSpace = THREE.SRGBColorSpace; ct.anisotropy = MAXANI;
+  const plaque = mesh(new THREE.PlaneGeometry(.2, .075), new THREE.MeshStandardMaterial({ map: ct, roughness: .7 }), g, 0, .145, D / 2 + .002, false);
+  function drawCount(n) { const x = ctx, w = 256, h = 96; x.clearRect(0, 0, w, h); x.fillStyle = '#3b2412'; x.beginPath(); x.roundRect(4, 4, w - 8, h - 8, 14); x.fill(); x.strokeStyle = '#d6a861'; x.lineWidth = 4; x.stroke();
+    x.fillStyle = '#ef4444'; x.beginPath(); x.arc(58, 50, 26, 0, Math.PI * 2); x.fill(); x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(49, 42, 7, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#16a34a'; for (let i = 0; i < 5; i++) { x.save(); x.translate(58, 26); x.rotate(i / 5 * Math.PI * 2); x.fillRect(-3, -12, 6, 12); x.restore(); }
+    x.fillStyle = '#fef3c7'; x.font = `900 52px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('× ' + n, 160, 52); ct.needsUpdate = true; }
+  // tomatoes
+  const tGeo = new THREE.SphereGeometry(.034, 14, 10), tM = M(0xdc2626, { roughness: .35 }), cGeo = new THREE.ConeGeometry(.018, .012, 5), cM = M(0x15803d, { roughness: .7 });
+  const makeTom = () => { const m = new THREE.Group(); const b = new THREE.Mesh(tGeo, tM); b.scale.y = .82; b.castShadow = true; m.add(b); const c = new THREE.Mesh(cGeo, cM); c.position.y = .03; c.rotation.x = Math.PI; m.add(c); return m; };
+  const MAXV = 96, toms = [];
+  const slot = i => { const l = Math.floor(i / 32), r = i % 32, h = hash('tom' + i); return [-.2625 + (r % 8) * .075 + (h % 7 - 3) * .002, .052 + l * .058, -.1125 + Math.floor(r / 8) * .075 + (h % 5 - 2) * .003, (h % 360) * Math.PI / 180]; };
+  function put(i, obj) { const [x, y, z, ry] = slot(i); obj.position.set(x, y, z); obj.rotation.set(((hash('r' + i) % 9) - 4) * .05, ry, 0); if (obj.parent !== g) { obj.parent && obj.parent.remove(obj); g.add(obj); } toms[i] = obj; }
+  let shown = pomoTotal(); for (let i = 0; i < Math.min(shown, MAXV); i++) put(i, makeTom()); drawCount(shown);
+  return { g, makeTom, put, drawCount, MAXV, get shown() { return shown; }, set shown(v) { shown = v; }, slotWorld(i) { const [x, y, z] = slot(Math.min(i, MAXV - 1)); return new THREE.Vector3(x, y + (i >= MAXV ? .06 : 0), z).applyMatrix4(g.matrixWorld); }, busy: false };
+})();
+const handTom = crate.makeTom(); scene.add(handTom); handTom.visible = false;
+async function crateRun() {
+  if (crate.busy) return; crate.busy = true;
+  try {
+    while (crate.shown < pomoTotal()) {
+      const i = crate.shown;
+      let ok = false;
+      if (intern.here && !intern.gone) for (let k = 0; k < 40 && !(ok = internFree() && !pomoEnd); k++) await wait(3);
+      if (!ok) { // nobody to carry it: it drops in by itself
+        const tm = i < crate.MAXV ? crate.makeTom() : handTom; if (i < crate.MAXV) { crate.put(i, tm); const y = tm.position.y; await step(.45, u => tm.position.y = y + (1 - u) * (1 - u) * .5); }
+        crate.shown = i + 1; crate.drawCount(crate.shown); continue;
+      }
+      intern.errand = 'tomato'; intern.where = 'away'; intern.pose = null; intern.act = 'listen'; drawLaptop('off');
+      try {
+        sayI(['🍅 하나 넣고 올게요!', '뽀모도로 적립하러 가요 🍅', '토마토 배달~ 🍅'][i % 3], 1.6); await wait(.6);
+        handTom.visible = true; heldI = handTom; intern.pose = 'can';
+        await walkI([INT_STAND, CRATE_STAND]); intern.yawT = Math.PI / 2; await wait(.45); intern.pose = 'stoop'; await wait(.55);
+        heldI = null; const from = handTom.position.clone(), to = crate.slotWorld(i);
+        await step(.4, u => { handTom.position.lerpVectors(from, to, u); handTom.position.y += Math.sin(u * Math.PI) * .06; });
+        if (i < crate.MAXV) { const tm = crate.makeTom(); crate.put(i, tm); } handTom.visible = false;
+        crate.shown = i + 1; crate.drawCount(crate.shown); if (alarmOn()) beep(880, .08, .04, 'sine', 0);
+        sayI(crate.shown % 10 === 0 ? `벌써 ${crate.shown}개! 🍅🎉` : `${crate.shown}개째 🍅`, 1.6); await wait(.6); intern.pose = null;
+        await walkI([INT_STAND, INT_SEAT]);
+      } catch (e) { console.error(e); }
+      heldI = null; handTom.visible = false;
+      Object.assign(intern, { errand: null, pose: null, state: 'sit', where: 'desk', yawT: Math.PI, act: 'nap', actT: 0 });
+      if (Math.hypot(intern.x - INT_SEAT[0], intern.z - INT_SEAT[1]) > .05) { intern.x = INT_SEAT[0]; intern.z = INT_SEAT[1]; }
+    }
+  } finally { crate.busy = false; }
+}
 async function internErrand(kind) {
   if (intern.errand || intern.where !== 'desk' || inter.on || intern.gone) return false;
   intern.errand = kind; intern.where = 'away'; intern.pose = null; intern.act = 'listen'; drawLaptop('off');
@@ -3051,4 +3117,4 @@ cam.r = 40; cam.tr = 26; cam.ph = .5;
 resize(); cam.tr = overR(); sync(); drawMenu();
 requestAnimationFrame(frame);
 window.__orbitReady = true; document.body.classList.add('orbit-ready');
-window.ROOM = { errand, get word() { return word.text; }, holo(k) { holos.forEach((h, i) => (k == null || i === k) && h && h.perform()); }, get ikdbg() { const m = new THREE.Vector3(), h = new THREE.Vector3(), top = new THREE.Vector3(0, iIK.h, 0); I.mouth.getWorldPosition(m); I.R.hand.getWorldPosition(h); if (iIK.item) iIK.item.localToWorld(top); return { k: +iIK.k.toFixed(2), mode: iIK.mode, rimToMouth: +top.distanceTo(m).toFixed(3), handToTarget: +h.distanceTo(iIK.target).toFixed(3), sol: iIK.sol.map(v => +v.toFixed(2)), mouth: m.toArray().map(v => +v.toFixed(2)), hand: h.toArray().map(v => +v.toFixed(2)) }; }, idrink(table) { if (table) { iCup.visible = true; iCup.position.set(INT_SEAT[0] + .17, .745 + .0375, .52); iCup.rotation.set(0, 0, 0); return iDrink(iCup, .0375, true); } heldI = can2; can2.visible = true; intern.pose = 'can'; return iDrink(can2, .06, false); }, get iobj() { return intern; }, get dq() { return { q: queue.length, busy, tubeBusy, wDel, iDel, pumping, away, calling, pomoScene, introOn, panicOn, inBag: night.inBag, iw: intern.where, ihere: intern.here, W: W.state }; }, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), set pomoLeft(ms) { pomoEnd = Date.now() + ms; pomoHalf = true; }, snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
+window.ROOM = { tomato() { const d = A.today(); A.S.pomo = A.S.pomo || {}; A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save(); crateRun(); return crate.shown; }, get crate() { return [crate.shown, pomoTotal(), crate.busy, intern.errand]; }, errand, get word() { return word.text; }, holo(k) { holos.forEach((h, i) => (k == null || i === k) && h && h.perform()); }, get ikdbg() { const m = new THREE.Vector3(), h = new THREE.Vector3(), top = new THREE.Vector3(0, iIK.h, 0); I.mouth.getWorldPosition(m); I.R.hand.getWorldPosition(h); if (iIK.item) iIK.item.localToWorld(top); return { k: +iIK.k.toFixed(2), mode: iIK.mode, rimToMouth: +top.distanceTo(m).toFixed(3), handToTarget: +h.distanceTo(iIK.target).toFixed(3), sol: iIK.sol.map(v => +v.toFixed(2)), mouth: m.toArray().map(v => +v.toFixed(2)), hand: h.toArray().map(v => +v.toFixed(2)) }; }, idrink(table) { if (table) { iCup.visible = true; iCup.position.set(INT_SEAT[0] + .17, .745 + .0375, .52); iCup.rotation.set(0, 0, 0); return iDrink(iCup, .0375, true); } heldI = can2; can2.visible = true; intern.pose = 'can'; return iDrink(can2, .06, false); }, get iobj() { return intern; }, get dq() { return { q: queue.length, busy, tubeBusy, wDel, iDel, pumping, away, calling, pomoScene, introOn, panicOn, inBag: night.inBag, iw: intern.where, ihere: intern.here, W: W.state }; }, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), set pomoLeft(ms) { pomoEnd = Date.now() + ms; pomoHalf = true; }, snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
