@@ -663,6 +663,7 @@ function vCapsule(){const ser=series(),cur=ser[ser.length-1].v;const days=new Se
  <p class="sub" style="font-size:13px;margin:10px 0 0;line-height:1.55">하루 ${S.set.daily}개 영역 이상 = +1%, 1개 이상 = +0.25~1%, 쉰 날 = −1%.<br>1.01<sup>365</sup> = 37.8배, 0.99<sup>365</sup> = 0.03배.</p></section>`;
  h+=`<section class="card"><div class="stat3"><div><span>성장 지수</span><b class="num">${cur.toFixed(2)}배</b></div><div><span>연속 / 최고</span><b class="num">${streak()} / ${bestStreak()}일</b></div><div><span>기록한 날</span><b class="num">${days}일</b></div></div>
  <div class="stat3" style="margin-top:8px"><div><span>총 기록</span><b class="num">${S.logs.length}개</b></div><div><span>1% 달성일</span><b class="num">${ser.filter(x=>x.a>=S.set.daily).length}일</b></div><div><span>금고 도장</span><b class="num">${new Set(logsOf('money',Y0,Y1).map(l=>l.d.slice(0,7))).size}/12</b></div></div></section>`;
+ h+=pomoCard();
  h+=`<section class="card"><div class="ttl">⚖️ 영역 밸런스 <small>최근 30일 중 기록한 날</small></div>${balance()}</section>`;
  h+=reviewCard();
  h+=`<section class="card feed"><div class="ttl">✍️ 나의 한 줄들</div>${journal()}</section>`;
@@ -680,6 +681,9 @@ function vCapsule(){const ser=series(),cur=ser[ser.length-1].v;const days=new Se
  <div class="row"><span style="color:#be123c">🗑 모든 기록 삭제</span><button class="lk" style="color:#be123c" data-dellall>삭제…</button></div>
  <input type="file" id="impf" accept="application/json,.json" hidden></section>`;
  return h}
+function pomoCard(){const P=S.pomo||{},t=today(),wk=monday(t);const tot=Object.values(P).reduce((a,b)=>a+b,0);if(!tot)return '';
+ const week=Object.entries(P).filter(([d])=>d>=wk&&d<=t).reduce((a,[,n])=>a+n,0);
+ return `<section class="card"><div class="ttl">🍅 5분 뽀모도로 <small>집중한 시간 ${fmtN(tot*5)}분</small></div><div class="stat3"><div><span>오늘</span><b class="num">${P[t]||0}번</b></div><div><span>이번 주</span><b class="num">${week}번</b></div><div><span>모두</span><b class="num">${tot}번 · ${Object.keys(P).length}일</b></div></div></section>`}
 function letterCard(){const L=S.letter||{};const t=today();const open=t>=Y1;
  if(L.sealed&&!open)return `<section class="card letter"><div class="ttl">💌 2027년 12월 31일의 나에게</div><button class="env" data-peek><span class="seal">🔒</span><span><b>봉인된 편지</b><br><span class="sub" style="font-size:13px">${fmtS(L.sealed)}에 봉인 · 개봉까지 D-${diffD(t,Y1)}</span></span></button></section>`;
  if(L.sealed&&open)return `<section class="card letter"><div class="ttl">💌 1년 전의 내가 보낸 편지</div><p style="font-size:15px;line-height:1.7;white-space:pre-wrap;margin:0">${esc(L.text)}</p><p class="sub" style="font-size:12.5px">${fmtD(L.sealed)}에 씀 · 그 뒤로 성장 지수 ${series().slice(-1)[0].v.toFixed(2)}배</p></section>`;
@@ -858,7 +862,9 @@ function notesText(){const lines=[`📒 1% 2027 · 꿈의 사무실 기록`,`내
   lines.push(`━━━━━━━━━━━━`,`${g.e} ${g.n} (${L.length}장)`);if(c&&c.S)lines.push(...SMARTK.filter(([K])=>c[K]).map(([K,l])=>`  ${K} ${l} ${c[K]}`));
   if(!L.length)lines.push('  (아직 기록 없음)');
   for(const l of L){const tm=l.t?new Date(l.t):null;lines.push(`• ${fmtS(l.d)}(${DOW[pd(l.d).getDay()]})${tm?' '+pad(tm.getHours())+':'+pad(tm.getMinutes()):''}  ${(l.note||summ(g,l)).replace(/\n+/g,' / ')}`)}
-  lines.push('')});return lines.join('\n')}
+  lines.push('')});
+ const td=S.todo||[];if(td.length){lines.push('━━━━━━━━━━━━',`😱 패닉 To-do (${td.filter(x=>!x.done).length}개 남음)`);for(const x of td)lines.push(`${x.done?'☑':'☐'} ${x.text}`)}
+ return lines.join('\n')}
 async function exportNotes(){const text=notesText(),title='1% 2027 기록 '+today();
  try{if(navigator.share){await navigator.share({title,text});toast('📲 메모 앱을 골라 저장하세요');return}}catch(e){if(e&&e.name==='AbortError')return}
  try{await navigator.clipboard.writeText(text)}catch(e){}

@@ -137,7 +137,7 @@ root.innerHTML = `
 <div class="rm-bar">
  <button class="sq" id="bMenu" aria-label="메뉴">☰</button>
  <button class="main" id="bScroll">📜 두루마리 쓰기</button>
- <button class="sq panic" id="bPanic" aria-label="패닉 To-do 적기">😱<small>To-do</small></button>
+ <button class="sq panic" id="bPanic" aria-label="패닉 To-do 적기">😱<small>To-do</small><i class="bd" hidden></i></button>
  <button class="sq pomo" id="bPomo" aria-label="5분 뽀모도로 시작">🍅<small>5분</small></button>
  <button class="sq" id="bReset" aria-label="처음 시점으로 (R)">⟲</button>
  <button class="ff" id="bFF" hidden>⏩ 빨리 감기</button>
@@ -151,12 +151,12 @@ root.innerHTML = `
  <button data-m="book0">📚 가운데 책 표지 바꾸기</button>
  <button data-m="book1">📚 왼쪽 책 표지 바꾸기</button>
  <button data-m="book2">📚 오른쪽 책 표지 바꾸기</button>
- <button data-m="alarm" id="mAlarm"></button><button data-m="2d">▦ 2D 모드</button></div>
+ <button data-m="calls" id="mCalls"></button><button data-m="alarm" id="mAlarm"></button><button data-m="2d">▦ 2D 모드</button></div>
 <div class="rm-scroll" id="scroll" hidden><div class="scr" id="scr"><div class="rod" id="rodT"></div>
  <div class="paper" id="paper"><h3>오늘의 두루마리</h3><p class="sd" id="sDate"></p>
   <div class="gpick" id="gpick">${A.GOALS.map((g, k) => `<button data-g="${k}" style="--gc:${g.c}" aria-pressed="false"><span>${g.e}</span>${g.n}</button>`).join('')}</div>
   <textarea id="stext" maxlength="500" placeholder="무엇을 했나요? 목표에 한 걸음 다가간 일을 적어요&#10;예) 아침 5km 달림, 생각보다 덜 힘들었음"></textarea>
-  <div class="sacts"><button class="later" id="sLater">나중에</button><button class="num" id="sNum">숫자로 기록</button><button class="send" id="sSend" disabled>📨 보내기</button></div></div>
+  <span class="cnt" id="sCnt"></span><div class="sacts"><button class="later" id="sLater">나중에</button><button class="num" id="sNum">숫자로 기록</button><button class="send" id="sSend" disabled>📨 보내기</button></div></div>
  <div class="rod" id="rodB"></div></div></div>
 <section class="rm-wall" id="wallp" hidden></section>
 <div class="glfail" id="glfail" hidden><div><div style="font-size:40px">🛰️</div><b>화면 연결이 끊겼어요</b><p style="color:#a6aec4">기록은 안전해요.</p><button class="big-btn" id="glre">다시 연결</button><button class="big-btn ghost" id="gl2d">2D로 보기</button></div></div>`;
@@ -829,6 +829,9 @@ addEventListener('keydown', e => {
   if (!$('#scroll').hidden) { if (e.key === 'Escape') closeScroll(); else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) sendScroll(); else if (/^[1-8]$/.test(e.key) && e.altKey) pickGoal(+e.key - 1); return; }
   if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === 'n' || e.key === 'N') { e.preventDefault(); openScroll(); }
+  else if (e.key === 'p' || e.key === 'P') $('#bPomo').click();
+  else if (e.key === 't' || e.key === 'T') { if (todos().length) openTodoList(); else panicScene(); }
+  else if (e.key === 'd' || e.key === 'D') panicScene();
   else if (e.key === 'r' || e.key === 'R') { closeWall(); resetCam(); }
   else if (/^[1-8]$/.test(e.key)) openWall(+e.key - 1);
   else if (e.key === 'Escape') closeWall();
@@ -839,16 +842,16 @@ addEventListener('keydown', e => {
 const scrollEl = $('#scroll'), scr = $('#scr'), paper = $('#paper'), stext = $('#stext'), sSend = $('#sSend');
 let selG = -1;
 function pickGoal(k) { selG = k; document.querySelectorAll('#gpick button').forEach(b => { const on = +b.dataset.g === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); canSend(); A.haptic(5); }
-function canSend() { sSend.disabled = !(selG >= 0 && stext.value.trim()); }
+function canSend() { sSend.disabled = !(selG >= 0 && stext.value.trim()); const c = $('#sCnt'); if (c) c.textContent = stext.value.length ? `${stext.value.length}/500` : ''; }
 function openScroll(k) {
   if (!scrollEl.hidden) return; closeWall(true); $('#menu').hidden = true;
   scrollEl.classList.remove('go'); scr.style.transition = 'none'; scr.style.transform = ''; scr.style.opacity = ''; paper.style.transform = ''; paper.style.opacity = ''; $('#rodB').style.transform = '';
   void scr.offsetWidth; scr.style.transition = '';
   $('#sDate').textContent = A.fmtD(A.today()) + ' · 어떤 벽에 붙일까요?';
-  stext.value = ''; pickGoal(k != null ? k : -1); scrollEl.hidden = false; scr.style.animation = 'none'; void scr.offsetWidth; scr.style.animation = '';
+  stext.value = localStorage.getItem('onepct.draft') || ''; const lg = localStorage.getItem('onepct.lastg'); pickGoal(k != null ? k : lg != null && +lg >= 0 && +lg < 8 ? +lg : -1); scrollEl.hidden = false; scr.style.animation = 'none'; void scr.offsetWidth; scr.style.animation = '';
   setTimeout(() => { if (k != null) stext.focus(); }, 380);
 }
-function closeScroll() { scrollEl.hidden = true; stext.blur(); }
+function closeScroll(keep = true) { if (keep !== false) { if (stext.value.trim()) localStorage.setItem('onepct.draft', stext.value); else localStorage.removeItem('onepct.draft'); } scrollEl.hidden = true; stext.blur(); }
 async function sendScroll() {
   if (sSend.disabled) return; const g = A.GOALS[selG], text = stext.value.trim(); stext.blur();
   const e = A.addNote(g.id, text); delivered.add(e.id); pending.add(e.id); drawBoard(selG);
@@ -862,7 +865,7 @@ async function sendScroll() {
   const r = scr.getBoundingClientRect(); scrollEl.classList.add('go');
   scr.style.transform = `translate(${tx - (r.left + r.width / 2)}px,${ty - (r.top + 12)}px) scale(.12) rotate(-25deg)`; scr.style.opacity = '0';
   await new Promise(r => setTimeout(r, REDUCE ? 0 : 650));
-  closeScroll();
+  closeScroll(false); localStorage.removeItem('onepct.draft'); localStorage.setItem('onepct.lastg', String(selG));
   delivered.delete(e.id); pending.delete(e.id); enqueue(e);
 }
 document.getElementById('gpick').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) { pickGoal(+b.dataset.g); stext.focus(); } });
@@ -878,7 +881,7 @@ function renderWall(k) {
   const g = A.GOALS[k], L = A.logsOf(g.id).slice().sort((a, b) => (a.d > b.d ? -1 : a.d < b.d ? 1 : (b.t || 0) - (a.t || 0))), k_ = A.kr(g), [st, cl] = A.status(g, k_);
   wallp.style.setProperty('--gc', g.c);
   let h = `<div class="wh"><div class="t"><span class="e">${g.e}</span><div><b>${g.n} 벽</b><span>${A.esc(g.t)}</span></div><button class="x" data-wx aria-label="닫기">✕</button></div>
-   <div class="k"><b>📝 ${L.length}장</b><span>붙어 있어요</span></div>
+   <div class="k"><b>📝 ${L.length}장</b><span>붙어 있어요 · 이번 달 ${L.filter(l => l.d.startsWith(A.today().slice(0, 7))).length}장</span></div>
    <div class="btns"><button data-wsend>📜 이 벽에 두루마리 보내기</button><button data-wgoal>목표 상세</button></div>
    ${L.length && wallTab === 'notes' ? `<div class="dl2"><button data-wdelall>🗑 이 벽 메모 전부 삭제</button></div>` : ''}
    <div class="wtabs" role="tablist"><button role="tab" data-wtab="notes" class="${wallTab === 'notes' ? 'on' : ''}" aria-selected="${wallTab === 'notes'}">📝 메모 ${L.length}</button><button role="tab" data-wtab="ideas" class="sp ${wallTab === 'ideas' ? 'on' : ''}" aria-selected="${wallTab === 'ideas'}">✨ 목표 너머</button></div></div><div class="wlist">`;
@@ -889,7 +892,7 @@ function renderWall(k) {
     if (l.d !== day) { day = l.d; const [y, m, d] = l.d.split('-').map(Number); h += `<h4>${m}월 ${d}일 (${DOW[new Date(y, m - 1, d).getDay()]})</h4>`; }
     const tm = l.t ? new Date(l.t) : null, tt = tm ? String(tm.getHours()).padStart(2, '0') + ':' + String(tm.getMinutes()).padStart(2, '0') : '·';
     const sm = A.summ(g, l), note = l.note && l.note.trim();
-    h += `<div class="row2"><button class="it" data-lid="${l.id}"><time>${tt}</time><div><p>${A.esc(note || sm)}</p>${note && sm !== '완료' ? `<small>${A.esc(sm)}</small>` : ''}${pending.has(l.id) ? '<small>📨 배달 중…</small>' : ''}</div></button><button class="del" data-dlid="${l.id}" aria-label="이 메모 삭제">🗑</button></div>`;
+    h += `<div class="row2"><button class="it" data-lid="${l.id}"><time>${tt}</time><div><p>${A.esc(note || sm)}${l.d === A.today() ? '<em class="new">오늘</em>' : ''}</p>${note && sm !== '완료' ? `<small>${A.esc(sm)}</small>` : ''}${pending.has(l.id) ? '<small>📨 배달 중…</small>' : ''}</div></button><button class="del" data-dlid="${l.id}" aria-label="이 메모 삭제">🗑</button></div>`;
   }
   wallp.innerHTML = h + '</div>';
 }
@@ -930,19 +933,21 @@ $('#bPanic').onclick = () => panicScene();
 $('#bPomo').onclick = () => pomoEnd ? openPomo(false) : pomoBegin();
 $('#bFF').onclick = () => { SPEED = SPEED > 1 ? 1 : 3.5; $('#bFF').textContent = SPEED > 1 ? '▶ 보통 속도' : '⏩ 빨리 감기'; };
 $('#hIdx').onclick = () => A.openHolo('capsule');
+$('#hTheme').onclick = () => A.toast(`${THEME[0]} · 매달 사무실이 새 테마로 바뀌어요 🗓️`);
 const menu = $('#menu');
-function drawMenu() { $('#mAlarm').textContent = alarmOn() ? '🔕 알람 소리 끄기' : '🔔 알람 소리 켜기'; $('#mCloud').textContent = window.CLOUD && window.CLOUD.label ? window.CLOUD.label() : '☁️ 클라우드 동기화'; }
+function drawMenu() { $('#mCalls').textContent = A.S.set.calls === 0 ? '📞 전화 다시 받기' : '📵 걸려 오는 전화 끄기'; $('#mAlarm').textContent = alarmOn() ? '🔕 알람 소리 끄기' : '🔔 알람 소리 켜기'; $('#mCloud').textContent = window.CLOUD && window.CLOUD.label ? window.CLOUD.label() : '☁️ 클라우드 동기화'; }
 addEventListener('onepct:cloud', () => { if (!menu.hidden) drawMenu(); });
 $('#bMenu').onclick = () => { drawMenu(); menu.hidden = !menu.hidden; };
 addEventListener('pointerdown', e => { if (!menu.hidden && !e.target.closest('#menu,#bMenu')) menu.hidden = true; }, true);
 menu.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; const m = b.dataset.m; menu.hidden = true;
-  if (m === 'alarm') { A.S.set.alarm = alarmOn() ? 0 : 1; A.save(); A.toast(alarmOn() ? '🔔 알람 소리 켬' : '🔕 알람 소리 끔'); if (alarmOn()) sfx.pop(); }
+  if (m === 'calls') { A.S.set.calls = A.S.set.calls === 0 ? 1 : 0; A.save(); A.toast(A.S.set.calls === 0 ? '📵 이제 전화가 걸려 오지 않아요' : '📞 다시 전화를 받아요'); }
+  else if (m === 'alarm') { A.S.set.alarm = alarmOn() ? 0 : 1; A.save(); A.toast(alarmOn() ? '🔔 알람 소리 켬' : '🔕 알람 소리 끔'); if (alarmOn()) sfx.pop(); }
   else if (m === 'cloud') { if (window.CLOUD && window.CLOUD.toggle) window.CLOUD.toggle(); else A.toast('잠시 후 다시 눌러 주세요'); }
   else if (m.startsWith('book')) pickBook(+m.slice(4)); else if (m === '2d') A.set2D(); else if (m === 'notes') A.exportNotes(); else if (m === 'paper') introScene(true); else A.openHolo(m); });
 function hud() {
   const t = A.today(), ser = A.series(), v = ser[ser.length - 1].v, a = A.areasOn(t), T = A.S.set.daily, pre = t < A.Y0;
   $('#hDate').textContent = A.fmtD(t); $('#hDay').textContent = pre ? '2027까지 D-' + A.diffD(t, A.Y0) : 'Day ' + (A.dayIdx(t) + 1) + ' / 365';
-  $('#hIdxV').textContent = v.toFixed(2) + '×'; $('#hTheme').textContent = THEME[0]; $('#hToday').innerHTML = `<b>${a}/${T}</b> 오늘 · 연속 ${A.streak()}일`;
+  $('#hIdxV').textContent = v.toFixed(2) + '×'; $('#hTheme').textContent = THEME[0]; const pm = (A.S.pomo || {})[t] || 0; $('#hToday').innerHTML = `<b>${a}/${T}</b> 오늘 · 연속 ${A.streak()}일${pm ? ` · 🍅 ${pm}` : ''}`;
 }
 function sync() { walls.forEach(w => drawBoard(w.k)); hud(); if (wallOpen >= 0) renderWall(wallOpen); }
 addEventListener('onepct:data', sync);
@@ -1114,7 +1119,7 @@ function phoneTick(dt, t) {
   handset.updateMatrixWorld(true); cordB.set(-.1, -.012, 0).applyMatrix4(handset.matrixWorld); // mouthpiece end of the handset
   if (cordA.distanceToSquared(cordLastA) > 1e-6 || cordB.distanceToSquared(cordLastB) > 1e-6) { cordLastA.copy(cordA); cordLastB.copy(cordB); buildCord(onEar); }
   phLed.material.emissiveIntensity = ringing ? (Math.sin(t * 16) > 0 ? 2.2 : 0) : .25;
-  if (!calling && !busy && !away && W.state === 'sit' && !W.sitAct && scrollEl.hidden && Math.hypot(W.x - SEAT[0], W.z - SEAT[1]) < .1 && !nightPhase() && !mealPhase() && !pomoEnd && !pomoScene && !panicOn && !introOn) { callT -= dt; if (callT <= 0) startCall(); }
+  if (A.S.set.calls !== 0 && !calling && !busy && !away && W.state === 'sit' && !W.sitAct && scrollEl.hidden && Math.hypot(W.x - SEAT[0], W.z - SEAT[1]) < .1 && !nightPhase() && !mealPhase() && !pomoEnd && !pomoScene && !panicOn && !introOn) { callT -= dt; if (callT <= 0) startCall(); }
   if (ringing) { phone.getWorldPosition(tmp); tmp.y += .4; placeEl(bPhone, proj(tmp), 1); } else bPhone.style.opacity = 0;
 }
 
@@ -1619,8 +1624,10 @@ const watch3d = new THREE.Group(); scene.add(watch3d); watch3d.visible = false;
   mesh(new THREE.CylinderGeometry(.012, .012, .03, 12), chrome, watch3d, 0, .09, 0, false); mesh(new THREE.CylinderGeometry(.02, .02, .012, 16), chrome, watch3d, 0, .108, 0, false); watch3d.scale.setScalar(1.5); }
 const pomoBtn = () => $('#bPomo');
 const fmtMS = ms => { const sec = Math.ceil(Math.max(0, ms) / 1000); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; };
+const TITLE0 = document.title;
 function pomoDraw() {
   const b = pomoBtn(); if (!b) return; const sm = b.querySelector('small');
+  document.title = pomoEnd ? `🍅 ${fmtMS(pomoEnd - Date.now())} · ${TITLE0}` : TITLE0;
   if (!pomoEnd) { b.classList.remove('run'); sm.textContent = '5분'; b.setAttribute('aria-label', '5분 뽀모도로 시작'); return; }
   const left = pomoEnd - Date.now(); b.classList.add('run'); b.style.setProperty('--p', Math.min(1, 1 - left / POMO_MS).toFixed(3));
   sm.textContent = fmtMS(left); b.setAttribute('aria-label', `뽀모도로 진행 중, ${fmtMS(left)} 남음. 누르면 크게 보기`);
@@ -1650,7 +1657,7 @@ function openPomo(start) {
   if (start) { pomoEnd = Date.now() + POMO_MS; pomoHalf = false; localStorage.setItem('onepct.pomo', pomoEnd); pomoDraw(); A.haptic(15); if (alarmOn()) beep(880, .12, .05, 'sine'), beep(1320, .16, .05, 'sine', .14); }
   if ($('.pomov')) return;
   const ov = document.createElement('div'); ov.className = 'pomov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', '5분 뽀모도로');
-  ov.innerHTML = `${swSVG()}<div class="pt" id="swT">5:00</div><div class="pl">🍅 5분만 집중! 딱 이것만 해 봐요</div><div class="pb"><button class="mini">작게 보기</button><button class="stop">그만하기</button></div>`;
+  ov.innerHTML = `${swSVG()}<div class="pt" id="swT">5:00</div><div class="pl">🍅 5분만 집중! 딱 이것만 해 봐요 · 오늘 ${((A.S.pomo || {})[A.today()] || 0) + 1}번째</div><div class="pb"><button class="mini">작게 보기</button><button class="stop">그만하기</button></div>`;
   if (window.__pomoOrigin) { ov.style.transformOrigin = window.__pomoOrigin.map(n => n.toFixed(1) + '%').join(' '); window.__pomoOrigin = null; }
   document.body.appendChild(ov);
   ov.querySelector('.mini').onclick = () => closePomo();
@@ -1689,7 +1696,9 @@ function pomoDone() {
   const d = A.today(); A.S.pomo = A.S.pomo || {}; const n = A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save();
   if (alarmOn()) [0, .18, .36, .6].forEach((t, i) => beep([1047, 1319, 1568, 2093][i], .2, .05, 'sine', t));
   A.toast(`🍅 5분 완료! 오늘 ${n}번째 뽀모도로 🎉`); A.haptic(30);
-  const ov = $('.pomov'); if (ov) { ov.classList.add('done'); ov.querySelector('#swT').textContent = '완료!'; ov.querySelector('#swH').setAttribute('transform', 'rotate(360 100 128)'); ov.querySelector('.pl').textContent = `🎉 해냈어요! 오늘 ${n}번째 뽀모도로`; ov.querySelector('.stop').textContent = '닫기'; ov.querySelector('.mini').remove(); }
+  const ov = $('.pomov'); if (ov) { ov.classList.add('done'); ov.querySelector('#swT').textContent = '완료!'; ov.querySelector('#swH').setAttribute('transform', 'rotate(360 100 128)'); ov.querySelector('.pl').textContent = `🎉 해냈어요! 오늘 ${n}번째 뽀모도로`; const pb = ov.querySelector('.pb'); pb.innerHTML = '<button class="mini again">🔁 5분 더</button><button class="mini log">📜 한 일 기록</button><button class="stop">닫기</button>';
+    pb.querySelector('.again').onclick = () => { ov.remove(); openPomo(true); }; pb.querySelector('.log').onclick = () => { closePomo(); setTimeout(() => openScroll(), 300); }; pb.querySelector('.stop').onclick = () => closePomo(); }
+  hud();
   if (calm()) { say(n === 1 ? '5분 완료!! 시작이 반이에요 🎉' : `벌써 ${n}번째! 오늘 집중력 미쳤다 🔥`, 2.6);
     if (W.state === 'sit' || W.state === 'stand') { W.arms = 'cheer'; setTimeout(() => { if (W.arms === 'cheer') W.arms = null; }, 1800); } }
   if (internFree()) setTimeout(() => sayI('짝짝짝 👏 해냈다!', 1.6), 900);
@@ -1761,6 +1770,13 @@ async function panicScene() {
 .tdo li span{flex:1;min-width:0;font:650 16px/1.4 ${FONT};color:#1d2333;word-break:break-word}
 .tdo li.done span{text-decoration:line-through;color:#a3a3a3}
 .tdo li time{font:700 11px/1 ${FONT};color:#a8916a;flex:none}
+.tdo li .sc2{width:36px;height:36px;border-radius:10px;background:#fff7df;flex:none;font-size:15px}
+.tdo .tbar{height:6px;background:#f3e8d2;flex:none}.tdo .tbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#fb7185,#22c55e);transition:width .3s}
+.rm-bar .panic{position:relative}.rm-bar .panic .bd{position:absolute;top:-7px;right:-7px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#111827;color:#fff;font:900 11px/20px ${FONT};font-style:normal}
+.rm-bar .panic .bd[hidden]{display:none}
+.paper .cnt{display:block;text-align:right;font:650 11.5px/1 ${FONT};color:#a8916a;margin-top:4px}
+.wlist .it em.new{display:inline-block;margin-left:6px;padding:2px 6px;border-radius:6px;background:var(--gc);color:#fff;font:800 10.5px/1.2 ${FONT};font-style:normal;vertical-align:middle}
+#hTheme{pointer-events:auto;cursor:pointer}
 .tdo li .dl{width:36px;height:36px;border-radius:10px;background:#fff1f2;color:#be123c;flex:none;font-size:15px}
 .tdo .add{display:flex;gap:8px;padding:10px 12px 14px;border-top:2px solid #f0e2c4}
 .tdo .add input{flex:1;min-width:0;height:48px;border-radius:12px;border:1.5px solid #eadfc6;background:#fff;padding:0 12px;font:600 16px ${FONT};color:#1d2333}
@@ -1772,6 +1788,7 @@ const tid = () => 't' + Date.now().toString(36) + Math.random().toString(36).sli
 const tcap = document.createElement('button'); tcap.className = 'tcap'; tcap.innerHTML = '<i class="sc"></i><i class="h1"></i><i class="h2"></i><b></b>'; root.appendChild(tcap);
 function drawCap(pop) {
   const L = todos(), n = L.filter(x => !x.done).length; tcap.hidden = !L.length; tcap.querySelector('b').textContent = n || '✓';
+  const bd = $('#bPanic .bd'); if (bd) { bd.hidden = !n; bd.textContent = n; }
   tcap.setAttribute('aria-label', `패닉 To-do 캡슐 열기, 남은 일 ${n}개`);
   if (pop) { tcap.classList.remove('pop'); void tcap.offsetWidth; tcap.classList.add('pop'); }
 }
@@ -1796,20 +1813,22 @@ function openTodoList() {
   tcap.classList.add('open'); sfx.pop();
   setTimeout(() => {
     tcap.classList.remove('open');
-    const ov = tdoShell('패닉 To-do 목록', '100%', '100%', `<header><div><h3>😱 패닉 To-do</h3><p id="tdN"></p></div><button class="x" aria-label="닫기">✕</button></header>
+    const ov = tdoShell('패닉 To-do 목록', '100%', '100%', `<header><div><h3>😱 패닉 To-do</h3><p id="tdN"></p></div><button class="x" aria-label="닫기">✕</button></header><div class="tbar" aria-hidden="true"><i></i></div>
       <ul></ul><button class="clr" hidden>✔ 끝낸 일 지우기</button><form class="add"><input aria-label="할 일 추가" placeholder="생각난 거 바로 추가…" maxlength="200" enterkeyhint="done"><button aria-label="추가">＋</button></form>`);
     const ul = ov.querySelector('ul'), clr = ov.querySelector('.clr'), inp = ov.querySelector('input');
     const del = ids => { const g = new Set(ids); A.S.todo = todos().filter(x => !g.has(x.id)); (A.S.del = A.S.del || []).push(...ids); };
     const draw = () => {
       const L = todos().slice().sort((a, b) => (!!a.done - !!b.done) || a.t - b.t), left = L.filter(x => !x.done).length;
-      ov.querySelector('#tdN').textContent = L.length ? `남은 일 ${left}개 · 끝낸 일 ${L.length - left}개` : '';
-      ul.innerHTML = L.length ? L.map(x => `<li class="${x.done ? 'done' : ''}" data-id="${x.id}"><button class="ck" aria-pressed="${!!x.done}" aria-label="${x.done ? '다시 할 일로' : '끝냈어요'}">${x.done ? '✓' : ''}</button><span>${A.esc(x.text)}</span><time>${mdT(x.t)}</time><button class="dl" aria-label="삭제">🗑</button></li>`).join('')
+      ov.querySelector('#tdN').textContent = L.length ? `남은 일 ${left}개 · 끝낸 일 ${L.length - left}개` : ''; ov.querySelector('.tbar i').style.width = (L.length ? (L.length - left) / L.length * 100 : 0) + '%';
+      ul.innerHTML = L.length ? L.map(x => `<li class="${x.done ? 'done' : ''}" data-id="${x.id}"><button class="ck" aria-pressed="${!!x.done}" aria-label="${x.done ? '다시 할 일로' : '끝냈어요'}">${x.done ? '✓' : ''}</button><span>${A.esc(x.text)}</span><time>${x.done ? '✓ ' + mdT(x.done) : mdT(x.t)}</time><button class="sc2" aria-label="두루마리로 기록하기">📜</button><button class="dl" aria-label="삭제">🗑</button></li>`).join('')
         : '<div class="empty">캡슐이 텅 비었어요 🎉<br>생각나는 게 있으면 아래에 바로 적어요</div>';
       clr.hidden = !(L.length - left);
     };
     ul.onclick = e => { const li = e.target.closest('li'); const x = li && todos().find(y => y.id === li.dataset.id); if (!x) return;
       if (e.target.closest('.ck')) { x.done = x.done ? 0 : Date.now(); if (x.done) A.haptic && A.haptic(15); A.save(); draw(); }
-      else if (e.target.closest('.dl')) { del([x.id]); A.save(); draw(); } };
+      else if (e.target.closest('.dl')) { const keep = { ...x }; del([x.id]); A.save(); draw(); drawCap();
+        A.toast('🗑 할 일을 지웠어요', () => { todos().push(keep); A.S.del = (A.S.del || []).filter(i => i !== keep.id); drawCap(); if (document.body.contains(ov)) draw(); }); }
+      else if (e.target.closest('.sc2')) { closeTdo(ov, () => { drawCap(); openScroll(); stext.value = x.text; canSend(); stext.focus(); }); } };
     clr.onclick = () => { del(todos().filter(x => x.done).map(x => x.id)); A.save(); draw(); };
     ov.querySelector('.add').onsubmit = e => { e.preventDefault(); const t = inp.value.trim().slice(0, 200); if (!t) return; todos().push({ id: tid(), text: t, done: 0, t: Date.now() }); inp.value = ''; A.save(); draw(); ul.scrollTop = 1e6; };
     ov.querySelector('.x').onclick = () => closeTdo(ov, () => drawCap(true));
@@ -2665,4 +2684,4 @@ cam.r = 40; cam.tr = 26; cam.ph = .5;
 resize(); cam.tr = overR(); sync(); drawMenu();
 requestAnimationFrame(frame);
 window.__orbitReady = true; document.body.classList.add('orbit-ready');
-window.ROOM = { errand, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
+window.ROOM = { errand, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), set pomoLeft(ms) { pomoEnd = Date.now() + ms; pomoHalf = true; }, snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
