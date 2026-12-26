@@ -225,6 +225,24 @@ const walls = A.GOALS.map((g, k) => {
 const pillars = Array.from({ length: N }, (_, i) => { const a = i * Math.PI / 4, r = RV + .12;
   const p = mesh(new THREE.CylinderGeometry(.17, .17, H, 10), M(0xe7e1d6), scene, Math.sin(a) * r, H / 2, Math.cos(a) * r); return p; });
 
+// floor uplights: 3 per wall (far left, middle, far right), each a small canister + a soft cone of light washing up the wall
+const WASH_TEX = (() => { const w = 128, h = 256, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), im = x.createImageData(w, h);
+  for (let py = 0; py < h; py++) { const t = 1 - py / (h - 1); // 0 at the floor → 1 at the top
+    const half = .1 + t * .4, fall = Math.pow(1 - t, 1.25) * (1 - Math.exp(-t * 30)) + Math.exp(-t * 26) * .6;
+    for (let px = 0; px < w; px++) { const u = Math.abs(px / (w - 1) - .5), edge = clamp(1 - (u - half * .55) / (half * .45), 0, 1), a = fall * edge * edge * (3 - 2 * edge);
+      const i = (py * w + px) * 4; im.data[i] = 255; im.data[i + 1] = 228 - t * 20; im.data[i + 2] = 180 - t * 30; im.data[i + 3] = Math.round(clamp(a, 0, 1) * 255); } }
+  x.putImageData(im, 0, 0); const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx; })();
+const washM = new THREE.MeshBasicMaterial({ map: WASH_TEX, transparent: true, opacity: .62, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+const upCanM = M(0x2b2f36, { roughness: .35, metalness: .7 }), lensM = new THREE.MeshBasicMaterial({ color: 0xfff1d0 });
+const upGeo = { can: new THREE.CylinderGeometry(.075, .085, .1, 16), lens: new THREE.CircleGeometry(.062, 16), wash: new THREE.PlaneGeometry(1.7, H * .97) };
+upGeo.wash.translate(0, H * .97 / 2, 0);
+walls.forEach(w => { w.ups = [];
+  for (const x of [-SIDE / 2 + .5, 0, SIDE / 2 - .5]) {
+    const fix = new THREE.Group(); fix.position.set(x, 0, -.36); fix.rotation.x = -.35; w.grp.add(fix); // canister leaning toward the wall
+    const cn = new THREE.Mesh(upGeo.can, upCanM); cn.position.y = .05; fix.add(cn);
+    const lens = new THREE.Mesh(upGeo.lens, lensM); lens.rotation.x = -Math.PI / 2; lens.position.y = .101; fix.add(lens);
+    const wash = new THREE.Mesh(upGeo.wash, washM); wash.rotation.y = Math.PI; wash.position.set(x, .02, -.212); wash.renderOrder = 2; w.grp.add(wash);
+    w.ups.push(fix, wash); } });
 /* ---------- note drawing (canvas) ---------- */
 function hash(s) { let h = 2166136261; for (const ch of String(s)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0); }
 function stamp(l) { const t = l.t ? new Date(l.t) : null; const [y, m, d] = l.d.split('-').map(Number); const dw = DOW[new Date(y, m - 1, d).getDay()];
@@ -599,13 +617,20 @@ const step = (dur, fn) => new Promise(res => { if (REDUCE) { fn(1); res(); retur
 const wait = s => step(s, () => { });
 function runAnims(dt) { for (let i = anims.length - 1; i >= 0; i--) { const a = anims[i]; a.t += dt * SPEED; const k = Math.min(1, a.t / a.dur); a.fn(k, dt); if (k >= 1) { anims.splice(i, 1); a.res(); } } }
 // solid furniture footprints near the walls [xmin, xmax, zmin, zmax]: walks detour around them
-const OBST = [[-3.95, -3.15, .25, 2.15], [-3.5, -3.1, -.8, -.4], [-3.54, -3.06, -1.94, -1.16]], PAD = .3;
-const blockedAt = (x, z) => OBST.some(o => x > o[0] - PAD && x < o[1] + PAD && z > o[2] - PAD && z < o[3] + PAD);
+// [x0, x1, z0, z1] boxes people walk around (+ the intern's desk)
+const OBST = [[-3.95, -3.15, .25, 2.15], [-3.5, -3.1, -.8, -.4], [-3.54, -3.06, -1.94, -1.16], [2.53, 3.77, -.01, .61]], PAD = .3;
+// DYN: the other person, as a box, while a walk is being planned (nobody walks through anybody)
+let DYN = null;
+const inBox = (o, x, z) => x > o[0] - PAD && x < o[1] + PAD && z > o[2] - PAD && z < o[3] + PAD;
+const blockedAt = (x, z) => OBST.some(o => inBox(o, x, z)) || (DYN !== null && inBox(DYN, x, z));
+const personBox = (x, z, r) => [x - r, x + r, z - r, z + r];
+function internBox() { try { return intern.here && !intern.gone && !intern.out ? personBox(intern.x, intern.z, intern.state === 'sit' ? .3 : .2) : null; } catch (e) { return null; } }
+function workerBox() { return W.out ? null : personBox(W.x, W.z, W.state === 'sit' || W.state === 'lie' ? .3 : .2); }
 function segClear(a, b) { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .04); for (let i = 1; i < n; i++) { const t = i / n; if (blockedAt(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)) return false; } return true; }
 function plan(a, b) {
   if (blockedAt(a[0], a[1]) || blockedAt(b[0], b[1]) || segClear(a, b)) return [b];
   const P = PAD + .08, nodes = [a, b];
-  for (const o of OBST) for (const x of [o[0] - P, o[1] + P]) for (const z of [o[2] - P, o[3] + P]) if (!blockedAt(x, z)) nodes.push([x, z]);
+  for (const o of DYN ? OBST.concat([DYN]) : OBST) for (const x of [o[0] - P, o[1] + P]) for (const z of [o[2] - P, o[3] + P]) if (!blockedAt(x, z)) nodes.push([x, z]);
   const n = nodes.length, dist = Array(n).fill(Infinity), prev = Array(n).fill(-1), done = Array(n).fill(false); dist[0] = 0;
   for (;;) {
     let u = -1; for (let i = 0; i < n; i++) if (!done[i] && dist[i] < Infinity && (u < 0 || dist[i] < dist[u])) u = i;
@@ -617,7 +642,7 @@ function plan(a, b) {
 }
 const planAll = (from, pts) => { const out = []; let c = from; for (const p of pts) { out.push(...plan(c, p)); c = p; } return out; };
 async function walk(pts) {
-  W.walking = true; pts = planAll([W.x, W.z], pts);
+  W.walking = true; DYN = internBox(); try { pts = planAll([W.x, W.z], pts); } finally { DYN = null; }
   for (const [x, z] of pts) {
     const x0 = W.x, z0 = W.z, d = Math.hypot(x - x0, z - z0); if (d < .02) continue;
     W.yawT = Math.atan2(x - x0, z - z0);
@@ -1090,7 +1115,7 @@ function frame(now) {
   // cutaway: walls whose plane the camera is outside of drop to a low stub
   const cx = camera.position.x, cz = camera.position.z;
   walls.forEach(w => { const d = dirOf(w.k), out = cx * d.x + cz * d.z > AP - .2 ? 1 : 0; w.cut = lerp(w.cut, out, REDUCE ? 1 : 1 - Math.exp(-dt * 7));
-    w.grp.scale.y = 1 - w.cut * .92; w.board.visible = w.frame.visible = w.cut < .5;
+    w.grp.scale.y = 1 - w.cut * .92; w.board.visible = w.frame.visible = w.cut < .5; for (const u of w.ups) u.visible = w.cut < .5;
     if (w.flash > 0) { w.flash -= dt * .8; w.board.material.emissiveIntensity = .12 + Math.max(0, w.flash) * .5; } });
   pillars.forEach((p, i) => { const a = walls[(i + 7) % 8], b = walls[i]; const s = 1 - Math.max(a.cut, b.cut) * .92; p.scale.y = s; p.position.y = H * s / 2; });
   holoTick(dt, t); themeTick(dt, t); phoneTick(dt, t); breakTick(dt, t); decorTick(dt, t); officeTick(dt, t);
@@ -2294,6 +2319,68 @@ function internPose(dt, t) {
   if ((intern.blinkT -= dt) < 0) { intern.blink = .13; intern.blinkT = 2 + Math.random() * 3; } intern.blink -= dt;
   const shut = a === 'nap' || intern.blink > 0; I.eyes.forEach(e => e.scale.y = shut ? .15 : 1);
   I.mouth.rotation.z = a === 'sad' || a === 'bow' ? 0 : Math.PI;
+  if (iIK.k > 0 && iIK.mode) iArmIK();
+}
+/* ---------- intern: real reach → lips → sip → back (no more can at the ear) ----------
+   The right arm is solved each frame (coordinate descent on shoulder x/y/z + elbow) so the hand really holds the cup and
+   the cup's rim touches her lips while it tilts. iIK.k blends from the normal pose (0) to the solved arm (1). */
+const iIK = { k: 0, mode: null, item: null, h: .05, phi: .5, target: new THREE.Vector3(), sol: [-1.7, 0, .35, -1.9] };
+const ikV = new THREE.Vector3(), ikM = new THREE.Vector3(), ikC = new THREE.Vector3(), ikQ = new THREE.Quaternion(), ikQ0 = new THREE.Quaternion(), ikA = new THREE.Vector3();
+const IK_LIM = [[-3.1, .6], [-1.5, 1.5], [-.6, 1.3], [-2.65, 0]];
+const iRight = v => v.set(-Math.cos(intern.yaw), 0, Math.sin(intern.yaw));
+const iFwd = v => v.set(Math.sin(intern.yaw), 0, Math.cos(intern.yaw));
+function ikSet(q) { I.R.sh.rotation.set(q[0], q[1], q[2]); I.R.el.rotation.x = q[3]; I.R.sh.updateMatrixWorld(true); }
+function ikSolve(target, q) {
+  const cost = () => { I.R.hand.getWorldPosition(ikV); return ikV.distanceToSquared(target) + 2e-4 * q[1] * q[1]; };
+  ikSet(q); let c = cost(), st = .3;
+  for (let it = 0; it < 14; it++) { for (let j = 0; j < 4; j++) for (const d of [st, -st]) { const o = q[j]; q[j] = clamp(o + d, IK_LIM[j][0], IK_LIM[j][1]); ikSet(q); const c2 = cost(); if (c2 < c) c = c2; else q[j] = o; } st *= .62; }
+  return c;
+}
+function iArmIK() {
+  const k = iIK.k, base = [I.R.sh.rotation.x, I.R.sh.rotation.y, I.R.sh.rotation.z, I.R.el.rotation.x];
+  iRight(ikA);
+  if (iIK.mode === 'drink') {
+    // head tips back a little as the cup tilts up
+    I.head.rotation.x += -.32 * k * clamp((iIK.phi - .45) / .9, 0, 1);
+    I.root.updateMatrixWorld(true);
+    I.mouth.getWorldPosition(ikM); iFwd(ikV);
+    // cup axis (bottom → top) leans toward her face by phi; its rim sits on the lips
+    const ax = tmp3.set(0, Math.cos(iIK.phi), 0).addScaledVector(ikV, -Math.sin(iIK.phi)).normalize();
+    ikC.copy(ikM).addScaledVector(ikV, .014).addScaledVector(ax, -iIK.h); iIK.axis = ax.clone();
+    iIK.target.copy(ikC).addScaledVector(ikA, .042);
+  } else I.root.updateMatrixWorld(true);
+  ikSolve(iIK.target, iIK.sol);
+  const q = base.map((b, i) => lerp(b, iIK.sol[i], k)); ikSet(q);
+  // the held cup follows the hand: beside the palm, tilted toward the lips
+  if (heldI && heldI === iIK.item) {
+    I.R.hand.getWorldPosition(heldI.position); heldI.position.addScaledVector(ikA, -.042 * k);
+    ikQ0.setFromAxisAngle(Y, intern.yaw);
+    if (iIK.mode === 'drink' && iIK.axis) { ikQ.setFromUnitVectors(Y, iIK.axis); heldI.quaternion.slerpQuaternions(ikQ0, ikQ, k); } else heldI.quaternion.copy(ikQ0);
+  }
+}
+const gulp = () => { if (!alarmOn()) return; for (let i = 0; i < 3; i++) beep(160 + Math.random() * 60, .09, .05, 'sine', i * .35); };
+// fromTable: reach for it where it stands, lift it to the lips, sip, lower it, put it back down on the same spot
+async function iDrink(item, h, fromTable) {
+  if (iIK.mode) return; iIK.item = item; iIK.h = h;
+  const spot = item.position.clone();
+  try {
+    if (fromTable) {
+      iIK.mode = 'reach'; iRight(ikA); iIK.target.copy(spot).addScaledVector(ikA, .042);
+      await step(.5, u => iIK.k = ease(u)); heldI = item; await wait(.12);
+      await step(.35, u => iIK.k = 1 - ease(u) * .6); // lift it off the table toward her
+    }
+    iIK.mode = 'drink'; iIK.phi = .45; const k0 = iIK.k;
+    await step(.55, u => iIK.k = lerp(k0, 1, ease(u)));         // up to the lips
+    gulp();
+    await step(1.5, u => iIK.phi = .45 + Math.sin(u * Math.PI) * .85); // tilt, sip, tilt back
+    await step(.5, u => iIK.k = 1 - ease(u) * (fromTable ? .4 : 1)); // away from the mouth
+    if (fromTable) {
+      iIK.mode = 'reach'; iRight(ikA); iIK.target.copy(spot).addScaledVector(ikA, .042); const k1 = iIK.k;
+      await step(.45, u => iIK.k = lerp(k1, 1, ease(u)));        // back down to the table
+      heldI = null; item.position.copy(spot); item.rotation.set(0, 0, 0); await wait(.1);
+      await step(.35, u => iIK.k = 1 - ease(u));
+    }
+  } finally { iIK.k = 0; iIK.mode = null; iIK.axis = null; }
 }
 // worker ↔ intern moments
 const inter = { on: false, T: 35 + Math.random() * 40 };
@@ -2351,7 +2438,7 @@ async function interact(kind) {
       intern.pose = 'take'; await wait(.5); heldI = can2; intern.pose = 'can'; can.visible = true; heldR = can; W.arms = 'mug'; if (alarmOn()) noise(.35, 5000, 2500, .08); say('치익— 건배 🥤', 1.2); sayI('건배! 🥂', 1.2); await wait(1.3);
       const CHAT = [['요즘 회사 생활 어때? 할 만해?', '솔직히… 엑셀이 제일 무서워요 😅'], ['주말에 뭐 해?', '그냥 집에서 누워 있으려고요 🛌', '…그게 최고지 👍'], ['처음엔 다 어려워. 천천히 해도 돼', '감사합니다 선배님… 🥹'], ['인턴 끝나면 뭐 하고 싶어?', '선배님처럼 일 잘하는 사람이요! (진심)', '…아부는 커피로 받는다 😏'], ['퇴근하고 뭐 해?', '헬스장 등록했어요! 이번 달 3번 갔어요 💪', 'ㅋㅋ 나랑 똑같네']];
       const chat = [...CHAT].sort(() => Math.random() - .5).slice(0, 2);
-      for (const c of chat) for (let i = 0; i < c.length; i++) { if (i % 2 === 0) { W.arms = i ? 'laugh' : 'drink'; say(c[i], 2); } else { intern.pose = 'drink'; sayI(c[i], 2.1); } await wait(2.2); W.arms = 'mug'; intern.pose = 'can'; }
+      for (const c of chat) for (let i = 0; i < c.length; i++) { if (i % 2 === 0) { W.arms = i ? 'laugh' : 'drink'; say(c[i], 2); } else { intern.pose = 'can'; iDrink(can2, .06, false); sayI(c[i], 2.1); } await wait(2.2); W.arms = 'mug'; intern.pose = 'can'; }
       say('자, 이제 다시 일하자! 💪', 1.6); sayI('넵! 충전 완료 🔋', 1.6); await wait(1.4);
       W.arms = 'mug'; intern.pose = null;
       const back = walkI([[.1, 2.05], [2.4, 1.7], INT_SEAT]).then(() => { heldI = null; can2.visible = false; intern.state = 'sit'; intern.where = 'desk'; intern.yawT = Math.PI; });
@@ -2372,7 +2459,7 @@ function internTick(dt, t) {
   if (performance.now() > (intern.wcAt ??= performance.now() + wcGap()) && !pomoEnd && !inter.on && !intern.errand && intern.where === 'desk' && !intern.meal && !intern.gone && !introOn && !night.leaving && nightPhase() !== 'sleep') { intern.wcAt = performance.now() + wcGap(); internWC(Math.random() < .35); }
   if (!inter.on && !intern.errand && intern.where === 'desk' && !intern.meal && !intern.gone && !introOn && !mealPhase() && nightPhase() !== 'sleep' && !pomoEnd && (intern.errT = (intern.errT ?? 60) - dt) <= 0) {
     intern.errT = 150 + Math.random() * 150; internErrand(performance.now() - (intern.lastBreak ?? performance.now() - 15 * 60e3) > 18 * 60e3 && !nightPhase() && Math.random() < .4 ? 'snackbreak' : ['cooler', 'coffee', 'vend', 'soda', 'stroll', 'stroll'][Math.floor(Math.random() * 6)]); }
-  if (heldI) { I.R.hand.getWorldPosition(heldI.position); heldI.rotation.y = intern.yaw; }
+  if (heldI && !(iIK.k > 0 && heldI === iIK.item)) { I.R.hand.getWorldPosition(heldI.position); heldI.rotation.y = intern.yaw; }
   internPose(dt, t);
   if (iHeld === 'cap') iHandsMid(cap.position);
   else if (iHeld === 'scroll') { iHandsMid(rolled2.position); rolled2.rotation.y = intern.yaw; }
@@ -2452,7 +2539,7 @@ const I_TSEAT = [-.36, -2.7];
 const dChair2 = new THREE.Group(); scene.add(dChair2); dChair2.position.set(I_TSEAT[0] + .12, 0, I_TSEAT[1]); dChair2.rotation.y = Math.PI / 2;
 { const cm = M(0x0f766e, { roughness: .6 }); mesh(new THREE.BoxGeometry(.46, .05, .44), cm, dChair2, 0, .47, 0); mesh(new THREE.BoxGeometry(.44, .45, .05), cm, dChair2, 0, .75, .21);
   for (const [x, z] of [[-.19, -.18], [.19, -.18], [-.19, .18], [.19, .18]]) mesh(new THREE.CylinderGeometry(.018, .018, .46, 8), metal, dChair2, x, .23, z); }
-async function walkI(pts) { intern.state = 'stand'; intern.walking = true; pts = planAll([intern.x, intern.z], pts);
+async function walkI(pts) { intern.state = 'stand'; intern.walking = true; DYN = workerBox(); try { pts = planAll([intern.x, intern.z], pts); } finally { DYN = null; }
   for (const [x, z] of pts) { const x0 = intern.x, z0 = intern.z, d = Math.hypot(x - x0, z - z0); if (d < .02) continue; intern.yawT = Math.atan2(x - x0, z - z0);
     await step(d / (intern.run ? 3.3 : 1.6), (k, dt) => { intern.x = lerp(x0, x, k); intern.z = lerp(z0, z, k); intern.ph += (dt || .016) * (intern.run ? 16 : 9) * SPEED; }); }
   intern.walking = false; }
@@ -2624,8 +2711,9 @@ async function internErrand(kind) {
       heldI = null; E.item.position.copy(I_TBL_ITEM).y += kind === 'vend' ? .015 : .04; E.item.rotation.set(kind === 'vend' ? -Math.PI / 2 : 0, 0, 0);
       intern.state = 'sit'; intern.atTable = true; intern.pose = null; await wait(.6);
       for (let i = 0; i < 4 && !introOn && nightPhase() !== 'sleep'; i++) {
-        heldI = E.item; E.item.rotation.set(0, 0, 0); intern.pose = E.pose; if (i % 2 === 0) sayI(E.tbl[(i / 2) % E.tbl.length], 2); await wait(2.4);
-        heldI = null; E.item.position.copy(I_TBL_ITEM).y += .04; intern.pose = i === 1 ? 'phone' : null; await wait(i === 1 ? 4 : 1.6); }
+        if (E.pose === 'drink') { intern.pose = null; if (i % 2 === 0) sayI(E.tbl[(i / 2) % E.tbl.length], 2); await wait(.3); await iDrink(E.item, E.item === can2 ? .06 : E.item === iCoffee ? .0425 : .0375, true); await wait(.3); }
+        else { heldI = E.item; E.item.rotation.set(0, 0, 0); intern.pose = E.pose; if (i % 2 === 0) sayI(E.tbl[(i / 2) % E.tbl.length], 2); await wait(2.4);
+        heldI = null; E.item.position.copy(I_TBL_ITEM).y += .04; } intern.pose = i === 1 ? 'phone' : null; await wait(i === 1 ? 4 : 1.6); }
       intern.pose = null; sayI('잘 먹었다~ 😌', 1.3); await wait(.8);
       intern.state = 'stand'; intern.atTable = false; heldI = E.item; intern.pose = kind === 'vend' ? 'carry' : 'can'; await wait(.3);
       await back(); heldI = null; E.item.visible = false;
@@ -2839,4 +2927,4 @@ cam.r = 40; cam.tr = 26; cam.ph = .5;
 resize(); cam.tr = overR(); sync(); drawMenu();
 requestAnimationFrame(frame);
 window.__orbitReady = true; document.body.classList.add('orbit-ready');
-window.ROOM = { errand, get dq() { return { q: queue.length, busy, tubeBusy, wDel, iDel, pumping, away, calling, pomoScene, introOn, panicOn, inBag: night.inBag, iw: intern.where, ihere: intern.here, W: W.state }; }, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), set pomoLeft(ms) { pomoEnd = Date.now() + ms; pomoHalf = true; }, snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
+window.ROOM = { errand, get ikdbg() { const m = new THREE.Vector3(), h = new THREE.Vector3(), top = new THREE.Vector3(0, iIK.h, 0); I.mouth.getWorldPosition(m); I.R.hand.getWorldPosition(h); if (iIK.item) iIK.item.localToWorld(top); return { k: +iIK.k.toFixed(2), mode: iIK.mode, rimToMouth: +top.distanceTo(m).toFixed(3), handToTarget: +h.distanceTo(iIK.target).toFixed(3), sol: iIK.sol.map(v => +v.toFixed(2)), mouth: m.toArray().map(v => +v.toFixed(2)), hand: h.toArray().map(v => +v.toFixed(2)) }; }, idrink(table) { if (table) { iCup.visible = true; iCup.position.set(INT_SEAT[0] + .17, .745 + .0375, .52); iCup.rotation.set(0, 0, 0); return iDrink(iCup, .0375, true); } heldI = can2; can2.visible = true; intern.pose = 'can'; return iDrink(can2, .06, false); }, get iobj() { return intern; }, get dq() { return { q: queue.length, busy, tubeBusy, wDel, iDel, pumping, away, calling, pomoScene, introOn, panicOn, inBag: night.inBag, iw: intern.where, ihere: intern.here, W: W.state }; }, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), set pomoLeft(ms) { pomoEnd = Date.now() + ms; pomoHalf = true; }, snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
