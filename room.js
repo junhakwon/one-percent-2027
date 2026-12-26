@@ -1044,6 +1044,66 @@ function buildHolo(k) {
   h.root.renderOrder = 5; scene.add(h.root); holos[k] = h;
 }
 for (let k = 0; k < 8; k++) buildHolo(k);
+/* ---------- word of the day: one word from the list, a 3D hologram slowly floating top-centre (different on every visit) ---------- */
+const WORDS = ['발전성', '성장성', '장래성', '미래성', '확장성', '진화성', '향상성', '도약력', '신장력', '비약성', '개발성', '번영성', '유망성', '촉망성', '전도(유망함)', '저력', '역량', '자질', '재능', '소질', '기량', '능력', '내공', '잠재능력', '잠재성', '바탕', '밑천', '원천', '기저(에 깔린 힘)', '원동력',
+  '극복력', '회복탄력성', '불굴의 의지', '돌파력', '추진력', '강인함', '끈기', '집념', '지구력', '투지', '근성', '오기', '배짱', '패기', '기개', '반전(의 기회)', '대역전', '뒷심', '역경 극복', '기적', '희망의 불씨', '실마리', '돌파구', '탈출구', '서광', '한 줄기 빛', '전화위복', '기사회생', '역설적 힘', '백전불굴',
+  '칠전팔기', '외유내강', '사막의 오아시스', '진흙 속의 연꽃', '겨울을 이겨낸 꽃 (설중매)', '깨진 틈으로 들어오는 빛', '잡초 같은 생명력', '오뚝이', '언더독의 반란', '그럼에도', '그런데도', '그렇지만', '비록 ~일지라도', '아무리 ~해도', '그 와중에도', '악조건 속에서도', '역풍에도 아랑곳하지 않고', '기어코', '끝내'];
+const word = (() => {
+  let last = -1; try { last = +(localStorage.getItem('onepct.word') ?? -1); } catch (e) { }
+  let i = Math.floor(Math.random() * WORDS.length); if (i === last) i = (i + 1 + Math.floor(Math.random() * (WORDS.length - 1))) % WORDS.length;
+  try { localStorage.setItem('onepct.word', i); } catch (e) { }
+  const raw = WORDS[i], m = raw.match(/^(.*?)\s*\((.+)\)$/), main = m ? m[1] : raw, sub = m ? '(' + m[2] + ')' : '';
+  // canvas text: a glowing face and a solid extrusion colour
+  const big = main.length > 8 ? 84 : 112, W = 1024, Hc = sub ? 300 : 220, F = `900 ${big}px "Pretendard","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif`, FS = `800 ${Math.round(big * .42)}px "Noto Sans KR","Malgun Gothic",sans-serif`;
+  const measure = document.createElement('canvas').getContext('2d'); measure.font = F; const tw = Math.min(W - 40, measure.measureText(main).width);
+  const draw = (face) => { const c = document.createElement('canvas'); c.width = W; c.height = Hc; const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle';
+    const y0 = sub ? Hc * .42 : Hc / 2;
+    if (face) { x.font = F; x.shadowColor = '#22d3ee'; x.shadowBlur = 30; x.fillStyle = '#67e8f9'; x.fillText(main, W / 2, y0, W - 40); x.shadowBlur = 8; x.fillStyle = '#ecfeff'; x.fillText(main, W / 2, y0, W - 40);
+      if (sub) { x.font = FS; x.shadowBlur = 14; x.fillStyle = '#a5f3fc'; x.fillText(sub, W / 2, Hc * .82, W - 40); } }
+    else { x.font = F; x.fillStyle = '#0e7490'; x.fillText(main, W / 2, y0, W - 40); if (sub) { x.font = FS; x.fillText(sub, W / 2, Hc * .82, W - 40); } }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = MAXANI; return t; };
+  const faceT = draw(true), sideT = draw(false), aspect = W / Hc;
+  const grpW = new THREE.Group(); camera.add(grpW); if (!camera.parent) scene.add(camera);
+  const inner = new THREE.Group(); grpW.add(inner);
+  const geo = new THREE.PlaneGeometry(aspect, 1), U = { t: { value: 0 }, a: { value: 0 }, rev: { value: 0 } };
+  const face = new THREE.ShaderMaterial({ uniforms: { map: { value: faceT }, t: U.t, a: U.a, rev: U.rev }, transparent: true, depthWrite: false, depthTest: false,
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
+    fragmentShader: `uniform sampler2D map; uniform float t; uniform float a; uniform float rev; varying vec2 vUv;
+      void main(){ vec4 c = texture2D(map, vUv); float scan = .78 + .22 * sin(vUv.y * 160. - t * 6.);
+        float sweep = smoothstep(.0, .04, abs(fract(vUv.x * .6 - t * .18) - .5) - .46) * .8;
+        float build = smoothstep(rev - .04, rev, vUv.y); // materialises from the bottom up on arrival
+        float flick = .9 + .1 * sin(t * 33.) * sin(t * 7.3);
+        gl_FragColor = vec4(c.rgb * (scan + sweep * .9), c.a * a * flick * (1. - build)); }` });
+  const LAY = 10;
+  for (let i = LAY; i >= 1; i--) { const mm = new THREE.MeshBasicMaterial({ map: sideT, transparent: true, depthWrite: false, depthTest: false, opacity: 0, color: new THREE.Color().setHSL(.53, .7, .45 - i * .025) });
+    const l = new THREE.Mesh(geo, mm); l.position.z = -i * .012; l.renderOrder = 900 + LAY - i; l.userData.op = .9 - i * .045; inner.add(l); }
+  const front = new THREE.Mesh(geo, face); front.renderOrder = 920; inner.add(front);
+  // sparkles drifting around it
+  const N = 26, pg = new THREE.BufferGeometry(), pp = new Float32Array(N * 3), ps = Array.from({ length: N }, () => [Math.random() * 2 - 1, Math.random(), Math.random() * .4 + .2]);
+  pg.setAttribute('position', new THREE.BufferAttribute(pp, 3));
+  const pm = new THREE.PointsMaterial({ color: 0xa5f3fc, size: .025, transparent: true, opacity: 0, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending });
+  const pts = new THREE.Points(pg, pm); pts.renderOrder = 921; inner.add(pts);
+  let show = 0, born = 0;
+  function tick(dt, t) {
+    born += dt; U.t.value = t;
+    const want = mode === 'over' && !cine.mode && !introOn && wallOpen < 0 && (scrollEl ? scrollEl.hidden : true) ? 1 : 0;
+    show = lerp(show, want, 1 - Math.exp(-dt * 3)); grpW.visible = show > .02;
+    if (!grpW.visible) return;
+    U.a.value = show; U.rev.value = Math.min(1.05, born / 2.2);
+    inner.children.forEach(l => { if (l.material.opacity !== undefined && l.userData.op) l.material.opacity = l.userData.op * show * Math.min(1, born / 2.2); });
+    pm.opacity = .8 * show;
+    // top-centre of the view, sized to fit between the date (left) and the growth index (right)
+    const d = 4, th = Math.tan(camera.fov * Math.PI / 360), vh = th * d, vw = vh * camera.aspect;
+    const wWorld = vw * 2 * .46, sc = Math.min(vh * .22, wWorld / (aspect * (tw / W)));
+    grpW.position.set(0, vh * .74, -d); inner.scale.setScalar(sc);
+    // slow levitation: bob, sway, a little tilt — clearly 3D as the extrusion layers shift
+    const T = REDUCE ? 0 : t;
+    inner.position.y = Math.sin(T * .9) * .06 * sc; inner.rotation.set(Math.sin(T * .55) * .12, Math.sin(T * .37) * .42, Math.sin(T * .7) * .03);
+    for (let i = 0; i < N; i++) { const s = ps[i]; s[1] = (s[1] + dt * s[2] * .25) % 1; pp[i * 3] = s[0] * aspect * .55; pp[i * 3 + 1] = (s[1] - .5) * 1.3; pp[i * 3 + 2] = Math.sin(t + i) * .1; }
+    pg.attributes.position.needsUpdate = true;
+  }
+  return { tick, text: raw };
+})();
 function holoTick(dt, t) {
   for (const w of walls) { const h = holos[w.k]; if (!h) continue;
     const want = cine.mode || w.cut > .5 || (wallOpen >= 0 && wallOpen !== w.k) || A.S.set.holo === 0 ? 0 : 1;
@@ -1125,7 +1185,7 @@ function frame(now) {
     w.grp.scale.y = 1 - w.cut * .92; w.board.visible = w.frame.visible = w.cut < .5; for (const u of w.ups) u.visible = w.cut < .5;
     if (w.flash > 0) { w.flash -= dt * .8; w.board.material.emissiveIntensity = .12 + Math.max(0, w.flash) * .5; } });
   pillars.forEach((p, i) => { const a = walls[(i + 7) % 8], b = walls[i]; const s = 1 - Math.max(a.cut, b.cut) * .92; p.scale.y = s; p.position.y = H * s / 2; });
-  holoTick(dt, t); themeTick(dt, t); phoneTick(dt, t); breakTick(dt, t); decorTick(dt, t); officeTick(dt, t);
+  holoTick(dt, t); word.tick(dt, t); themeTick(dt, t); phoneTick(dt, t); breakTick(dt, t); decorTick(dt, t); officeTick(dt, t);
   renderer.render(scene, camera);
   // DOM layer: wall labels, speech bubbles
   walls.forEach(w => { const d = dirOf(w.k); tmp.set(d.x * (AP - .25), H + .35 - (w.cut * 3), d.z * (AP - .25)); const q = proj(tmp);
@@ -2937,4 +2997,4 @@ cam.r = 40; cam.tr = 26; cam.ph = .5;
 resize(); cam.tr = overR(); sync(); drawMenu();
 requestAnimationFrame(frame);
 window.__orbitReady = true; document.body.classList.add('orbit-ready');
-window.ROOM = { errand, holo(k) { holos.forEach((h, i) => (k == null || i === k) && h && h.perform()); }, get ikdbg() { const m = new THREE.Vector3(), h = new THREE.Vector3(), top = new THREE.Vector3(0, iIK.h, 0); I.mouth.getWorldPosition(m); I.R.hand.getWorldPosition(h); if (iIK.item) iIK.item.localToWorld(top); return { k: +iIK.k.toFixed(2), mode: iIK.mode, rimToMouth: +top.distanceTo(m).toFixed(3), handToTarget: +h.distanceTo(iIK.target).toFixed(3), sol: iIK.sol.map(v => +v.toFixed(2)), mouth: m.toArray().map(v => +v.toFixed(2)), hand: h.toArray().map(v => +v.toFixed(2)) }; }, idrink(table) { if (table) { iCup.visible = true; iCup.position.set(INT_SEAT[0] + .17, .745 + .0375, .52); iCup.rotation.set(0, 0, 0); return iDrink(iCup, .0375, true); } heldI = can2; can2.visible = true; intern.pose = 'can'; return iDrink(can2, .06, false); }, get iobj() { return intern; }, get dq() { return { q: queue.length, busy, tubeBusy, wDel, iDel, pumping, away, calling, pomoScene, introOn, panicOn, inBag: night.inBag, iw: intern.where, ihere: intern.here, W: W.state }; }, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), set pomoLeft(ms) { pomoEnd = Date.now() + ms; pomoHalf = true; }, snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
+window.ROOM = { errand, get word() { return word.text; }, holo(k) { holos.forEach((h, i) => (k == null || i === k) && h && h.perform()); }, get ikdbg() { const m = new THREE.Vector3(), h = new THREE.Vector3(), top = new THREE.Vector3(0, iIK.h, 0); I.mouth.getWorldPosition(m); I.R.hand.getWorldPosition(h); if (iIK.item) iIK.item.localToWorld(top); return { k: +iIK.k.toFixed(2), mode: iIK.mode, rimToMouth: +top.distanceTo(m).toFixed(3), handToTarget: +h.distanceTo(iIK.target).toFixed(3), sol: iIK.sol.map(v => +v.toFixed(2)), mouth: m.toArray().map(v => +v.toFixed(2)), hand: h.toArray().map(v => +v.toFixed(2)) }; }, idrink(table) { if (table) { iCup.visible = true; iCup.position.set(INT_SEAT[0] + .17, .745 + .0375, .52); iCup.rotation.set(0, 0, 0); return iDrink(iCup, .0375, true); } heldI = can2; can2.visible = true; intern.pose = 'can'; return iDrink(can2, .06, false); }, get iobj() { return intern; }, get dq() { return { q: queue.length, busy, tubeBusy, wDel, iDel, pumping, away, calling, pomoScene, introOn, panicOn, inBag: night.inBag, iw: intern.where, ihere: intern.here, W: W.state }; }, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), set pomoLeft(ms) { pomoEnd = Date.now() + ms; pomoHalf = true; }, snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
