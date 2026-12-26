@@ -71,6 +71,7 @@ function figure(m, hi, opt = {}) {
   return R;
 }
 const ease = x => x * x * (3 - 2 * x);
+const lerpN = (a, b, k) => (a ?? 0) + (b - (a ?? 0)) * k;
 // pose: values in radians; missing keys = neutral
 function pose(R, p) {
   R.pelvis.position.y = p.py ?? .46; R.spine.rotation.set(p.sp || 0, p.sy || 0, p.sz || 0);
@@ -186,6 +187,15 @@ export function makeHolo(kind, g = {}) {
     X.board.rotation.y = -.35;
   } else G = glyphs(fx, ['⭐', '✨', '🔥'], css, 3);
 
+  // burst: a shockwave ring at the base + sparkles shooting up (on a new note or a tap)
+  const burstM = basic(0, hiC), burst = add(new THREE.Mesh(new THREE.RingGeometry(.3, .315, 48), burstM), root, 0, .02, 0); burst.rotation.x = -Math.PI / 2;
+  const sparkM = holoMat(hiC, 3); const sparks = parts(18, .011, sparkM); sparks.forEach(p => { p.o.material = sparkM; });
+  // signature move: sig = 0..1 over SIG seconds (0 = none); a new one every 18–35 s
+  const SIG = 3.2; let sig = 0, sigT = 8 + Math.random() * 20, burstK = 0;
+  function perform(big) { if (sig <= 0) sig = 1e-4; if (big) { burstK = 1e-4; local(R.pelvis, tmpV); for (let i = 0; i < 18; i++) spawn(sparks, tmpV.clone().add(new THREE.Vector3((Math.random() - .5) * .2, 0, (Math.random() - .5) * .2)), new THREE.Vector3((Math.random() - .5) * .5, .6 + Math.random() * .7, (Math.random() - .5) * .5), 1 + Math.random() * .5); } }
+  if (kind === 'career') { X.trophy = grp(R.R.hand, 0, -.02, .02); const cup = new THREE.LatheGeometry([[0, 0], [.03, 0], [.012, .02], [.01, .05], [.04, .07], [.045, .12], [0, .12]].map(([x, y]) => new THREE.Vector2(x, y)), 16);
+    add(new THREE.Mesh(cup, mHi), X.trophy, 0, -.01, 0).rotation.x = Math.PI; for (const sd of [-1, 1]) ring(.018, .004, mHi, X.trophy, sd * .045, -.08, 0, Math.PI).rotation.z = sd > 0 ? -Math.PI / 2 : Math.PI / 2; X.trophy.visible = false; }
+  if (kind === 'run') { X.tape = add(new THREE.Mesh(new THREE.PlaneGeometry(.5, .025), mHi), stage, 0, .55, .6); X.tape.visible = false; for (const sd of [-1, 1]) { const po = box(.012, .6, .012, mDim, X.tape, sd * .25, -.27, 0); } }
   let flick = 0, last = 0;
   function spawn(P, at, vel, life) { const q = P.find(p => p.life <= 0); if (!q) return; q.o.position.copy(at); q.v.copy(vel); q.life = life; q.max = life; }
   function stepParts(P, dt, grav, a) { for (const p of P) { if (p.life <= 0) { p.o.visible = false; continue; } p.life -= dt; p.v.y -= grav * dt; p.o.position.addScaledVector(p.v, dt); p.o.visible = true; const s = Math.max(.01, p.life / p.max); p.o.scale.setScalar(.6 + s * .6); } }
@@ -204,6 +214,12 @@ export function makeHolo(kind, g = {}) {
     // rare glitch: a quick sideways jitter, like a real projector
     if ((flick -= dt) < 0) flick = 4 + Math.random() * 6; R.root.position.x = flick < .12 ? (Math.random() - .5) * .04 : 0;
     if ((last -= dt) < 0) { last = 2 + Math.random() * 3; } const blink = last < .12; R['eye1'].scale.y = R['eye-1'].scale.y = blink ? .2 : 1;
+    // signature move timing
+    if (sig <= 0 && (sigT -= dt) < 0) { sigT = 18 + Math.random() * 17; perform(false); }
+    if (sig > 0) { sig += dt / SIG; if (sig >= 1) sig = 0; }
+    const env = sig > 0 ? Math.sin(Math.min(1, sig) * Math.PI) : 0;
+    if (burstK > 0) { burstK += dt * .9; burst.scale.setScalar(1 + burstK * 2.2); burstM.opacity = Math.max(0, 1 - burstK) * a; if (burstK >= 1) { burstK = 0; burstM.opacity = 0; } }
+    stepParts(sparks, dt, .5, a); sparkM.uniforms.a.value = a;
     let p = {};
     if (kind === 'lang') {
       const talk = Math.sin(tt * 2.2);
@@ -226,7 +242,7 @@ export function makeHolo(kind, g = {}) {
     } else if (kind === 'swim') {
       const w = tt * 3.2;
       R.root.rotation.y = Math.PI / 2; R.body.rotation.set(Math.PI / 2 - .08, 0, Math.sin(w) * .35); R.body.position.set(0, .3, -.42);
-      p = { lx: -w % (Math.PI * 2), rx: -(w + Math.PI) % (Math.PI * 2), lex: -.25, rex: -.25, lh: Math.sin(tt * 11) * .3, rh: -Math.sin(tt * 11) * .3, lk: .15, rk: .15, hy: Math.sin(w) > .85 ? .9 : 0 };
+      p = { lx: w % (Math.PI * 2), rx: (w + Math.PI) % (Math.PI * 2), lex: -.25, rex: -.25, lh: Math.sin(tt * 11) * .3, rh: -Math.sin(tt * 11) * .3, lk: .15, rk: .15, hy: Math.sin(w) > .85 ? .9 : 0 };
       const a3 = X.water.geometry.attributes.position.array; for (let i = 0; i < a3.length; i += 3) a3[i + 2] = Math.sin(X.wpos[i] * 9 + tt * 4) * .015 + Math.cos(X.wpos[i + 1] * 11 - tt * 3) * .012;
       X.water.geometry.attributes.position.needsUpdate = true;
       // splashes where a hand enters the water, bubbles off the face
@@ -260,15 +276,25 @@ export function makeHolo(kind, g = {}) {
       if (R.cape) { const ca = R.cape.geometry.attributes.position.array; for (let i = 0; i < ca.length; i += 3) { const y = -R.capeP[i + 1]; ca[i + 2] = -Math.pow(y, 1.4) * .5 - Math.sin(tt * 4 + y * 9 + R.capeP[i] * 6) * .03 * y * 3; }
         R.cape.geometry.attributes.position.needsUpdate = true; R.cape.geometry.computeVertexNormals(); }
     }
+    if (env > 0) {
+      if (kind === 'lang') { Object.assign(p, { sp: .55 * env, hx: .25 * env, rx: lerpN(p.rx, -.4, env), lx: lerpN(p.lx, -.4, env), rex: lerpN(p.rex, -.3, env), lex: lerpN(p.lex, -.3, env) }); if (G && Math.random() < dt * 6) { const o = G.list[Math.floor(Math.random() * G.list.length)]; if (o.k > .6) o.k = 0; } }
+      else if (kind === 'read') { Object.assign(p, { hx: lerpN(p.hx, -.35, env), sp: lerpN(p.sp, .1, env), rx: lerpN(p.rx, -2.9, env), rex: lerpN(p.rex, -.1, env), rz: lerpN(p.rz, -.2, env) }); if (G) { const o = G.list[0]; o.s.material.map = G.texs[1]; o.k = Math.min(o.k, .5); } }
+      else if (kind === 'run') { const w = tt * 14; Object.assign(p, { sp: .3, lh: -Math.sin(w) * 1.05, rh: Math.sin(w) * 1.05, lx: Math.sin(w) * 1.2, rx: -Math.sin(w) * 1.2 }); X.tape.visible = true; X.tape.position.z = .6 - sig * 1.2; X.tape.scale.x = sig > .5 ? .4 : 1; }
+      else if (kind === 'swim') { X.water.position.y = .25 - env * .02; if (Math.random() < dt * 30) { local(Math.random() < .5 ? R.L.hand : R.R.hand, tmpV); spawn(X.drops, tmpV.setY(.27), new THREE.Vector3((Math.random() - .5) * .5, .5 + Math.random() * .4, (Math.random() - .5) * .5), .5); } }
+      else if (kind === 'pull') { R.body.position.y += env * .16; Object.assign(p, { lex: lerpN(p.lex, -.2, env), rex: lerpN(p.rex, -.2, env), lx: lerpN(p.lx, -.4, env), rx: lerpN(p.rx, -.4, env), lz: lerpN(p.lz, .9, env), rz: lerpN(p.rz, -.9, env), hx: -.25 }); }
+      else if (kind === 'money') { Object.assign(p, { rx: lerpN(p.rx, -2.8, env), rex: -.2, lx: lerpN(p.lx, -2.8, env), lz: .3, lex: -.2 }); if (Math.random() < dt * 10) { local(R.head, tmpV); spawn(sparks, tmpV.add(new THREE.Vector3(0, .1, 0)), new THREE.Vector3((Math.random() - .5) * .8, .5 + Math.random() * .4, (Math.random() - .5) * .8), 1.2); } }
+      else if (kind === 'career') { Object.assign(p, { rx: lerpN(p.rx, -2.95, env), rz: lerpN(p.rz, -.1, env), rex: -.05, hx: -.3 }); X.trophy.visible = env > .15; }
+      else { stage.position.y += env * .22; Object.assign(p, { lx: -3.0, rx: -3.0, lz: .15, rz: -.15, lh: -.4 * env, lk: .9 * env }); }
+    } else { if (X.trophy) X.trophy.visible = false; if (X.tape) X.tape.visible = false; }
     pose(R, p);
     // drifting words / symbols
     if (G) for (const o of G.list) {
       o.k += dt * (kind === 'pull' ? .55 : .32); if (o.k > 1) { o.k -= 1; o.w = (o.w + G.list.length) % G.texs.length; if (kind !== 'pull') o.s.material.map = G.texs[o.w]; }
       local(R.head, o.s.position);
       const side = kind === 'lang' ? 1 : 0;
-      o.s.position.x += side * (.12 + o.k * .16) + (kind === 'lang' ? 0 : Math.sin(o.k * 5 + o.w) * .16); o.s.position.y += .1 + o.k * .26; o.s.position.z += .06;
-      o.s.material.opacity = Math.sin(o.k * Math.PI) * a * .95; const sc = kind === 'lang' ? .3 : .2; o.s.scale.set(sc * (.8 + o.k * .3), sc * .5 * (.8 + o.k * .3), 1);
+      o.s.position.x += side * (.1 + o.k * .34) + (kind === 'lang' ? 0 : Math.sin(o.k * 5 + o.w) * .2); o.s.position.y += (kind === 'lang' ? .02 + o.k * .07 : .08 + o.k * .12); o.s.position.z += .06 + (kind === 'lang' ? o.k * .08 : 0);
+      o.s.material.opacity = Math.sin(o.k * Math.PI) * a * .95; const sc = kind === 'lang' ? .26 : .18; o.s.scale.set(sc * (.8 + o.k * .3), sc * .5 * (.8 + o.k * .3), 1);
     }
   }
-  return { root, tick, kind };
+  return { root, hit: stage, tick, kind, cheer: () => perform(true), perform: () => perform(true) };
 }
