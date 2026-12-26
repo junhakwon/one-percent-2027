@@ -2079,6 +2079,62 @@ const SODA = [['FIZZ', '#dc2626'], ['LEMON', '#facc15'], ['GRAPE', '#7c3aed'], [
   mesh(new THREE.BoxGeometry(.5, .2, .02), M(0x0b0f19), sodaG, -.1, .3, .351, false);
   mesh(new THREE.BoxGeometry(.48, .16, .012), M(0x374151, { roughness: .3, metalness: .4 }), sodaG, -.1, .31, .362, false);
   mesh(new THREE.BoxGeometry(.87, .12, .72), M(0xdc2626, { roughness: .35 }), sodaG, 0, 1.79, 0); }
+/* ---------- side / back advertisements: fake brands, "fast, quick energy" ---------- */
+function adTex(w, h, o) {
+  return canvasTex(w, h, (x) => {
+    const g = x.createLinearGradient(0, 0, w, h); g.addColorStop(0, o.c1); g.addColorStop(.55, o.c2); g.addColorStop(1, o.c3); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    // speed streaks
+    x.save(); x.globalAlpha = .18; x.fillStyle = '#fff'; for (let i = 0; i < 22; i++) { const y = (i * 97) % h, l = 80 + (i * 53) % 260; x.fillRect((i * 131) % w - 60, y, l, 6 + i % 3 * 3); } x.restore();
+    // sunburst behind the hero
+    x.save(); x.translate(w / 2, h * .5); x.globalAlpha = .16; x.fillStyle = '#fff'; for (let i = 0; i < 18; i++) { x.rotate(Math.PI / 9); x.beginPath(); x.moveTo(0, 0); x.lineTo(-40, -h); x.lineTo(40, -h); x.fill(); } x.restore();
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    // brand
+    x.save(); x.translate(w / 2, h * .1); x.rotate(-.06); x.font = `italic 900 ${o.bs}px ${FONT}`; x.lineWidth = 14; x.strokeStyle = '#0b0f19'; x.strokeText(o.brand, 0, 0); x.fillStyle = o.ink; x.fillText(o.brand, 0, 0); x.restore();
+    x.font = `900 40px ${FONT}`; x.fillStyle = '#fff'; x.fillText(o.sub, w / 2, h * .175);
+    o.hero(x, w / 2, h * .5);
+    // slogan block
+    x.save(); x.translate(w / 2, h * .8); x.rotate(-.05); x.fillStyle = '#0b0f19'; x.fillRect(-w * .46, -70, w * .92, 140); x.fillStyle = o.ink;
+    x.font = `italic 900 64px ${FONT}`; x.fillText('FAST.', -w * .2, -24); x.fillStyle = '#fff'; x.fillText('QUICK.', w * .2, -24); x.fillStyle = o.ink; x.font = `italic 900 52px ${FONT}`; x.fillText('ENERGY!', 0, 38); x.restore();
+    x.font = `800 30px ${FONT}`; x.fillStyle = '#fff'; x.fillText(o.tag, w / 2, h * .93);
+    x.font = `600 16px ${FONT}`; x.globalAlpha = .7; x.fillText('* 가상의 브랜드입니다', w / 2, h * .975);
+  });
+}
+function bolt(x, cx, cy, s, c) { x.save(); x.translate(cx, cy); x.scale(s, s); x.beginPath(); x.moveTo(20, -120); x.lineTo(-50, 10); x.lineTo(-5, 10); x.lineTo(-25, 120); x.lineTo(55, -20); x.lineTo(8, -20); x.closePath(); x.lineWidth = 10; x.strokeStyle = '#0b0f19'; x.stroke(); x.fillStyle = c; x.fill(); x.restore(); }
+// soda machine side (world +z face, the one you see from the office): VOLT RUSH energy drink
+{
+  const tex = adTex(560, 1400, { c1: '#1e1b4b', c2: '#2563eb', c3: '#06b6d4', ink: '#facc15', brand: 'VOLT RUSH', bs: 96, sub: '에너지 드링크', tag: '3초 충전 · 하루 종일 직진',
+    hero: (x, cx, cy) => {
+      // tilted can with a lightning bolt
+      x.save(); x.translate(cx, cy); x.rotate(.12);
+      const cw = 190, ch = 400; x.fillStyle = '#0b0f19'; x.fillRect(-cw / 2 - 8, -ch / 2 - 8, cw + 16, ch + 16);
+      const cg = x.createLinearGradient(-cw / 2, 0, cw / 2, 0); cg.addColorStop(0, '#94a3b8'); cg.addColorStop(.25, '#f8fafc'); cg.addColorStop(.6, '#cbd5e1'); cg.addColorStop(1, '#64748b');
+      x.fillStyle = cg; x.fillRect(-cw / 2, -ch / 2, cw, 26); x.fillRect(-cw / 2, ch / 2 - 26, cw, 26);
+      const bg = x.createLinearGradient(-cw / 2, 0, cw / 2, 0); bg.addColorStop(0, '#1d4ed8'); bg.addColorStop(.3, '#60a5fa'); bg.addColorStop(1, '#1e3a8a'); x.fillStyle = bg; x.fillRect(-cw / 2, -ch / 2 + 26, cw, ch - 52);
+      bolt(x, 0, 0, 1.15, '#facc15'); x.font = `italic 900 34px ${FONT}`; x.fillStyle = '#fff'; x.fillText('VOLT', 0, -ch / 2 + 60); x.restore();
+      bolt(x, cx - 175, cy - 150, .55, '#facc15'); bolt(x, cx + 180, cy + 120, .6, '#fde047');
+      x.save(); x.font = `900 44px ${FONT}`; x.fillStyle = '#facc15'; x.strokeStyle = '#0b0f19'; x.lineWidth = 8; x.translate(cx + 150, cy - 210); x.rotate(.25); x.strokeText('ZAP!', 0, 0); x.fillText('ZAP!', 0, 0); x.restore();
+    } });
+  const ad = mesh(new THREE.PlaneGeometry(.64, 1.6), new THREE.MeshStandardMaterial({ map: tex, roughness: .45, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .35 }), sodaG, -.427, .93, 0, false); ad.rotation.y = -Math.PI / 2;
+  const fr = M(0xcbd5e1, { metalness: .6, roughness: .3 });
+  for (const [y, h] of [[.12, .02], [1.74, .02]]) mesh(new THREE.BoxGeometry(.01, h, .66), fr, sodaG, -.43, y, 0, false);
+}
+// snack machine back: TURBO CRUNCH energy bar
+{
+  const tex = adTex(620, 1400, { c1: '#450a0a', c2: '#ea580c', c3: '#facc15', ink: '#fde047', brand: 'TURBO CRUNCH', bs: 74, sub: '에너지 바', tag: '한 입에 부스트 · 오후 3시 구원투수',
+    hero: (x, cx, cy) => {
+      x.save(); x.translate(cx, cy); x.rotate(-.18);
+      const bw = 420, bh = 150; x.fillStyle = '#0b0f19'; x.fillRect(-bw / 2 - 8, -bh / 2 - 8, bw + 16, bh + 16);
+      const wg = x.createLinearGradient(0, -bh / 2, 0, bh / 2); wg.addColorStop(0, '#fb923c'); wg.addColorStop(.5, '#dc2626'); wg.addColorStop(1, '#7f1d1d'); x.fillStyle = wg; x.fillRect(-bw / 2, -bh / 2, bw, bh);
+      x.fillStyle = '#fde68a'; for (let i = 0; i < 9; i++) { x.beginPath(); x.moveTo(-bw / 2 - 16, -bh / 2 + i * bh / 9); x.lineTo(-bw / 2, -bh / 2 + (i + .5) * bh / 9); x.lineTo(-bw / 2 - 16, -bh / 2 + (i + 1) * bh / 9); x.fill(); x.beginPath(); x.moveTo(bw / 2 + 16, -bh / 2 + i * bh / 9); x.lineTo(bw / 2, -bh / 2 + (i + .5) * bh / 9); x.lineTo(bw / 2 + 16, -bh / 2 + (i + 1) * bh / 9); x.fill(); }
+      x.font = `italic 900 58px ${FONT}`; x.fillStyle = '#fde047'; x.strokeStyle = '#0b0f19'; x.lineWidth = 8; x.strokeText('TURBO', 0, 4); x.fillText('TURBO', 0, 4); x.restore();
+      // a bitten bar piece with crumbs flying
+      x.save(); x.translate(cx + 40, cy + 200); x.rotate(.3); x.fillStyle = '#92400e'; x.fillRect(-90, -40, 180, 80); x.fillStyle = '#d97706'; for (let i = 0; i < 14; i++) x.fillRect(-80 + (i * 37) % 160, -30 + (i * 23) % 60, 14, 10); x.fillStyle = '#ea580c'; x.beginPath(); x.arc(90, 0, 34, 0, Math.PI * 2); x.fill(); x.restore();
+      x.fillStyle = '#fbbf24'; for (let i = 0; i < 12; i++) x.fillRect(cx + 150 + (i * 29) % 80, cy + 150 + (i * 41) % 110, 10, 8);
+      bolt(x, cx - 190, cy - 190, .5, '#fde047'); bolt(x, cx + 200, cy - 160, .45, '#fff');
+      x.save(); x.font = `900 46px ${FONT}`; x.fillStyle = '#fff'; x.strokeStyle = '#0b0f19'; x.lineWidth = 8; x.translate(cx - 150, cy + 160); x.rotate(-.2); x.strokeText('CRUNCH!', 0, 0); x.fillText('CRUNCH!', 0, 0); x.restore();
+    } });
+  const ad = mesh(new THREE.PlaneGeometry(.8, 1.66), new THREE.MeshStandardMaterial({ map: tex, roughness: .45, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .35 }), vendG, 0, .92, -.352, false); ad.rotation.y = Math.PI;
+}
 const SODA_AT = [-2.72, 1.68];
 const can = new THREE.Group(); scene.add(can); can.visible = false;
 const canM = M(0xdc2626, { roughness: .3, metalness: .5 });
