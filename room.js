@@ -2890,7 +2890,7 @@ const ERR = {
   soda: { at: SODA_AT, item: can2, pose: 'drink', go: '탄산 충전하러 🥤', get: '치익— 🥤', tbl: ['크으~ 🥤', '(트림 참는 중) 😳', '역시 탄산이 최고야'] },
 };
 /* ---------- tomato crate behind the intern: one tomato per finished pomodoro, counter on the side ---------- */
-const CRATE_AT = [4.9, 2.35], CRATE_STAND = [2.72, 2.35];
+const CRATE_AT = [3.5, 2.0], CRATE_STAND = [2.6, 2.0];
 const pomoTotal = () => Object.values(A.S.pomo || {}).reduce((s, v) => s + (+v || 0), 0);
 const crate = (() => {
   const g = new THREE.Group(); scene.add(g); g.position.set(CRATE_AT[0], 0, CRATE_AT[1]);
@@ -2916,19 +2916,19 @@ const crate = (() => {
     x.fillStyle = '#16a34a'; for (let i = 0; i < 5; i++) { x.save(); x.translate(58, 26); x.rotate(i / 5 * Math.PI * 2); x.fillRect(-3, -12, 6, 12); x.restore(); }
     x.fillStyle = '#fef3c7'; x.font = `900 52px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('× ' + n, 160, 52); ct.needsUpdate = true; }
   // tomatoes: real-ish size (r 8.5cm) in their own unscaled group, instanced so hundreds stay cheap
-  g.scale.setScalar(5); // the crate itself is 5x (3.2m x 1.8m x 1.5m)
+  g.scale.setScalar(1.6); // about 1m x 0.58m x 0.48m
   const tg = new THREE.Group(); scene.add(tg); tg.position.copy(g.position);
-  const TR = .085, tGeo = new THREE.SphereGeometry(TR, 16, 12), tM = M(0xdc2626, { roughness: .35 }), cGeo = new THREE.ConeGeometry(TR * .5, TR * .35, 5), cM = M(0x15803d, { roughness: .7 });
+  const TR = .045, tGeo = new THREE.SphereGeometry(TR, 16, 12), tM = M(0xdc2626, { roughness: .35 }), cGeo = new THREE.ConeGeometry(TR * .5, TR * .35, 5), cM = M(0x15803d, { roughness: .7 });
   const makeTom = () => { const m = new THREE.Group(); const b = new THREE.Mesh(tGeo, tM); b.scale.y = .82; b.castShadow = true; m.add(b); const c = new THREE.Mesh(cGeo, cM); c.position.y = TR * .85; c.rotation.x = Math.PI; m.add(c); return m; };
-  const NX = 15, NZ = 8, PER = NX * NZ, MAXV = PER * 5;
+  const NX = 9, NZ = 5, PER = NX * NZ, MAXV = PER * 5;
   const body = new THREE.InstancedMesh(tGeo, tM, MAXV), cal = new THREE.InstancedMesh(cGeo, cM, MAXV); body.castShadow = true; body.receiveShadow = true; body.count = cal.count = 0; tg.add(body, cal);
-  const slot = i => { const l = Math.floor(i / PER), r = i % PER, h = hash('tom' + i); return [-1.33 + (r % NX) * .19 + (h % 7 - 3) * .006, .09 + TR * .82 + l * .15, -.665 + Math.floor(r / NX) * .19 + (h % 5 - 2) * .008, (h % 360) * Math.PI / 180]; };
+  const slot = i => { const l = Math.floor(i / PER), r = i % PER, h = hash('tom' + i); return [-.4 + (r % NX) * .1 + (h % 7 - 3) * .003, .03 + TR * .82 + l * .08, -.2 + Math.floor(r / NX) * .1 + (h % 5 - 2) * .004, (h % 360) * Math.PI / 180]; };
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, .82, 1), _s1 = new THREE.Vector3(1, 1, 1), _c = new THREE.Vector3();
   function put(i) { if (i >= MAXV) return; const [x, y, z, ry] = slot(i); _e.set(((hash('r' + i) % 9) - 4) * .05, ry, 0); _q.setFromEuler(_e); _p.set(x, y, z);
     body.setMatrixAt(i, _m.compose(_p, _q, _s)); _c.set(0, TR * .85, 0).applyQuaternion(_q).add(_p); _e.x += Math.PI; _q.setFromEuler(_e); cal.setMatrixAt(i, _m.compose(_c, _q, _s1));
     body.count = cal.count = Math.max(body.count, i + 1); body.instanceMatrix.needsUpdate = cal.instanceMatrix.needsUpdate = true; body.computeBoundingSphere(); cal.computeBoundingSphere(); }
   let shown = pomoTotal(); for (let i = 0; i < Math.min(shown, MAXV); i++) put(i); drawCount(shown);
-  return { g, makeTom, put, drawCount, MAXV, get shown() { return shown; }, set shown(v) { shown = v; }, slotWorld(i) { const [x, y, z] = slot(Math.min(i, MAXV - 1)); return new THREE.Vector3(x, y + (i >= MAXV ? .15 : 0), z).add(tg.position); }, busy: false };
+  return { g, makeTom, put, drawCount, MAXV, get shown() { return shown; }, set shown(v) { shown = v; }, slotWorld(i) { const [x, y, z] = slot(Math.min(i, MAXV - 1)); return new THREE.Vector3(x, y + (i >= MAXV ? .08 : 0), z).add(tg.position); }, busy: false };
 })();
 const handTom = crate.makeTom(); scene.add(handTom); handTom.visible = false;
 async function crateRun() {
@@ -2939,7 +2939,7 @@ async function crateRun() {
       let ok = false;
       if (intern.here && !intern.gone) for (let k = 0; k < 40 && !(ok = internFree() && !pomoEnd); k++) await wait(3);
       if (!ok) { // nobody to carry it: it drops in by itself
-        const to = crate.slotWorld(i); handTom.visible = true; await step(.6, u => handTom.position.set(to.x, to.y + (1 - u) * (1 - u) * 2.2, to.z)); handTom.visible = false; crate.put(i);
+        const to = crate.slotWorld(i); handTom.visible = true; await step(.6, u => handTom.position.set(to.x, to.y + (1 - u) * (1 - u) * .8, to.z)); handTom.visible = false; crate.put(i);
         crate.shown = i + 1; crate.drawCount(crate.shown); continue;
       }
       intern.errand = 'tomato'; intern.where = 'away'; intern.pose = null; intern.act = 'listen'; drawLaptop('off');
@@ -2948,7 +2948,7 @@ async function crateRun() {
         handTom.visible = true; heldI = handTom; intern.pose = 'can';
         await walkI([INT_STAND, CRATE_STAND]); intern.yawT = Math.PI / 2; await wait(.45); intern.pose = 'can'; await wait(.3);
         heldI = null; const from = handTom.position.clone(), to = crate.slotWorld(i);
-        intern.pose = 'cheer'; await step(.9, u => { const h = u * u; handTom.position.set(lerp(from.x, to.x, h), lerp(from.y, to.y, u) + 4 * 1.25 * u * (1 - u), lerp(from.z, to.z, h)); handTom.rotation.x += .2; });
+        intern.pose = 'cheer'; await step(.6, u => { const h = u; handTom.position.set(lerp(from.x, to.x, h), lerp(from.y, to.y, u) + 4 * .45 * u * (1 - u), lerp(from.z, to.z, h)); handTom.rotation.x += .2; });
         crate.put(i); handTom.visible = false;
         crate.shown = i + 1; crate.drawCount(crate.shown); if (alarmOn()) beep(880, .08, .04, 'sine', 0);
         sayI(crate.shown % 10 === 0 ? `벌써 ${crate.shown}개! 🍅🎉` : `${crate.shown}개째 🍅`, 1.6); await wait(.6); intern.pose = null;
