@@ -1633,7 +1633,7 @@ const decorG = new THREE.Group(); scene.add(decorG);
 const decorAnim = { fish: [], platter: null, tail: null, neon: null };
 function spot(a, r) { const g = new THREE.Group(); const t = a * Math.PI / 180; g.position.set(Math.sin(t) * r, 0, Math.cos(t) * r); g.rotation.y = t + Math.PI; decorG.add(g); return g; }
 const DECOR = {
-  plant() { const g = spot(45, 3.4); mesh(new THREE.CylinderGeometry(.22, .16, .36, 18), M(0xc2410c, { roughness: .8 }), g, 0, .18, 0); mesh(new THREE.CylinderGeometry(.2, .2, .02, 18), M(0x3f2a1a), g, 0, .35, 0, false);
+  plant() { const g = spot(45, 3.4); mesh(new THREE.CylinderGeometry(.22, .16, .36, 18, 1, true), M(0xc2410c, { roughness: .8, side: THREE.DoubleSide }), g, 0, .18, 0); mesh(new THREE.CircleGeometry(.205, 18), M(0x3f2a1a, { roughness: 1 }), g, 0, .32, 0, false).rotation.x = -Math.PI / 2; /* open pot, soil sits 4cm below the rim: no coplanar faces left to flicker */
     const lf = M(0x15803d, { roughness: .6 }); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, s = mesh(new THREE.CylinderGeometry(.012, .012, .5 + (i % 3) * .15, 6), M(0x166534), g, Math.sin(a) * .06, .55 + (i % 3) * .07, Math.cos(a) * .06); s.rotation.set(Math.cos(a) * .45, 0, -Math.sin(a) * .45);
       const l = mesh(new THREE.SphereGeometry(.15, 12, 8), lf, g, Math.sin(a) * .22, .8 + (i % 3) * .14, Math.cos(a) * .22); l.scale.set(1, .25, .7); l.rotation.set(Math.cos(a) * .6, a, -Math.sin(a) * .6); } return g; },
   poster() { const g = spot(315, 3.6), wd = M(0x92400e);
