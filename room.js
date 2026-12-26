@@ -80,6 +80,10 @@ css.textContent = `
 .sacts .num{font-size:12.5px;color:#8a6a3c;font-weight:650;text-decoration:underline;padding:6px 2px}
 .sacts .send{margin-left:auto;padding:13px 18px;border-radius:13px;background:#5a3d12;color:#fff7df;font:800 15px/1 ${FONT}}
 .sacts .send:disabled{opacity:.35}
+.sacts .mic{margin-left:auto;width:48px;height:44px;border-radius:13px;background:#fff7df;border:1.5px solid #e3cfa5;font-size:20px;flex:none}
+.sacts .mic+.send{margin-left:0}
+.sacts .mic.on{background:#e11d48;border-color:#9f1239;animation:micP 1.1s ease-in-out infinite}
+@keyframes micP{50%{box-shadow:0 0 0 7px rgba(225,29,72,.22)}}
 .rm-wall{position:absolute;left:0;right:0;bottom:0;z-index:7;max-height:58vh;display:flex;flex-direction:column;background:#fff;color:#1d2333;border-radius:24px 24px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.35);animation:wpIn .35s cubic-bezier(.2,.8,.2,1);max-width:560px;margin:0 auto}
 .rm-wall[hidden]{display:none}
 @keyframes wpIn{from{transform:translateY(40%);opacity:0}}
@@ -156,7 +160,7 @@ root.innerHTML = `
  <div class="paper" id="paper"><h3>오늘의 두루마리</h3><p class="sd" id="sDate"></p>
   <div class="gpick" id="gpick">${A.GOALS.map((g, k) => `<button data-g="${k}" style="--gc:${g.c}" aria-pressed="false"><span>${g.e}</span>${g.n}</button>`).join('')}</div>
   <textarea id="stext" maxlength="500" placeholder="무엇을 했나요? 목표에 한 걸음 다가간 일을 적어요&#10;예) 아침 5km 달림, 생각보다 덜 힘들었음"></textarea>
-  <span class="cnt" id="sCnt"></span><div class="sacts"><button class="later" id="sLater">나중에</button><button class="num" id="sNum">숫자로 기록</button><button class="send" id="sSend" disabled>📨 보내기</button></div></div>
+  <span class="cnt" id="sCnt"></span><div class="sacts"><button class="later" id="sLater">나중에</button><button class="num" id="sNum">숫자로 기록</button><button class="mic" id="sMic" aria-label="말로 적기" aria-pressed="false">🎤</button><button class="send" id="sSend" disabled>📨 보내기</button></div></div>
  <div class="rod" id="rodB"></div></div></div>
 <section class="rm-wall" id="wallp" hidden></section>
 <div class="glfail" id="glfail" hidden><div><div style="font-size:40px">🛰️</div><b>화면 연결이 끊겼어요</b><p style="color:#a6aec4">기록은 안전해요.</p><button class="big-btn" id="glre">다시 연결</button><button class="big-btn ghost" id="gl2d">2D로 보기</button></div></div>`;
@@ -851,9 +855,23 @@ function openScroll(k) {
   stext.value = localStorage.getItem('onepct.draft') || ''; const lg = localStorage.getItem('onepct.lastg'); pickGoal(k != null ? k : lg != null && +lg >= 0 && +lg < 8 ? +lg : -1); scrollEl.hidden = false; scr.style.animation = 'none'; void scr.offsetWidth; scr.style.animation = '';
   setTimeout(() => { if (k != null) stext.focus(); }, 380);
 }
-function closeScroll(keep = true) { if (keep !== false) { if (stext.value.trim()) localStorage.setItem('onepct.draft', stext.value); else localStorage.removeItem('onepct.draft'); } scrollEl.hidden = true; stext.blur(); }
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null, recOn = false;
+const PH0 = stext.placeholder;
+function micUI() { const b = $('#sMic'); b.classList.toggle('on', recOn); b.setAttribute('aria-pressed', recOn); b.setAttribute('aria-label', recOn ? '듣는 중, 누르면 멈춤' : '말로 적기'); stext.placeholder = recOn ? '듣고 있어요… 말해 보세요 🎙️\n(다 말했으면 🎤를 한 번 더 눌러요)' : PH0; }
+function micStop() { if (rec && recOn) { try { rec.stop(); } catch (e) { } } }
+$('#sMic').onclick = () => {
+  if (!SR) { A.toast('이 브라우저는 음성 입력을 지원하지 않아요. 키보드의 🎤 받아쓰기를 눌러 주세요'); stext.focus(); return; }
+  if (recOn) { micStop(); return; }
+  rec = new SR(); rec.lang = 'ko-KR'; rec.interimResults = true; rec.continuous = true;
+  const base = stext.value.trim() ? stext.value.replace(/\s*$/, ' ') : '';
+  rec.onresult = e => { let txt = ''; for (let i = 0; i < e.results.length; i++) txt += e.results[i][0].transcript; stext.value = (base + txt.trim()).slice(0, 500); canSend(); };
+  rec.onend = () => { recOn = false; micUI(); };
+  rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') A.toast('마이크 사용을 허용해 주세요 🎤'); else if (e.error !== 'aborted' && e.error !== 'no-speech') A.toast('음성 인식이 멈췄어요 (' + e.error + ')'); };
+  try { rec.start(); recOn = true; micUI(); A.haptic(10); } catch (err) { A.toast('음성 입력을 시작하지 못했어요'); }
+};
+function closeScroll(keep = true) { micStop(); if (keep !== false) { if (stext.value.trim()) localStorage.setItem('onepct.draft', stext.value); else localStorage.removeItem('onepct.draft'); } scrollEl.hidden = true; stext.blur(); }
 async function sendScroll() {
-  if (sSend.disabled) return; const g = A.GOALS[selG], text = stext.value.trim(); stext.blur();
+  micStop(); if (sSend.disabled) return; const g = A.GOALS[selG], text = stext.value.trim(); stext.blur();
   const e = A.addNote(g.id, text); delivered.add(e.id); pending.add(e.id); drawBoard(selG);
   actx(); A.haptic(12);
   // roll up: paper collapses toward the top rod, bottom rod follows
