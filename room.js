@@ -3,7 +3,8 @@
 // the worker opens it, reads it on his desk, scratches his head, walks to that goal's wall and pins it up.
 // Tap a wall to read everything pinned there, by date and time. All data goes through window.APP (index.html).
 import * as THREE from 'three';
-import { ideasFor, LEVELS } from './ideas.js';
+import { ideasFor, LEVELS, goalKind } from './ideas.js';
+import { makeHolo } from './holo.js';
 
 const A = window.APP;
 const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1002,6 +1003,21 @@ wallp.addEventListener('click', e => {
 });
 
 /* ---------- HUD ---------- */
+/* ---------- holograms: the ideal "future me" for each goal, floating above its title ---------- */
+const holos = [];
+function buildHolo(k) {
+  const old = holos[k]; if (old) { scene.remove(old.root); old.root.traverse(o => { o.geometry && o.geometry.dispose(); }); }
+  const g = A.GOALS[k]; if (!g) return;
+  const h = makeHolo(goalKind(g), g), d = dirOf(k); h.root.position.set(d.x * (AP - .25), H + .72, d.z * (AP - .25)); h.root.rotation.y = Math.atan2(-d.x, -d.z); h.root.scale.setScalar(1.8); h.show = 1;
+  h.root.renderOrder = 5; scene.add(h.root); holos[k] = h;
+}
+for (let k = 0; k < 8; k++) buildHolo(k);
+function holoTick(dt, t) {
+  for (const w of walls) { const h = holos[w.k]; if (!h) continue;
+    const want = cine.mode || w.cut > .5 || (wallOpen >= 0 && wallOpen !== w.k) || A.S.set.holo === 0 ? 0 : 1;
+    h.show = REDUCE ? want : lerp(h.show, want, 1 - Math.exp(-dt * 6)); h.root.visible = h.show > .02;
+    if (h.root.visible) { h.root.position.y = H + .72 - w.cut * 3; h.tick(REDUCE ? 0 : t, REDUCE ? 0 : dt, h.show); } }
+}
 const labelEls = [...document.querySelectorAll('.wl')], bWork = $('#bWork'), bAlarm = $('#bAlarm');
 document.getElementById('rlabels').addEventListener('click', e => { const b = e.target.closest('[data-wall]'); if (b) { openWall(+b.dataset.wall, 'ideas'); if (!busy && !away && !calling) say(['이 목표, 더 크게 키워 볼까요? ✨', '목표 너머엔 뭐가 있을까요? 🔭', '이거 다 하면… 그다음은요? 😏'][Math.floor(Math.random() * 3)], 2.2); } });
 $('#bScroll').onclick = () => openScroll();
@@ -1077,7 +1093,7 @@ function frame(now) {
     w.grp.scale.y = 1 - w.cut * .92; w.board.visible = w.frame.visible = w.cut < .5;
     if (w.flash > 0) { w.flash -= dt * .8; w.board.material.emissiveIntensity = .12 + Math.max(0, w.flash) * .5; } });
   pillars.forEach((p, i) => { const a = walls[(i + 7) % 8], b = walls[i]; const s = 1 - Math.max(a.cut, b.cut) * .92; p.scale.y = s; p.position.y = H * s / 2; });
-  themeTick(dt, t); phoneTick(dt, t); breakTick(dt, t); decorTick(dt, t); officeTick(dt, t);
+  holoTick(dt, t); themeTick(dt, t); phoneTick(dt, t); breakTick(dt, t); decorTick(dt, t); officeTick(dt, t);
   renderer.render(scene, camera);
   // DOM layer: wall labels, speech bubbles
   walls.forEach(w => { const d = dirOf(w.k); tmp.set(d.x * (AP - .25), H + .35 - (w.cut * 3), d.z * (AP - .25)); const q = proj(tmp);
@@ -1612,6 +1628,7 @@ const pen = new THREE.Group(); scene.add(pen); pen.visible = false;
 mesh(new THREE.CylinderGeometry(.012, .012, .16, 10), M(0x1d4ed8, { roughness: .3 }), pen, 0, 0, 0, false); mesh(new THREE.ConeGeometry(.012, .03, 10), M(0xe5e7eb, { metalness: .7 }), pen, 0, -.095, 0, false); mesh(new THREE.BoxGeometry(.004, .05, .008), M(0xd1d5db, { metalness: .8 }), pen, .013, .05, 0, false);
 let introOn = false, armS = 1, holdA4 = false;
 function refreshGoalUI(k) {
+  buildHolo(k);
   const g = A.GOALS[k], lb = labelEls[k]; lb.innerHTML = `<span>${g.e}</span>${A.esc(g.n)}<b>${walls[k].n || 0}</b>`; lb.setAttribute('aria-label', `${g.n} 벽 열기`);
   const gb = document.querySelector(`#gpick [data-g="${k}"]`); if (gb) gb.innerHTML = `<span>${g.e}</span>${A.esc(g.n)}`;
   drawBoard(k); walls[k].flash = 1; lb.classList.remove('flash'); void lb.offsetWidth; lb.classList.add('flash');

@@ -124,3 +124,4 @@ export function ideasFor(g, all, seed = 0) {
   }
   return { kind: k, persona, levels, combos: pick(combos, 3, seed + 3) };
 }
+export { kind as goalKind };
