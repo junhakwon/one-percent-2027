@@ -82,6 +82,7 @@ css.textContent = `
 .sacts .send:disabled{opacity:.35}
 .sacts .mic{margin-left:auto;width:48px;height:44px;border-radius:13px;background:#fff7df;border:1.5px solid #e3cfa5;font-size:20px;flex:none}
 .sacts .mic+.send{margin-left:0}
+.mictip{margin:8px 0 0;padding:9px 12px;border-radius:12px;background:#fff1c9;border:1.5px solid #e9c46a;color:#5b3d12;font-size:13.5px;line-height:1.45}.mictip small{opacity:.8}
 .sacts .mic.on{background:#e11d48;border-color:#9f1239;animation:micP 1.1s ease-in-out infinite}
 @keyframes micP{50%{box-shadow:0 0 0 7px rgba(225,29,72,.22)}}
 .rm-wall{position:absolute;left:0;right:0;bottom:0;z-index:7;max-height:58vh;display:flex;flex-direction:column;background:#fff;color:#1d2333;border-radius:24px 24px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.35);animation:wpIn .35s cubic-bezier(.2,.8,.2,1);max-width:560px;margin:0 auto}
@@ -855,19 +856,39 @@ function openScroll(k) {
   stext.value = localStorage.getItem('onepct.draft') || ''; const lg = localStorage.getItem('onepct.lastg'); pickGoal(k != null ? k : lg != null && +lg >= 0 && +lg < 8 ? +lg : -1); scrollEl.hidden = false; scr.style.animation = 'none'; void scr.offsetWidth; scr.style.animation = '';
   setTimeout(() => { if (k != null) stext.focus(); }, 380);
 }
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null, recOn = false;
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null, recOn = false, recFail = 0;
 const PH0 = stext.placeholder;
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const STANDALONE = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 function micUI() { const b = $('#sMic'); b.classList.toggle('on', recOn); b.setAttribute('aria-pressed', recOn); b.setAttribute('aria-label', recOn ? '듣는 중, 누르면 멈춤' : '말로 적기'); stext.placeholder = recOn ? '듣고 있어요… 말해 보세요 🎙️\n(다 말했으면 🎤를 한 번 더 눌러요)' : PH0; }
-function micStop() { if (rec && recOn) { try { rec.stop(); } catch (e) { } } }
+function micStop() { const r = rec; recOn = false; micUI(); if (r) { try { r.stop(); } catch (e) { } } }
+// The keyboard's own dictation always works: open the keyboard and show where its mic key is
+function micKb() {
+  stext.focus(); const n = stext.value.length; try { stext.setSelectionRange(n, n); } catch (e) { }
+  let c = $('#sMicTip'); if (!c) { c = document.createElement('div'); c.id = 'sMicTip'; c.className = 'mictip'; scrollEl.querySelector('.sacts').before(c); }
+  c.innerHTML = IOS ? '⌨️ 키보드 <b>맨 아래의 🎤</b>(스페이스 옆이나 오른쪽 아래)를 누르고 말해 보세요.<br><small>안 보이면: 설정 › 일반 › 키보드 › <b>받아쓰기 켜기</b></small>'
+    : '⌨️ 키보드의 <b>🎤 마이크 키</b>를 누르고 말해 보세요.';
+  c.hidden = false; clearTimeout(micKb.t); micKb.t = setTimeout(() => { c.hidden = true; }, 12000);
+}
 $('#sMic').onclick = () => {
-  if (!SR) { A.toast('이 브라우저는 음성 입력을 지원하지 않아요. 키보드의 🎤 받아쓰기를 눌러 주세요'); stext.focus(); return; }
   if (recOn) { micStop(); return; }
-  rec = new SR(); rec.lang = 'ko-KR'; rec.interimResults = true; rec.continuous = true;
-  const base = stext.value.trim() ? stext.value.replace(/\s*$/, ' ') : '';
-  rec.onresult = e => { let txt = ''; for (let i = 0; i < e.results.length; i++) txt += e.results[i][0].transcript; stext.value = (base + txt.trim()).slice(0, 500); canSend(); };
-  rec.onend = () => { recOn = false; micUI(); };
-  rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') A.toast('마이크 사용을 허용해 주세요 🎤'); else if (e.error !== 'aborted' && e.error !== 'no-speech') A.toast('음성 인식이 멈췄어요 (' + e.error + ')'); };
-  try { rec.start(); recOn = true; micUI(); A.haptic(10); } catch (err) { A.toast('음성 입력을 시작하지 못했어요'); }
+  // Home-screen apps on iPhone have no working web speech recognition → go straight to keyboard dictation
+  if (!SR || (IOS && STANDALONE) || recFail >= 2) { micKb(); return; }
+  let base = stext.value.trim() ? stext.value.replace(/\s*$/, ' ') : '', fin = '', got = false, started = false;
+  const r = rec = new SR(); r.lang = 'ko-KR'; r.interimResults = true; r.continuous = !IOS; r.maxAlternatives = 1;
+  const fail = msg => { recFail++; if (rec === r) { recOn = false; micUI(); } A.toast(msg); micKb(); };
+  r.onstart = r.onaudiostart = () => { started = true; };
+  r.onresult = e => { let tmp = ''; for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t.trim() + ' '; else tmp += t; } got = true; stext.value = (base + fin + tmp).replace(/\s+$/, tmp ? '' : ' ').slice(0, 500); canSend(); };
+  r.onerror = e => {
+    if (rec !== r) return;
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { recFail = 2; fail('마이크 권한이 막혀 있어요 · 키보드 받아쓰기로 해 볼게요'); }
+    else if (e.error === 'no-speech') { if (!got) { recOn = false; micUI(); A.toast('소리가 안 들렸어요 · 🎤를 누르고 바로 말해 보세요'); } }
+    else if (e.error !== 'aborted') fail('음성 인식 오류(' + e.error + ') · 키보드 받아쓰기로 해 볼게요');
+  };
+  // iPhone Safari stops after each sentence: keep listening until the button is tapped again
+  r.onend = () => { if (rec !== r) return; if (recOn && IOS && started) { base = (base + fin); fin = ''; try { r.start(); return; } catch (e) { } } recOn = false; micUI(); stext.value = stext.value.replace(/\s+$/, ''); canSend(); };
+  try { r.start(); recOn = true; micUI(); A.haptic(10); } catch (err) { fail('음성 입력을 시작하지 못했어요'); return; }
+  setTimeout(() => { if (rec === r && recOn && !started) { try { r.abort(); } catch (e) { } fail('마이크가 켜지지 않았어요 · 키보드 받아쓰기로 해 볼게요'); } }, 3000);
 };
 function closeScroll(keep = true) { micStop(); if (keep !== false) { if (stext.value.trim()) localStorage.setItem('onepct.draft', stext.value); else localStorage.removeItem('onepct.draft'); } scrollEl.hidden = true; stext.blur(); }
 async function sendScroll() {
