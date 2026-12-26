@@ -571,6 +571,7 @@ function poseTarget(t) {
     else if (a === 'cheer') Object.assign(P, { lx: -2.9, rx: -2.9, lz: .3, rz: -.3, lex: -.1, rex: -.1, hx: -.25 });
     else if (a === 'facepalm') Object.assign(P, { rx: -2.15, rex: -2.05, rz: .25, hx: .4, sp: .18 });
   }
+  if (ONE.look >= 0 && W.state === 'sit' && !W.call) { const a = TH(ONE.look), rel = Math.atan2(Math.sin(a) * AP - W.x, Math.cos(a) * AP - W.z) - W.yaw; P.hy = clamp(Math.atan2(Math.sin(rel), Math.cos(rel)), -1.2, 1.2); P.hx = -.08; }
   if (W.call) callPose(P, t);
   return P;
 }
@@ -623,7 +624,17 @@ const wait = s => step(s, () => { });
 function runAnims(dt) { for (let i = anims.length - 1; i >= 0; i--) { const a = anims[i]; a.t += dt * SPEED; const k = Math.min(1, a.t / a.dur); a.fn(k, dt); if (k >= 1) { anims.splice(i, 1); a.res(); } } }
 // solid furniture footprints near the walls [xmin, xmax, zmin, zmax]: walks detour around them
 // [x0, x1, z0, z1] boxes people walk around (+ the intern's desk)
-const OBST = [[-3.95, -3.15, .25, 2.15], [-3.5, -3.1, -.8, -.4], [-3.54, -3.06, -1.94, -1.16], [2.53, 3.77, -.01, .61]], PAD = .3;
+// every piece of furniture is solid: footprints are measured from the meshes themselves (decor and the crate included) before each walk is planned
+const OBST = [], OBST0 = [[-3.95, -3.15, .25, 2.15], [-3.5, -3.1, -.8, -.4], [-3.54, -3.06, -1.94, -1.16], [2.53, 3.77, -.01, .61]], PAD = .3;
+const _ob = new THREE.Box3();
+function solidList() { const L = []; try { L.push(desk, station, coolerG, vendG, coffeeG, tableG, sodaG, intG, plant, crate.g); } catch (e) { }
+  try { for (const c of decorG.children) if (c.visible) L.push(c); } catch (e) { } return L; }
+function refreshObst() {
+  OBST.length = 0; OBST.push(...OBST0);
+  for (const o of solidList()) { if (!o || !o.visible) continue; o.updateMatrixWorld(true); _ob.setFromObject(o); if (_ob.isEmpty()) continue;
+    const h = _ob.max.y - _ob.min.y, sx = _ob.max.x - _ob.min.x, sz = _ob.max.z - _ob.min.z; if (h < .12 || sx > 4.5 || sz > 4.5) continue; // rugs and anything flat are walkable
+    OBST.push([_ob.min.x + .03, _ob.max.x - .03, _ob.min.z + .03, _ob.max.z - .03]); }
+}
 // DYN: the other person, as a box, while a walk is being planned (nobody walks through anybody)
 let DYN = null;
 const inBox = (o, x, z) => x > o[0] - PAD && x < o[1] + PAD && z > o[2] - PAD && z < o[3] + PAD;
@@ -632,8 +643,12 @@ const personBox = (x, z, r) => [x - r, x + r, z - r, z + r];
 function internBox() { try { return intern.here && !intern.gone && !intern.out ? personBox(intern.x, intern.z, intern.state === 'sit' ? .3 : .2) : null; } catch (e) { return null; } }
 function workerBox() { return W.out ? null : personBox(W.x, W.z, W.state === 'sit' || W.state === 'lie' ? .3 : .2); }
 function segClear(a, b) { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .04); for (let i = 1; i < n; i++) { const t = i / n; if (blockedAt(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)) return false; } return true; }
-function plan(a, b) {
-  if (blockedAt(a[0], a[1]) || blockedAt(b[0], b[1]) || segClear(a, b)) return [b];
+function freeNear(p) { if (!blockedAt(p[0], p[1])) return p; for (let r = .05; r < 1.6; r += .05) for (let i = 0; i < 24; i++) { const t = i / 24 * Math.PI * 2, q = [p[0] + Math.sin(t) * r, p[1] + Math.cos(t) * r]; if (!blockedAt(q[0], q[1])) return q; } return p; }
+function plan(a0, b0) {
+  if (segClear(a0, b0) && !blockedAt(a0[0], a0[1]) && !blockedAt(b0[0], b0[1])) return [b0];
+  const a = freeNear(a0), b = freeNear(b0), pre = a !== a0 ? [a] : [], post = b !== b0 ? [b0] : [];
+  if (blockedAt(a[0], a[1]) || blockedAt(b[0], b[1])) return [b0];
+  if (segClear(a, b)) return [...pre, b, ...post];
   const P = PAD + .08, nodes = [a, b];
   for (const o of DYN ? OBST.concat([DYN]) : OBST) for (const x of [o[0] - P, o[1] + P]) for (const z of [o[2] - P, o[3] + P]) if (!blockedAt(x, z)) nodes.push([x, z]);
   const n = nodes.length, dist = Array(n).fill(Infinity), prev = Array(n).fill(-1), done = Array(n).fill(false); dist[0] = 0;
@@ -642,12 +657,12 @@ function plan(a, b) {
     if (u < 0 || u === 1) break; done[u] = true;
     for (let v = 0; v < n; v++) if (!done[v] && segClear(nodes[u], nodes[v])) { const d = dist[u] + Math.hypot(nodes[v][0] - nodes[u][0], nodes[v][1] - nodes[u][1]); if (d < dist[v]) { dist[v] = d; prev[v] = u; } }
   }
-  if (prev[1] < 0) return [b];
-  const out = []; for (let v = 1; v !== 0; v = prev[v]) out.unshift(nodes[v]); return out;
+  if (prev[1] < 0) return [...pre, b, ...post];
+  const out = []; for (let v = 1; v !== 0; v = prev[v]) out.unshift(nodes[v]); return [...pre, ...out, ...post];
 }
 const planAll = (from, pts) => { const out = []; let c = from; for (const p of pts) { out.push(...plan(c, p)); c = p; } return out; };
 async function walk(pts) {
-  W.walking = true; DYN = internBox(); try { pts = planAll([W.x, W.z], pts); } finally { DYN = null; }
+  W.walking = true; refreshObst(); DYN = internBox(); try { pts = planAll([W.x, W.z], pts); } finally { DYN = null; }
   for (const [x, z] of pts) {
     const x0 = W.x, z0 = W.z, d = Math.hypot(x - x0, z - z0); if (d < .02) continue;
     W.yawT = Math.atan2(x - x0, z - z0);
@@ -924,7 +939,7 @@ function openScroll(k) {
   scrollEl.classList.remove('go'); scr.style.transition = 'none'; scr.style.transform = ''; scr.style.opacity = ''; paper.style.transform = ''; paper.style.opacity = ''; $('#rodB').style.transform = '';
   void scr.offsetWidth; scr.style.transition = '';
   $('#sDate').textContent = A.fmtD(A.today()) + ' · 어떤 벽에 붙일까요?';
-  stext.value = localStorage.getItem('onepct.draft') || ''; const lg = localStorage.getItem('onepct.lastg'); pickGoal(k != null ? k : lg != null && +lg >= 0 && +lg < 8 ? +lg : -1); scrollEl.hidden = false; scr.style.animation = 'none'; void scr.offsetWidth; scr.style.animation = '';
+  stext.value = localStorage.getItem('onepct.draft') || ''; const lg = localStorage.getItem('onepct.lastg'); const o1 = ONE.cur(), k1 = o1 && !o1.done ? A.GOALS.findIndex(g => g.id === o1.g) : -1; pickGoal(k != null ? k : k1 >= 0 ? k1 : lg != null && +lg >= 0 && +lg < 8 ? +lg : -1); scrollEl.hidden = false; scr.style.animation = 'none'; void scr.offsetWidth; scr.style.animation = '';
   setTimeout(() => { if (k != null) stext.focus(); }, 380);
 }
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null, recOn = false, recFail = 0;
@@ -1102,6 +1117,98 @@ const word = (() => {
   }
   return { tick, text: raw };
 })();
+/* ---------- 🎯 One Thing Today: pick one action each morning; its wall glows, the worker keeps glancing at it, logging that goal completes it ---------- */
+const ONE = (() => {
+  const st = document.createElement('style'); st.textContent = `
+#oneBar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--sa-b) + 78px);max-width:calc(100% - 180px);z-index:3;display:flex;align-items:center;gap:6px;padding:8px 14px;border:0;border-radius:99px;background:rgba(15,23,42,.82);color:#fde68a;font:800 13px/1.2 ${FONT};box-shadow:0 6px 18px rgba(0,0,0,.35),inset 0 0 0 1.5px rgba(253,224,71,.55);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#oneBar span{overflow:hidden;text-overflow:ellipsis}
+#oneBar.set{animation:onePulse 2.4s ease-in-out infinite}
+#oneBar.done{color:#bbf7d0;box-shadow:0 6px 18px rgba(0,0,0,.35),inset 0 0 0 1.5px rgba(74,222,128,.7)}
+@keyframes onePulse{50%{box-shadow:0 6px 22px rgba(250,204,21,.45),inset 0 0 0 2px rgba(253,224,71,.95)}}
+.wl.one{box-shadow:0 0 0 3px #facc15,0 0 18px 4px rgba(250,204,21,.75)!important;animation:oneWl 1.6s ease-in-out infinite}
+.wl.one::before{content:'🎯';margin-right:2px}
+@keyframes oneWl{50%{box-shadow:0 0 0 4px #fde047,0 0 28px 8px rgba(250,204,21,.9)!important}}
+.onev{position:fixed;inset:0;z-index:57;background:rgba(2,6,23,.62);display:flex;align-items:flex-end;justify-content:center;backdrop-filter:blur(3px)}
+.onev .c{width:min(520px,100%);max-height:86vh;overflow:auto;background:#0f172a;color:#e2e8f0;border-radius:22px 22px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom) + 18px);font:600 14px/1.45 ${FONT};box-shadow:0 -10px 40px rgba(0,0,0,.5)}
+.onev h3{margin:0 0 2px;font-size:19px;color:#fde68a}.onev p{margin:0 0 14px;color:#94a3b8;font-size:12.5px}
+.onev .gs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.onev .gs button{border:0;border-radius:99px;padding:7px 11px;background:#1e293b;color:#e2e8f0;font:700 13px ${FONT};cursor:pointer}
+.onev .gs button.on{background:var(--gc);color:#0b0f19}
+.onev .as{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.onev .as button{text-align:left;border:0;border-radius:12px;padding:10px 12px;background:#1e293b;color:#e2e8f0;font:600 13.5px ${FONT};cursor:pointer}
+.onev .as button.on{background:#facc15;color:#0b0f19}
+.onev input{width:100%;box-sizing:border-box;border:1.5px solid #334155;background:#0b1220;color:#fff;border-radius:12px;padding:11px 12px;font:600 14px ${FONT};margin-bottom:14px}
+.onev .bt{display:flex;gap:8px}.onev .bt button{flex:1;border:0;border-radius:14px;padding:13px;font:800 15px ${FONT};cursor:pointer;background:#1e293b;color:#cbd5e1}
+.onev .bt .go{background:#facc15;color:#0b0f19}.onev .bt .go:disabled{opacity:.4}`;
+  document.head.appendChild(st);
+  const bar = document.createElement('button'); bar.id = 'oneBar'; $('.rm-bar').parentElement.appendChild(bar);
+  // each wall gets its own glow material so the chosen one can pulse gold
+  walls.forEach(w => { const gl = w.ups[0]; gl.material = gl.material.clone(); });
+  const cur = () => { const o = A.S.one; return o && o.d === A.today() ? o : null; };
+  const kOf = o => o ? A.GOALS.findIndex(g => g.id === o.g) : -1;
+  function draw() {
+    const o = cur(), k = kOf(o);
+    bar.className = o ? (o.done ? 'done' : 'set') : '';
+    bar.innerHTML = !o ? '🎯 <span>오늘의 한 가지 정하기</span>' : o.done ? `✅ <span>오늘의 한 가지 완료! · ${A.esc(o.t)}</span>` : `🎯 <span>${A.GOALS[k] ? A.GOALS[k].e + ' ' : ''}${A.esc(o.t)}</span>`;
+    bar.setAttribute('aria-label', !o ? '오늘의 한 가지 정하기' : `오늘의 한 가지: ${o.t}${o.done ? ' (완료)' : ''}`);
+    document.querySelectorAll('.wl').forEach(b => b.classList.toggle('one', !!o && !o.done && +b.dataset.wall === k));
+  }
+  function open() {
+    if (document.querySelector('.onev')) return;
+    const o = cur(); let gk = o ? kOf(o) : -1, act = o ? o.t : '';
+    const ov = document.createElement('div'); ov.className = 'onev'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', '오늘의 한 가지');
+    ov.innerHTML = `<div class="c"><h3>🎯 오늘, 딱 한 가지만 한다면?</h3><p>다른 건 다 못 해도 이것 하나만은 해낸다. 그 벽이 하루 종일 빛나고, 그 목표로 두루마리를 보내면 완료돼요.</p>
+      <div class="gs">${A.GOALS.map((g, k) => `<button data-k="${k}" style="--gc:${g.c}">${g.e} ${A.esc(g.n)}</button>`).join('')}</div><div class="as"></div>
+      <input id="oneIn" maxlength="60" placeholder="직접 적기 (예: 영어 원서 10쪽)"><div class="bt"><button class="later">${o ? '닫기' : '나중에'}</button><button class="go">정하기</button></div></div>`;
+    document.body.appendChild(ov);
+    const inp = ov.querySelector('#oneIn'), go = ov.querySelector('.go');
+    const sync = () => { ov.querySelectorAll('.gs button').forEach(b => b.classList.toggle('on', +b.dataset.k === gk));
+      const g = A.GOALS[gk], acts = g && g.acts || []; ov.querySelector('.as').innerHTML = acts.map((a, i) => `<button data-i="${i}" class="${a === act ? 'on' : ''}">${A.esc(a)}</button>`).join('');
+      ov.querySelectorAll('.as button').forEach(b => b.onclick = () => { act = acts[+b.dataset.i]; inp.value = ''; sync(); });
+      go.disabled = gk < 0 || !(inp.value.trim() || act); };
+    ov.querySelectorAll('.gs button').forEach(b => b.onclick = () => { if (gk !== +b.dataset.k) act = ''; gk = +b.dataset.k; sync(); A.haptic(5); });
+    inp.oninput = () => { if (inp.value.trim()) { act = ''; ov.querySelectorAll('.as button').forEach(b => b.classList.remove('on')); } go.disabled = gk < 0 || !(inp.value.trim() || act); };
+    if (o && !(A.GOALS[gk] && (A.GOALS[gk].acts || []).includes(act))) { inp.value = act; act = ''; }
+    sync();
+    const close = () => ov.remove();
+    ov.onclick = e => { if (e.target === ov) close(); };
+    ov.querySelector('.later').onclick = close;
+    go.onclick = () => { const t = inp.value.trim() || act; if (gk < 0 || !t) return;
+      A.S.one = { d: A.today(), g: A.GOALS[gk].id, t, at: Date.now(), done: false }; A.save(); close(); draw(); A.haptic(20);
+      A.toast(`🎯 오늘의 한 가지: ${t}`); if (calm()) say(['좋아, 오늘은 이것 하나만큼은 한다 🎯', '딱 하나! 이건 꼭 해낸다 💪', '오케이, 저 벽만 보고 간다 👀'][Math.floor(Math.random() * 3)], 2.4);
+      };
+  }
+  bar.onclick = open;
+  function complete() { const o = cur(); if (!o || o.done) return; o.done = true; A.save(); draw();
+    const k = kOf(o); A.toast('🎯 오늘의 한 가지 완료! 오늘은 이미 이겼어요 🏆'); A.haptic(40);
+    if (alarmOn()) [0, .15, .3].forEach((t, i) => beep([784, 988, 1319][i], .22, .05, 'triangle', t));
+    try { holos[k] && holos[k].cheer(); } catch (e) { }
+    setTimeout(() => { if (calm()) { say('오늘의 한 가지 해냈다!! 🎯🔥', 2.6); if (W.state === 'sit' || W.state === 'stand') { W.arms = 'cheer'; setTimeout(() => { if (W.arms === 'cheer') W.arms = null; }, 1800); } } }, 2500); }
+  // any record for that goal made today after it was chosen completes it (scroll, quick log or 2D log)
+  const check = () => { const o = cur(); if (o && !o.done && (A.S.logs || []).some(l => l.g === o.g && l.d === o.d && (l.t || 0) >= (o.at || 0) - 1000)) complete(); };
+  addEventListener('onepct:saved', () => setTimeout(check, 0)); addEventListener('onepct:logged', () => setTimeout(check, 0));
+  // glow + glances
+  let glance = 0, nextG = 12 + Math.random() * 15, nagT = 90 + Math.random() * 90;
+  function tick(dt, t) {
+    const o = cur(), k = o && !o.done ? kOf(o) : -1;
+    walls.forEach((w, i) => { const m = w.ups[0].material; if (i === k) { const p = .5 + .5 * Math.sin(t * 2.2); m.color.setRGB(1.5 + .9 * p, 1.15 + .55 * p, .35 + .2 * p); } else m.color.setRGB(1, 1, 1); });
+    if (glance > 0) glance -= dt;
+    if (k >= 0 && W.state === 'sit' && calm()) { nextG -= dt; nagT -= dt;
+      if (nextG <= 0) { glance = 1.8; nextG = 18 + Math.random() * 20; }
+      if (nagT <= 0) { nagT = 150 + Math.random() * 120; say([`"${o.t}"… 오늘 이건 꼭 한다 🎯`, `저 벽 보여? 오늘의 한 가지 🎯`, `하나만 하자, 하나만. ${A.GOALS[k].e}`][Math.floor(Math.random() * 3)], 2.6); glance = 2.6; } }
+    ONE.look = glance > 0 && k >= 0 ? k : -1;
+  }
+  // morning ask: once a day, when nothing else is on screen
+  setTimeout(function ask() {
+    if (cur() || localStorage.getItem('onepct.oneAsk') === A.today()) return;
+    const busyUI = !scrollEl.hidden || wallOpen >= 0 || introOn || cine.mode || document.querySelector('.ov,#onb,[class*=chooser],.pomov,.onev');
+    if (busyUI) { setTimeout(ask, 4000); return; }
+    localStorage.setItem('onepct.oneAsk', A.today()); open();
+  }, 4500);
+  addEventListener('onepct:data', () => { draw(); check(); });
+  draw();
+  return { tick, open, draw, complete, look: -1, cur };
+})();
 function holoTick(dt, t) {
   for (const w of walls) { const h = holos[w.k]; if (!h) continue;
     const want = cine.mode || w.cut > .5 || (wallOpen >= 0 && wallOpen !== w.k) || A.S.set.holo === 0 ? 0 : 1;
@@ -1183,7 +1290,7 @@ function frame(now) {
     w.grp.scale.y = 1 - w.cut * .92; w.board.visible = w.frame.visible = w.cut < .5; for (const u of w.ups) u.visible = w.cut < .5;
     if (w.flash > 0) { w.flash -= dt * .8; w.board.material.emissiveIntensity = .12 + Math.max(0, w.flash) * .5; } });
   pillars.forEach((p, i) => { const a = walls[(i + 7) % 8], b = walls[i]; const s = 1 - Math.max(a.cut, b.cut) * .92; p.scale.y = s; p.position.y = H * s / 2; });
-  holoTick(dt, t); word.tick(dt, t); themeTick(dt, t); phoneTick(dt, t); breakTick(dt, t); decorTick(dt, t); officeTick(dt, t);
+  holoTick(dt, t); word.tick(dt, t); ONE.tick(dt, t); themeTick(dt, t); phoneTick(dt, t); breakTick(dt, t); decorTick(dt, t); officeTick(dt, t);
   renderer.render(scene, camera);
   // DOM layer: wall labels, speech bubbles
   walls.forEach(w => { const d = dirOf(w.k); tmp.set(d.x * (AP - .25), H + .35 - (w.cut * 3), d.z * (AP - .25)); const q = proj(tmp);
@@ -2663,7 +2770,7 @@ const I_TSEAT = [-.36, -2.7];
 const dChair2 = new THREE.Group(); scene.add(dChair2); dChair2.position.set(I_TSEAT[0] + .12, 0, I_TSEAT[1]); dChair2.rotation.y = Math.PI / 2;
 { const cm = M(0x0f766e, { roughness: .6 }); mesh(new THREE.BoxGeometry(.46, .05, .44), cm, dChair2, 0, .47, 0); mesh(new THREE.BoxGeometry(.44, .45, .05), cm, dChair2, 0, .75, .21);
   for (const [x, z] of [[-.19, -.18], [.19, -.18], [-.19, .18], [.19, .18]]) mesh(new THREE.CylinderGeometry(.018, .018, .46, 8), metal, dChair2, x, .23, z); }
-async function walkI(pts) { intern.state = 'stand'; intern.walking = true; DYN = workerBox(); try { pts = planAll([intern.x, intern.z], pts); } finally { DYN = null; }
+async function walkI(pts) { intern.state = 'stand'; intern.walking = true; refreshObst(); DYN = workerBox(); try { pts = planAll([intern.x, intern.z], pts); } finally { DYN = null; }
   for (const [x, z] of pts) { const x0 = intern.x, z0 = intern.z, d = Math.hypot(x - x0, z - z0); if (d < .02) continue; intern.yawT = Math.atan2(x - x0, z - z0);
     await step(d / (intern.run ? 3.3 : 1.6), (k, dt) => { intern.x = lerp(x0, x, k); intern.z = lerp(z0, z, k); intern.ph += (dt || .016) * (intern.run ? 16 : 9) * SPEED; }); }
   intern.walking = false; }
@@ -2783,8 +2890,7 @@ const ERR = {
   soda: { at: SODA_AT, item: can2, pose: 'drink', go: '탄산 충전하러 🥤', get: '치익— 🥤', tbl: ['크으~ 🥤', '(트림 참는 중) 😳', '역시 탄산이 최고야'] },
 };
 /* ---------- tomato crate behind the intern: one tomato per finished pomodoro, counter on the side ---------- */
-const CRATE_AT = [3.4, 1.9], CRATE_STAND = [2.66, 1.9];
-OBST.push([3.08, 3.72, 1.72, 2.08]);
+const CRATE_AT = [4.9, 2.35], CRATE_STAND = [2.72, 2.35];
 const pomoTotal = () => Object.values(A.S.pomo || {}).reduce((s, v) => s + (+v || 0), 0);
 const crate = (() => {
   const g = new THREE.Group(); scene.add(g); g.position.set(CRATE_AT[0], 0, CRATE_AT[1]);
@@ -2809,14 +2915,20 @@ const crate = (() => {
     x.fillStyle = '#ef4444'; x.beginPath(); x.arc(58, 50, 26, 0, Math.PI * 2); x.fill(); x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(49, 42, 7, 0, Math.PI * 2); x.fill();
     x.fillStyle = '#16a34a'; for (let i = 0; i < 5; i++) { x.save(); x.translate(58, 26); x.rotate(i / 5 * Math.PI * 2); x.fillRect(-3, -12, 6, 12); x.restore(); }
     x.fillStyle = '#fef3c7'; x.font = `900 52px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('× ' + n, 160, 52); ct.needsUpdate = true; }
-  // tomatoes
-  const tGeo = new THREE.SphereGeometry(.034, 14, 10), tM = M(0xdc2626, { roughness: .35 }), cGeo = new THREE.ConeGeometry(.018, .012, 5), cM = M(0x15803d, { roughness: .7 });
-  const makeTom = () => { const m = new THREE.Group(); const b = new THREE.Mesh(tGeo, tM); b.scale.y = .82; b.castShadow = true; m.add(b); const c = new THREE.Mesh(cGeo, cM); c.position.y = .03; c.rotation.x = Math.PI; m.add(c); return m; };
-  const MAXV = 96, toms = [];
-  const slot = i => { const l = Math.floor(i / 32), r = i % 32, h = hash('tom' + i); return [-.2625 + (r % 8) * .075 + (h % 7 - 3) * .002, .052 + l * .058, -.1125 + Math.floor(r / 8) * .075 + (h % 5 - 2) * .003, (h % 360) * Math.PI / 180]; };
-  function put(i, obj) { const [x, y, z, ry] = slot(i); obj.position.set(x, y, z); obj.rotation.set(((hash('r' + i) % 9) - 4) * .05, ry, 0); if (obj.parent !== g) { obj.parent && obj.parent.remove(obj); g.add(obj); } toms[i] = obj; }
-  let shown = pomoTotal(); for (let i = 0; i < Math.min(shown, MAXV); i++) put(i, makeTom()); drawCount(shown);
-  return { g, makeTom, put, drawCount, MAXV, get shown() { return shown; }, set shown(v) { shown = v; }, slotWorld(i) { const [x, y, z] = slot(Math.min(i, MAXV - 1)); return new THREE.Vector3(x, y + (i >= MAXV ? .06 : 0), z).applyMatrix4(g.matrixWorld); }, busy: false };
+  // tomatoes: real-ish size (r 8.5cm) in their own unscaled group, instanced so hundreds stay cheap
+  g.scale.setScalar(5); // the crate itself is 5x (3.2m x 1.8m x 1.5m)
+  const tg = new THREE.Group(); scene.add(tg); tg.position.copy(g.position);
+  const TR = .085, tGeo = new THREE.SphereGeometry(TR, 16, 12), tM = M(0xdc2626, { roughness: .35 }), cGeo = new THREE.ConeGeometry(TR * .5, TR * .35, 5), cM = M(0x15803d, { roughness: .7 });
+  const makeTom = () => { const m = new THREE.Group(); const b = new THREE.Mesh(tGeo, tM); b.scale.y = .82; b.castShadow = true; m.add(b); const c = new THREE.Mesh(cGeo, cM); c.position.y = TR * .85; c.rotation.x = Math.PI; m.add(c); return m; };
+  const NX = 15, NZ = 8, PER = NX * NZ, MAXV = PER * 5;
+  const body = new THREE.InstancedMesh(tGeo, tM, MAXV), cal = new THREE.InstancedMesh(cGeo, cM, MAXV); body.castShadow = true; body.receiveShadow = true; body.count = cal.count = 0; tg.add(body, cal);
+  const slot = i => { const l = Math.floor(i / PER), r = i % PER, h = hash('tom' + i); return [-1.33 + (r % NX) * .19 + (h % 7 - 3) * .006, .09 + TR * .82 + l * .15, -.665 + Math.floor(r / NX) * .19 + (h % 5 - 2) * .008, (h % 360) * Math.PI / 180]; };
+  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, .82, 1), _s1 = new THREE.Vector3(1, 1, 1), _c = new THREE.Vector3();
+  function put(i) { if (i >= MAXV) return; const [x, y, z, ry] = slot(i); _e.set(((hash('r' + i) % 9) - 4) * .05, ry, 0); _q.setFromEuler(_e); _p.set(x, y, z);
+    body.setMatrixAt(i, _m.compose(_p, _q, _s)); _c.set(0, TR * .85, 0).applyQuaternion(_q).add(_p); _e.x += Math.PI; _q.setFromEuler(_e); cal.setMatrixAt(i, _m.compose(_c, _q, _s1));
+    body.count = cal.count = Math.max(body.count, i + 1); body.instanceMatrix.needsUpdate = cal.instanceMatrix.needsUpdate = true; body.computeBoundingSphere(); cal.computeBoundingSphere(); }
+  let shown = pomoTotal(); for (let i = 0; i < Math.min(shown, MAXV); i++) put(i); drawCount(shown);
+  return { g, makeTom, put, drawCount, MAXV, get shown() { return shown; }, set shown(v) { shown = v; }, slotWorld(i) { const [x, y, z] = slot(Math.min(i, MAXV - 1)); return new THREE.Vector3(x, y + (i >= MAXV ? .15 : 0), z).add(tg.position); }, busy: false };
 })();
 const handTom = crate.makeTom(); scene.add(handTom); handTom.visible = false;
 async function crateRun() {
@@ -2827,17 +2939,17 @@ async function crateRun() {
       let ok = false;
       if (intern.here && !intern.gone) for (let k = 0; k < 40 && !(ok = internFree() && !pomoEnd); k++) await wait(3);
       if (!ok) { // nobody to carry it: it drops in by itself
-        const tm = i < crate.MAXV ? crate.makeTom() : handTom; if (i < crate.MAXV) { crate.put(i, tm); const y = tm.position.y; await step(.45, u => tm.position.y = y + (1 - u) * (1 - u) * .5); }
+        const to = crate.slotWorld(i); handTom.visible = true; await step(.6, u => handTom.position.set(to.x, to.y + (1 - u) * (1 - u) * 2.2, to.z)); handTom.visible = false; crate.put(i);
         crate.shown = i + 1; crate.drawCount(crate.shown); continue;
       }
       intern.errand = 'tomato'; intern.where = 'away'; intern.pose = null; intern.act = 'listen'; drawLaptop('off');
       try {
         sayI(['🍅 하나 넣고 올게요!', '뽀모도로 적립하러 가요 🍅', '토마토 배달~ 🍅'][i % 3], 1.6); await wait(.6);
         handTom.visible = true; heldI = handTom; intern.pose = 'can';
-        await walkI([INT_STAND, CRATE_STAND]); intern.yawT = Math.PI / 2; await wait(.45); intern.pose = 'stoop'; await wait(.55);
+        await walkI([INT_STAND, CRATE_STAND]); intern.yawT = Math.PI / 2; await wait(.45); intern.pose = 'can'; await wait(.3);
         heldI = null; const from = handTom.position.clone(), to = crate.slotWorld(i);
-        await step(.4, u => { handTom.position.lerpVectors(from, to, u); handTom.position.y += Math.sin(u * Math.PI) * .06; });
-        if (i < crate.MAXV) { const tm = crate.makeTom(); crate.put(i, tm); } handTom.visible = false;
+        intern.pose = 'cheer'; await step(.9, u => { const h = u * u; handTom.position.set(lerp(from.x, to.x, h), lerp(from.y, to.y, u) + 4 * 1.25 * u * (1 - u), lerp(from.z, to.z, h)); handTom.rotation.x += .2; });
+        crate.put(i); handTom.visible = false;
         crate.shown = i + 1; crate.drawCount(crate.shown); if (alarmOn()) beep(880, .08, .04, 'sine', 0);
         sayI(crate.shown % 10 === 0 ? `벌써 ${crate.shown}개! 🍅🎉` : `${crate.shown}개째 🍅`, 1.6); await wait(.6); intern.pose = null;
         await walkI([INT_STAND, INT_SEAT]);
@@ -3117,4 +3229,4 @@ cam.r = 40; cam.tr = 26; cam.ph = .5;
 resize(); cam.tr = overR(); sync(); drawMenu();
 requestAnimationFrame(frame);
 window.__orbitReady = true; document.body.classList.add('orbit-ready');
-window.ROOM = { tomato() { const d = A.today(); A.S.pomo = A.S.pomo || {}; A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save(); crateRun(); return crate.shown; }, get crate() { return [crate.shown, pomoTotal(), crate.busy, intern.errand]; }, errand, get word() { return word.text; }, holo(k) { holos.forEach((h, i) => (k == null || i === k) && h && h.perform()); }, get ikdbg() { const m = new THREE.Vector3(), h = new THREE.Vector3(), top = new THREE.Vector3(0, iIK.h, 0); I.mouth.getWorldPosition(m); I.R.hand.getWorldPosition(h); if (iIK.item) iIK.item.localToWorld(top); return { k: +iIK.k.toFixed(2), mode: iIK.mode, rimToMouth: +top.distanceTo(m).toFixed(3), handToTarget: +h.distanceTo(iIK.target).toFixed(3), sol: iIK.sol.map(v => +v.toFixed(2)), mouth: m.toArray().map(v => +v.toFixed(2)), hand: h.toArray().map(v => +v.toFixed(2)) }; }, idrink(table) { if (table) { iCup.visible = true; iCup.position.set(INT_SEAT[0] + .17, .745 + .0375, .52); iCup.rotation.set(0, 0, 0); return iDrink(iCup, .0375, true); } heldI = can2; can2.visible = true; intern.pose = 'can'; return iDrink(can2, .06, false); }, get iobj() { return intern; }, get dq() { return { q: queue.length, busy, tubeBusy, wDel, iDel, pumping, away, calling, pomoScene, introOn, panicOn, inBag: night.inBag, iw: intern.where, ihere: intern.here, W: W.state }; }, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), set pomoLeft(ms) { pomoEnd = Date.now() + ms; pomoHalf = true; }, snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
+window.ROOM = { obst: () => (refreshObst(), OBST), one: () => ONE, tomato() { const d = A.today(); A.S.pomo = A.S.pomo || {}; A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save(); crateRun(); return crate.shown; }, get crate() { return [crate.shown, pomoTotal(), crate.busy, intern.errand]; }, errand, get word() { return word.text; }, holo(k) { holos.forEach((h, i) => (k == null || i === k) && h && h.perform()); }, get ikdbg() { const m = new THREE.Vector3(), h = new THREE.Vector3(), top = new THREE.Vector3(0, iIK.h, 0); I.mouth.getWorldPosition(m); I.R.hand.getWorldPosition(h); if (iIK.item) iIK.item.localToWorld(top); return { k: +iIK.k.toFixed(2), mode: iIK.mode, rimToMouth: +top.distanceTo(m).toFixed(3), handToTarget: +h.distanceTo(iIK.target).toFixed(3), sol: iIK.sol.map(v => +v.toFixed(2)), mouth: m.toArray().map(v => +v.toFixed(2)), hand: h.toArray().map(v => +v.toFixed(2)) }; }, idrink(table) { if (table) { iCup.visible = true; iCup.position.set(INT_SEAT[0] + .17, .745 + .0375, .52); iCup.rotation.set(0, 0, 0); return iDrink(iCup, .0375, true); } heldI = can2; can2.visible = true; intern.pose = 'can'; return iDrink(can2, .06, false); }, get iobj() { return intern; }, get dq() { return { q: queue.length, busy, tubeBusy, wDel, iDel, pumping, away, calling, pomoScene, introOn, panicOn, inBag: night.inBag, iw: intern.where, ihere: intern.here, W: W.state }; }, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), set pomoLeft(ms) { pomoEnd = Date.now() + ms; pomoHalf = true; }, snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
