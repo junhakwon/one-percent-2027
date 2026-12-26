@@ -1139,6 +1139,7 @@ const ONE = (() => {
 .onev .as button.on{background:#facc15;color:#0b0f19}
 .onev input{width:100%;box-sizing:border-box;border:1.5px solid #334155;background:#0b1220;color:#fff;border-radius:12px;padding:11px 12px;font:600 14px ${FONT};margin-bottom:14px}
 .onev .bt{display:flex;gap:8px}.onev .bt button{flex:1;border:0;border-radius:14px;padding:13px;font:800 15px ${FONT};cursor:pointer;background:#1e293b;color:#cbd5e1}
+.onev .send{width:100%;border:0;border-radius:14px;padding:13px;margin-bottom:8px;font:800 15px ${FONT};cursor:pointer;background:#fef3c7;color:#78350f;box-shadow:inset 0 0 0 1.5px #d6a861}.onev .send:disabled{opacity:.4}
 .onev .bt .go{background:#facc15;color:#0b0f19}.onev .bt .go:disabled{opacity:.4}`;
   document.head.appendChild(st);
   const bar = document.createElement('button'); bar.id = 'oneBar'; $('.rm-bar').parentElement.appendChild(bar);
@@ -1159,20 +1160,24 @@ const ONE = (() => {
     const ov = document.createElement('div'); ov.className = 'onev'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', '오늘의 한 가지');
     ov.innerHTML = `<div class="c"><h3>🎯 오늘, 딱 한 가지만 한다면?</h3><p>다른 건 다 못 해도 이것 하나만은 해낸다. 그 벽이 하루 종일 빛나고, 그 목표로 두루마리를 보내면 완료돼요.</p>
       <div class="gs">${A.GOALS.map((g, k) => `<button data-k="${k}" style="--gc:${g.c}">${g.e} ${A.esc(g.n)}</button>`).join('')}</div><div class="as"></div>
-      <input id="oneIn" maxlength="60" placeholder="직접 적기 (예: 영어 원서 10쪽)"><div class="bt"><button class="later">${o ? '닫기' : '나중에'}</button><button class="go">정하기</button></div></div>`;
+      <input id="oneIn" maxlength="60" placeholder="직접 적기 (예: 영어 원서 10쪽)"><button class="send">📜 두루마리로 보내기</button><div class="bt"><button class="later">${o ? '닫기' : '나중에'}</button><button class="go">정하기</button></div></div>`;
     document.body.appendChild(ov);
-    const inp = ov.querySelector('#oneIn'), go = ov.querySelector('.go');
+    const inp = ov.querySelector('#oneIn'), go = ov.querySelector('.go'), sendB = ov.querySelector('.send');
     const sync = () => { ov.querySelectorAll('.gs button').forEach(b => b.classList.toggle('on', +b.dataset.k === gk));
       const g = A.GOALS[gk], acts = g && g.acts || []; ov.querySelector('.as').innerHTML = acts.map((a, i) => `<button data-i="${i}" class="${a === act ? 'on' : ''}">${A.esc(a)}</button>`).join('');
       ov.querySelectorAll('.as button').forEach(b => b.onclick = () => { act = acts[+b.dataset.i]; inp.value = ''; sync(); });
-      go.disabled = gk < 0 || !(inp.value.trim() || act); };
+      go.disabled = sendB.disabled = gk < 0 || !(inp.value.trim() || act); };
     ov.querySelectorAll('.gs button').forEach(b => b.onclick = () => { if (gk !== +b.dataset.k) act = ''; gk = +b.dataset.k; sync(); A.haptic(5); });
-    inp.oninput = () => { if (inp.value.trim()) { act = ''; ov.querySelectorAll('.as button').forEach(b => b.classList.remove('on')); } go.disabled = gk < 0 || !(inp.value.trim() || act); };
+    inp.oninput = () => { if (inp.value.trim()) { act = ''; ov.querySelectorAll('.as button').forEach(b => b.classList.remove('on')); } go.disabled = sendB.disabled = gk < 0 || !(inp.value.trim() || act); };
     if (o && !(A.GOALS[gk] && (A.GOALS[gk].acts || []).includes(act))) { inp.value = act; act = ''; }
     sync();
     const close = () => ov.remove();
     ov.onclick = e => { if (e.target === ov) close(); };
     ov.querySelector('.later').onclick = close;
+    // send it straight away: it becomes today's one thing (if none yet) and the scroll opens on that wall with the text filled in
+    sendB.onclick = () => { const t = inp.value.trim() || act; if (gk < 0 || !t) return; const c0 = cur();
+      if (!c0 || (!c0.done && (c0.g !== A.GOALS[gk].id || c0.t !== t))) { A.S.one = { d: A.today(), g: A.GOALS[gk].id, t, at: Date.now(), done: false }; A.save(); draw(); }
+      close(); A.haptic(15); openScroll(gk); setTimeout(() => { stext.value = t; canSend(); stext.focus(); }, 60); };
     go.onclick = () => { const t = inp.value.trim() || act; if (gk < 0 || !t) return;
       A.S.one = { d: A.today(), g: A.GOALS[gk].id, t, at: Date.now(), done: false }; A.save(); close(); draw(); A.haptic(20);
       A.toast(`🎯 오늘의 한 가지: ${t}`); if (calm()) say(['좋아, 오늘은 이것 하나만큼은 한다 🎯', '딱 하나! 이건 꼭 해낸다 💪', '오케이, 저 벽만 보고 간다 👀'][Math.floor(Math.random() * 3)], 2.4);
