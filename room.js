@@ -225,24 +225,29 @@ const walls = A.GOALS.map((g, k) => {
 const pillars = Array.from({ length: N }, (_, i) => { const a = i * Math.PI / 4, r = RV + .12;
   const p = mesh(new THREE.CylinderGeometry(.17, .17, H, 10), M(0xe7e1d6), scene, Math.sin(a) * r, H / 2, Math.cos(a) * r); return p; });
 
-// floor uplights: 3 per wall (far left, middle, far right), each a small canister + a soft cone of light washing up the wall
-const WASH_TEX = (() => { const w = 128, h = 256, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), im = x.createImageData(w, h);
-  for (let py = 0; py < h; py++) { const t = 1 - py / (h - 1); // 0 at the floor → 1 at the top
-    const half = .1 + t * .4, fall = Math.pow(1 - t, 1.25) * (1 - Math.exp(-t * 30)) + Math.exp(-t * 26) * .6;
-    for (let px = 0; px < w; px++) { const u = Math.abs(px / (w - 1) - .5), edge = clamp(1 - (u - half * .55) / (half * .45), 0, 1), a = fall * edge * edge * (3 - 2 * edge);
-      const i = (py * w + px) * 4; im.data[i] = 255; im.data[i + 1] = 228 - t * 20; im.data[i + 2] = 180 - t * 30; im.data[i + 3] = Math.round(clamp(a, 0, 1) * 255); } }
+// hidden LED strip behind each cork board: the frame stands off the wall and warm light spills out around its edges
+// (no fixtures in view — the "seamless" look). One wall-sized additive plane per wall, with a soft halo texture.
+const GLOW_Y0 = .22, GLOW_Y1 = H - .24, GLOW_H = GLOW_Y1 - GLOW_Y0, FW = BW + .16, FH = BH + .16;
+const GLOW_TEX = (() => { const w = 512, h = Math.round(512 * GLOW_H / SIDE), c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), im = x.createImageData(w, h);
+  for (let py = 0; py < h; py++) { const y = GLOW_Y1 - (py + .5) / h * GLOW_H - BY; // metres, relative to the board centre
+    for (let px = 0; px < w; px++) { const xx = ((px + .5) / w - .5) * SIDE;
+      const dx = Math.max(0, Math.abs(xx) - FW / 2), dy = Math.max(0, Math.abs(y) - FH / 2), d = Math.hypot(dx, dy);
+      // behind the frame: hidden anyway; outside: a hot edge right at the frame + a long soft falloff (stronger above, like an upward cove)
+      const up = y > 0 && dx === 0 ? 1.15 : 1;
+      const a = d === 0 ? 0 : clamp((Math.exp(-d / .03) * .35 + Math.exp(-d / .26) * .55) * up, 0, 1);
+      const i = (py * w + px) * 4; im.data[i] = 255; im.data[i + 1] = 178 + 22 * Math.exp(-d / .05); im.data[i + 2] = 96 + 34 * Math.exp(-d / .05); im.data[i + 3] = Math.round(a * 255); } }
   x.putImageData(im, 0, 0); const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx; })();
-const washM = new THREE.MeshBasicMaterial({ map: WASH_TEX, transparent: true, opacity: .62, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-const upCanM = M(0x2b2f36, { roughness: .35, metalness: .7 }), lensM = new THREE.MeshBasicMaterial({ color: 0xfff1d0 });
-const upGeo = { can: new THREE.CylinderGeometry(.075, .085, .1, 16), lens: new THREE.CircleGeometry(.062, 16), wash: new THREE.PlaneGeometry(1.7, H * .97) };
-upGeo.wash.translate(0, H * .97 / 2, 0);
+const glowM = new THREE.MeshBasicMaterial({ map: GLOW_TEX, transparent: true, opacity: .62, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+const glowGeo = new THREE.PlaneGeometry(SIDE, GLOW_H);
+// the strip itself peeks out as a thin bright line along the frame's back edge
+const stripM = new THREE.MeshBasicMaterial({ color: 0xffc98a });
 walls.forEach(w => { w.ups = [];
-  for (const x of [-SIDE / 2 + .5, 0, SIDE / 2 - .5]) {
-    const fix = new THREE.Group(); fix.position.set(x, 0, -.36); fix.rotation.x = -.35; w.grp.add(fix); // canister leaning toward the wall
-    const cn = new THREE.Mesh(upGeo.can, upCanM); cn.position.y = .05; fix.add(cn);
-    const lens = new THREE.Mesh(upGeo.lens, lensM); lens.rotation.x = -Math.PI / 2; lens.position.y = .101; fix.add(lens);
-    const wash = new THREE.Mesh(upGeo.wash, washM); wash.rotation.y = Math.PI; wash.position.set(x, .02, -.212); wash.renderOrder = 2; w.grp.add(wash);
-    w.ups.push(fix, wash); } });
+  const glow = new THREE.Mesh(glowGeo, glowM); glow.rotation.y = Math.PI; glow.position.set(0, GLOW_Y0 + GLOW_H / 2, -.123); glow.renderOrder = 2; w.grp.add(glow); w.ups.push(glow);
+  for (const [sx, sy, gw, gh] of [[0, FH / 2, FW, .008], [0, -FH / 2, FW, .008], [FW / 2, 0, .008, FH], [-FW / 2, 0, .008, FH]]) {
+    const s = new THREE.Mesh(new THREE.BoxGeometry(gw, gh, .008), stripM); s.position.set(sx, BY + sy, -.127); w.grp.add(s); w.ups.push(s); }
+  // float the frame + board a little off the wall so the light has somewhere to come from
+  w.frame.position.z -= .02; w.board.position.z -= .02;
+});
 /* ---------- note drawing (canvas) ---------- */
 function hash(s) { let h = 2166136261; for (const ch of String(s)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0); }
 function stamp(l) { const t = l.t ? new Date(l.t) : null; const [y, m, d] = l.d.split('-').map(Number); const dw = DOW[new Date(y, m - 1, d).getDay()];
@@ -780,7 +785,7 @@ async function deliver(e) {
     pending.delete(e.id); const si = slotIndexOf(k, e);
     const s = slotRect(clamp(si, 0, PER - 1)); pending.add(e.id);
     // board-space → world, computed without the wall's cutaway scale
-    const target = new THREE.Vector3(-(s.cx / BCW - .5) * BW, BY + (.5 - s.cy / BCH) * BH, -.215).applyAxisAngle(Y, TH(k)).add(walls[k].grp.position);
+    const target = new THREE.Vector3(-(s.cx / BCW - .5) * BW, BY + (.5 - s.cy / BCH) * BH, -.235).applyAxisAngle(Y, TH(k)).add(walls[k].grp.position);
     const qT = new THREE.Quaternion().setFromAxisAngle(Y, TH(k) + Math.PI).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -slotRot(e)));
     handsMid(tmp3); notePlane.visible = true; notePlane.scale.set(.5, .5, 1); notePlane.position.copy(tmp3); notePlane.quaternion.copy(qT);
     const from = tmp3.clone();
@@ -2512,7 +2517,7 @@ async function internDeliver(e) {
     iHeld = null; rolled2.visible = false;
     notePlane2.material.map = noteTexture(e, g); notePlane2.material.needsUpdate = true;
     pending.delete(e.id); const si = slotIndexOf(k, e); const sr = slotRect(clamp(si, 0, PER - 1)); pending.add(e.id);
-    const target = new THREE.Vector3(-(sr.cx / BCW - .5) * BW, BY + (.5 - sr.cy / BCH) * BH, -.214).applyAxisAngle(Y, TH(k)).add(walls[k].grp.position);
+    const target = new THREE.Vector3(-(sr.cx / BCW - .5) * BW, BY + (.5 - sr.cy / BCH) * BH, -.234).applyAxisAngle(Y, TH(k)).add(walls[k].grp.position);
     const qT = new THREE.Quaternion().setFromAxisAngle(Y, TH(k) + Math.PI).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -slotRot(e)));
     iHandsMid(tmp3); notePlane2.visible = true; notePlane2.scale.set(.5, .5, 1); notePlane2.position.copy(tmp3); notePlane2.quaternion.copy(qT);
     const from = tmp3.clone();
