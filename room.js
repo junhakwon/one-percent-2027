@@ -396,8 +396,11 @@ for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; const leg = mesh(new THREE.
 const station = new THREE.Group(); scene.add(station); station.position.set(STATION[0], 0, STATION[1]);
 mesh(new THREE.BoxGeometry(.44, 1.02, .42), M(0xaeb8c4, { roughness: .35, metalness: .5 }), station, 0, .51, 0);
 const hatch = new THREE.Group(); station.add(hatch); hatch.position.set(-.17, .62, .215);
-mesh(new THREE.BoxGeometry(.34, .38, .025), M(0xdde3ea, { roughness: .2, metalness: .3, transparent: true, opacity: .75 }), hatch, .17, 0, 0);
-mesh(new THREE.BoxGeometry(.04, .1, .03), metal, hatch, .3, 0, .02);
+mesh(new THREE.BoxGeometry(.34, .38, .025), M(0xc9ced4, { roughness: .45, metalness: .35 }), hatch, .17, 0, 0);
+mesh(new THREE.BoxGeometry(.035, .1, .035), M(0x1f2937, { roughness: .5 }), hatch, .3, 0, .025);
+// dark inside, seen when the door is open
+mesh(new THREE.BoxGeometry(.32, .36, .01), M(0x1f2937, { roughness: .9 }), station, 0, .62, .2);
+const STATION_TOP = new THREE.Vector3(STATION[0], 1.075, STATION[1] + .17);
 const lampM = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, emissive: 0xff2222, emissiveIntensity: 0 });
 const alarmLamp = mesh(new THREE.SphereGeometry(.07, 16, 12), lampM, station, 0, 1.08, 0);
 const tubeCurve = new THREE.CatmullRomCurve3([[1.45, .62, -.3], [1.45, 1.6, -.3], [1.45, 2.9, -.3], [1.7, 3.9, -1.1], [2.5, 4.7, -3.6], [3.4, 5.6, -6.6], [3.9, 7.6, -9.5], [4.0, 11, -11]].map(p => new THREE.Vector3(...p)));
@@ -422,6 +425,7 @@ const parch = M(0xf3e6c4, { roughness: .9 });
 const rolled = new THREE.Group(); scene.add(rolled); rolled.visible = false;
 mesh(new THREE.CylinderGeometry(.045, .045, .34, 16), parch, rolled, 0, 0, 0).rotation.z = Math.PI / 2;
 for (const s of [-1, 1]) mesh(new THREE.CylinderGeometry(.02, .02, .06, 10), M(0x8a5420), rolled, s * .19, 0, 0).rotation.z = Math.PI / 2;
+const notePlane2 = new THREE.Mesh(new THREE.PlaneGeometry(NOTE_W, NOTE_H), new THREE.MeshStandardMaterial({ roughness: .9, transparent: true, side: THREE.DoubleSide }));
 const notePlane = new THREE.Mesh(new THREE.PlaneGeometry(NOTE_W, NOTE_H), new THREE.MeshStandardMaterial({ roughness: .9, transparent: true, side: THREE.DoubleSide }));
 notePlane.castShadow = true; notePlane.visible = false; scene.add(notePlane);
 
@@ -519,7 +523,8 @@ function poseTarget(t) {
     if (W.walking) { const s = Math.sin(W.ph); P.hl = s * .55; P.hr = -s * .55; P.kl = Math.max(0, -Math.sin(W.ph)) * .85 + .05; P.kr = Math.max(0, s) * .85 + .05; P.py = .92 - Math.abs(Math.cos(W.ph)) * .025; P.lx = -s * .45; P.rx = s * .45; }
     if (W.carry) Object.assign(P, { lx: -1.0, rx: -1.0, lex: -.85, rex: -.85, lz: -.2, rz: .2 });
     const a = W.arms;
-    if (a === 'reach') Object.assign(P, { lx: -1.45, rx: -1.45, lex: -.15, rex: -.15, lz: -.1, rz: .1, sp: .12 });
+    if (a === 'door') Object.assign(P, { rx: -1.05 + doorPull * .55, rex: -.2, rz: .04 - doorPull * .5, sp: .22, hx: .2 });
+    else if (a === 'reach') Object.assign(P, { lx: -1.45, rx: -1.45, lex: -.15, rex: -.15, lz: -.1, rz: .1, sp: .12 });
     else if (a === 'read') Object.assign(P, { lx: -.75, rx: -.75, lex: -.55, rex: -.55, sp: .42, hx: .45, lz: .1, rz: -.1 });
     else if (a === 'scratch') { Object.assign(P, { lx: -.75, lex: -.55, lz: .1, sp: .22, hx: .2, hz: .22, rx: -2.8, rz: -.35, rex: -2.0 + Math.sin(t * 17) * .3 }); }
     else if (a === 'plaster') Object.assign(P, { lx: -2.45, rx: -2.45, lex: -.25, rex: -.25, lz: -.12, rz: .12, sp: -.06, hx: -.25 });
@@ -650,24 +655,33 @@ const sfx = {
 };
 
 /* ---------- delivery pipeline ---------- */
-const queue = []; let busy = false; const delivered = new Set(A.S.logs.map(l => l.id));
+const queue = []; let busy = false, tubeBusy = false, wDel = false, iDel = false, pumping = false; const delivered = new Set(A.S.logs.map(l => l.id));
 const DESK_P = new THREE.Vector3(-.45, .79, .02);
-function enqueue(e) { if (delivered.has(e.id)) return; if (W.out) A.toast('🚻 직원이 화장실에 갔어요. 금방 와서 붙여 줄게요!'); delivered.add(e.id); pending.add(e.id); const k = A.GOALS.findIndex(g => g.id === e.g); if (k >= 0) drawBoard(k); queue.push(e); if (!busy) nextDelivery(); }
+function enqueue(e) { if (delivered.has(e.id)) return; if (W.out && !iCanDeliver()) A.toast('🚻 직원이 화장실에 갔어요. 금방 와서 붙여 줄게요!'); delivered.add(e.id); pending.add(e.id); const k = A.GOALS.findIndex(g => g.id === e.g); if (k >= 0) drawBoard(k); queue.push(e); nextDelivery(); }
+// The worker takes the first capsule; while he's busy with it (or on the phone / in the bathroom) the intern takes the next one;
+// after that, whoever is free first. Only one capsule rides the tube at a time.
+const wCanDeliver = () => !wDel && !calling && !pomoScene && !introOn && !panicOn && !(away && !night.inBag);
+const iCanDeliver = () => !iDel && internFree() && !pomoScene && !introOn && !panicOn && nightPhase() !== 'sleep' && (wDel || calling || W.out);
+const ffIdle = () => { if (!queue.length && !wDel && !iDel) { $('#bFF').hidden = true; SPEED = 1; $('#bFF').textContent = '⏩ 빨리 감기'; } };
 async function nextDelivery() {
-  if (!queue.length) { busy = false; $('#bFF').hidden = true; SPEED = 1; $('#bFF').textContent = '⏩ 빨리 감기'; return; }
-  busy = true; $('#bFF').hidden = REDUCE; while (calling || pomoScene || (away && !night.inBag)) await new Promise(r => setTimeout(r, 400));
-  const e = queue.shift(); if (!e) return nextDelivery(); try { await deliver(e); } catch (err) { console.error(err); pending.delete(e.id); }
-  resetProps(); nextDelivery();
+  if (pumping) return; pumping = true;
+  try {
+    while (queue.length) {
+      busy = true; $('#bFF').hidden = REDUCE;
+      if (tubeBusy) { await new Promise(r => setTimeout(r, 300)); continue; }
+      const who = wCanDeliver() ? 'W' : iCanDeliver() ? 'I' : null;
+      if (!who) { await new Promise(r => setTimeout(r, 400)); continue; }
+      const e = queue.shift(); if (!e) continue;
+      tubeBusy = true;
+      if (who === 'W') { wDel = true; deliver(e).catch(err => { console.error(err); pending.delete(e.id); resetProps(); if (cap.visible) { cap.visible = false; tubeBusy = false; } }).finally(() => { wDel = false; busy = queue.length > 0; if (!busy) ffIdle(); nextDelivery(); }); }
+      else { iDel = true; internDeliver(e).catch(err => { console.error(err); pending.delete(e.id); resetIProps(); if (cap.visible) { cap.visible = false; tubeBusy = false; } }).finally(() => { iDel = false; ffIdle(); nextDelivery(); }); }
+      await new Promise(r => setTimeout(r, 300));
+    }
+  } finally { pumping = false; }
+  busy = wDel; ffIdle();
 }
-function resetProps() { cap.visible = false; rolled.visible = false; notePlane.visible = false; hatch.rotation.y = 0; capLid.rotation.z = 0; W.arms = null; W.carry = false; held = null;
-  if (W.state !== 'sit') { W.x = SEAT[0]; W.z = SEAT[1]; W.yawT = W.yaw = Math.PI; W.state = 'sit'; } walls.forEach(w => drawBoard(w.k)); }
-let held = null; // 'cap' | 'scroll'
-let alarmT = 0;
-async function deliver(e) {
-  const k = A.GOALS.findIndex(g => g.id === e.g), g = A.GOALS[k];
-  const tex = noteTexture(e, g); notePlane.material.map = tex; notePlane.material.needsUpdate = true;
-  // capsule drops down the tube
-  startCine(REDUCE ? null : cine.force || ['follow', 'pov', 'track'][cineN++ % 3]);
+// the capsule's ride down the tube (shared by both handlers)
+async function dropCapsule() {
   setCapU(1); cap.visible = true; capLid.rotation.z = 0; sfx.whoosh();
   let lastU = 1, spin = 0;
   await step(cine.mode === 'pov' ? 3.9 : cine.mode ? 3.3 : 1.9, (k, dt) => { const u = 1 - chuteS(k), v = Math.abs(lastU - u) / Math.max(1e-3, dt || .016);
@@ -675,27 +689,51 @@ async function deliver(e) {
     spin += v * (dt || .016) * 40; cine.u = u; cine.k = k; cine.v = v; setCapU(u, spin, Math.min(.03, v * .012)); lastU = u; });
   sfx.thunk(); A.haptic(25);
   await step(.45, k => { setCapU(0, spin); cap.position.y += Math.abs(Math.sin(k * Math.PI * 2.2)) * (1 - k) * .09; });
+}
+// empty capsule back up the tube; frees the tube for the next one
+function sendCapUp() { sfx.whoosh(); return step(1.0, u => setCapU(ease(u))).then(() => { cap.visible = false; tubeBusy = false; nextDelivery(); }); }
+function resetProps() { if (!iDel) { cap.visible = false; hatch.rotation.y = 0; capLid.rotation.z = 0; } rolled.visible = false; notePlane.visible = false; W.arms = null; W.carry = false; held = null;
+  if (W.state !== 'sit') { W.x = SEAT[0]; W.z = SEAT[1]; W.yawT = W.yaw = Math.PI; W.state = 'sit'; } walls.forEach(w => drawBoard(w.k)); }
+let held = null; // 'cap' | 'scroll'
+let doorPull = 0; // 0 = hand on the closed door's handle, 1 = door swung open (arm follows it)
+const doorOpen = async (pose, on) => { await step(.55, u => { const q = ease(u); hatch.rotation.y = -1.8 * (on ? q : 1 - q); doorPull = on ? q : 1 - q; }); };
+const click = () => alarmOn() && (beep(900, .04, .05, 'square'), beep(500, .05, .04, 'square', .05));
+let alarmT = 0;
+async function deliver(e) {
+  const k = A.GOALS.findIndex(g => g.id === e.g), g = A.GOALS[k];
+  const tex = noteTexture(e, g); notePlane.material.map = tex; notePlane.material.needsUpdate = true;
+  // capsule drops down the tube
+  startCine(REDUCE ? null : cine.force || ['follow', 'pov', 'track'][cineN++ % 3]);
+  await dropCapsule();
   cine.stage = 'arrive';
   sfx.alarm(); alarmT = 1.8; say('…응? 🔔', 1.2);
   if (night.inBag) { await wait(.6); say('앗, 두루마리다! 🙀 (꼼지락꼼지락)', 1.8); await crawlOut(); }
   await wait(.7);
   W.state = 'stand'; await wait(.55);
   await walk([REACH]); W.yawT = Math.PI; await wait(.25);
-  W.arms = 'reach'; await step(.4, u => hatch.rotation.y = -1.8 * ease(u)); alarmT = 0;
+  // hand on the handle, swing the station door open
+  doorPull = 0; W.arms = 'door'; await wait(.35); click(); await doorOpen('door', true); alarmT = 0;
+  W.arms = 'reach'; await wait(.3);
   cine.stage = 'hands';
   const p0 = cap.position.clone(), q0 = cap.quaternion.clone(), q1 = new THREE.Quaternion().setFromUnitVectors(Y, X);
   await step(.45, u => { handsMid(tmp); cap.position.lerpVectors(p0, tmp, ease(u)); cap.quaternion.slerpQuaternions(q0, q1, u); });
   held = 'cap'; W.arms = null; W.carry = true; await wait(.25);
   await step(.35, u => capLid.rotation.z = -2.2 * ease(u)); sfx.pop();
-  held = 'scroll'; rolled.visible = true; handsMid(rolled.position);
-  if (cine.mode === 'follow' || cine.mode === 'track') { await wait(.4); endCine(); } else if (cine.mode === 'pov') cine.stage = 'desk';
-  // empty capsule goes back up
-  const p1 = cap.position.clone(), base = tubeCurve.getPointAt(0);
-  await step(.35, u => { cap.position.lerpVectors(p1, base, ease(u)); capLid.rotation.z = -2.2 * (1 - u); });
-  step(.4, u => hatch.rotation.y = -1.8 * (1 - ease(u)));
-  sfx.whoosh(); step(1.0, u => setCapU(ease(u))).then(() => { cap.visible = false; });
+  // scroll out, set it on top of the station for a moment
+  rolled.visible = true; handsMid(rolled.position); rolled.rotation.y = W.yaw;
+  { const r0 = rolled.position.clone(); await step(.35, u => rolled.position.lerpVectors(r0, STATION_TOP, ease(u))); }
+  await step(.25, u => capLid.rotation.z = -2.2 * (1 - ease(u)));
+  // empty capsule back in through the door, close it
+  W.carry = false; W.arms = 'reach'; await wait(.3); held = null;
+  { const p1 = cap.position.clone(), q2 = cap.quaternion.clone(), base = tubeCurve.getPointAt(0), qB = new THREE.Quaternion().setFromUnitVectors(Y, tubeCurve.getTangentAt(0));
+    await step(.45, u => { cap.position.lerpVectors(p1, base, ease(u)); cap.quaternion.slerpQuaternions(q2, qB, ease(u)); }); }
+  doorPull = 1; W.arms = 'door'; await wait(.2); await doorOpen('door', false); sfx.thunk(); W.arms = null;
+  if (cine.mode === 'follow' || cine.mode === 'track') endCine(); else if (cine.mode === 'pov') cine.stage = 'desk';
+  sendCapUp();
+  // pick the scroll up again
+  W.arms = 'reach'; await wait(.3); held = 'scroll'; W.arms = null; W.carry = true; await wait(.2);
   // to the desk: plop + read
-  await walk([HUB]); W.yawT = Math.PI; await wait(.15);
+  await walk([HUB]); W.carry = false; W.yawT = Math.PI; await wait(.15);
   held = null; const r0 = rolled.position.clone(); await step(.3, u => rolled.position.lerpVectors(r0, DESK_P, ease(u)));
   rolled.visible = false; notePlane.visible = true; notePlane.position.copy(DESK_P).y += .004; notePlane.rotation.set(-Math.PI / 2, 0, 0); notePlane.scale.set(.42, .001, 1);
   sfx.pop(); await step(.35, u => notePlane.scale.set(.42, Math.max(.001, .42 * ease(u)), 1));
@@ -2219,6 +2257,10 @@ function internPose(dt, t) {
   else if (a === 'browse') Object.assign(P, { lx: .45, rx: .45, lz: -.12, rz: .12, lex: -.7, rex: -.7, hx: -.22, hy: Math.sin(t * .6) * .25 });
   else if (a === 'watch') Object.assign(P, { rx: -1.72, rex: -.05, rz: .2, lx: .1, lex: -.25, lz: .05, hx: -.05 });
   else if (a === 'push') Object.assign(P, { lx: -1.55, rx: -1.55, lex: -.25, rex: -.25, lz: -.05, rz: .05, sp: .12 });
+  else if (a === 'door') Object.assign(P, { rx: -1.05 + doorPull * .55, rex: -.2, rz: .04 - doorPull * .5, sp: .22, hx: .2 });
+  else if (a === 'plaster') Object.assign(P, { lx: -2.45, rx: -2.45, lex: -.25, rex: -.25, lz: -.12, rz: .12, sp: -.06, hx: -.25 });
+  else if (a === 'slap') Object.assign(P, { lx: -2.0, rx: -2.0, lex: -.05, rex: -.05, lz: -.12, rz: .12, sp: .05, hx: -.15 });
+  else if (a === 'read') Object.assign(P, { lx: -.75, rx: -.75, lex: -.55, rex: -.55, sp: .3, hx: .45, lz: .1, rz: -.1 });
   else if (a === 'take') Object.assign(P, { lx: -1.45, rx: -1.45, lex: -.1, rex: -.1, lz: -.08, rz: .08 });
   else if (a === 'laugh') Object.assign(P, { sp: -.1 + Math.sin(t * 18) * .06, hx: -.25, lx: -.9, lex: -1.2, rx: -.9, rex: -1.2 });
   else if (a === 'cheer') Object.assign(P, { lx: -2.9, rx: -2.9, lz: .3, rz: -.3, lex: -.1, rex: -.1, hx: -.25 });
@@ -2315,6 +2357,8 @@ function internTick(dt, t) {
     intern.errT = 150 + Math.random() * 150; internErrand(performance.now() - (intern.lastBreak ?? performance.now() - 15 * 60e3) > 18 * 60e3 && !nightPhase() && Math.random() < .4 ? 'snackbreak' : ['cooler', 'coffee', 'vend', 'soda', 'stroll', 'stroll'][Math.floor(Math.random() * 6)]); }
   if (heldI) { I.R.hand.getWorldPosition(heldI.position); heldI.rotation.y = intern.yaw; }
   internPose(dt, t);
+  if (iHeld === 'cap') iHandsMid(cap.position);
+  else if (iHeld === 'scroll') { iHandsMid(rolled2.position); rolled2.rotation.y = intern.yaw; }
   const napping = (intern.pose || intern.act) === 'nap';
   zzz.forEach((z, i) => { const k = (t * .35 + i / 3) % 1; z.visible = napping; if (napping) { I.head.getWorldPosition(tmp); z.position.set(tmp.x + .15 + k * .25, tmp.y + .25 + k * .45, tmp.z); z.lookAt(camera.position); z.material.opacity = 1 - k; z.scale.setScalar(.6 + k); } });
   if (sayIT > 0) { sayIT -= dt * SPEED; I.head.getWorldPosition(tmp); tmp.y += .55; const q = proj(tmp); let dy = 0;
@@ -2323,7 +2367,62 @@ function internTick(dt, t) {
   if (W.carryPaper) { handsMid(paperSheet.position); paperSheet.rotation.set(-1.2, W.yaw, 0); }
   if (!inter.on && !away && !busy && !calling && !introOn && !pomoEnd && !panicOn && W.state === 'sit' && scrollEl.hidden && !mealPhase() && !nightPhase() && intern.where === 'desk' && !intern.meal) { inter.T -= dt; if (inter.T <= 0) interact(intern.act === 'nap' && Math.random() < .55 ? 'wake' : ['joke', 'rps', 'paper', 'assign', 'scold', 'soda', 'soda'][Math.floor(Math.random() * 7)]); }
 }
-let heldI = null;
+let heldI = null, iHeld = null; // iHeld: 'cap' | 'scroll' held in both hands
+const iHandsMid = v => { I.L.hand.getWorldPosition(v); I.R.hand.getWorldPosition(tmp2); return v.add(tmp2).multiplyScalar(.5); };
+const rolled2 = rolled.clone(); scene.add(rolled2); rolled2.visible = false; scene.add(notePlane2); notePlane2.visible = false;
+function resetIProps() { iHeld = null; rolled2.visible = false; notePlane2.visible = false; intern.pose = null; intern.walking = false; intern.x = INT_SEAT[0]; intern.z = INT_SEAT[1]; intern.yaw = intern.yawT = Math.PI; intern.state = 'sit'; intern.where = 'desk'; }
+// the intern helps when a second capsule arrives while the worker is still busy with the first
+async function internDeliver(e) {
+  const k = A.GOALS.findIndex(g => g.id === e.g), g = A.GOALS[k];
+  intern.where = 'deliver'; intern.pose = null; drawLaptop('off');
+  await dropCapsule();
+  sfx.alarm(); alarmT = 1.8;
+  if (intern.act === 'nap') { intern.pose = 'jolt'; sayI('헉! 안 잤어요!! 😳', 1.2); await wait(1.2); intern.pose = null; }
+  sayI(W.out ? '선배님 화장실 가셨네… 제가 받을게요! 🙋' : calling ? '선배님 통화 중이시니까 제가! 🙋' : ['이건 제가 받을게요! 🙋', '두 개째다! 제가 할게요 🏃', '선배님, 이건 제가 붙일게요! 💪'][hash(e.id) % 3], 1.8);
+  if (!wDel && !W.out && !calling) {} else if (wDel && Math.random() < .6) setTimeout(() => say(['오, 고마워 인턴! 👍', '부탁해! 🙏', '역시 우리 인턴 😎'][Math.floor(Math.random() * 3)], 1.4), 1500);
+  intern.state = 'stand'; await wait(.45);
+  await walkI([REACH]); intern.yawT = Math.PI; await wait(.3);
+  doorPull = 0; intern.pose = 'door'; await wait(.35); click(); await doorOpen('door', true); alarmT = 0;
+  intern.pose = 'take'; await wait(.3);
+  const p0 = cap.position.clone(), q0 = cap.quaternion.clone(), q1 = new THREE.Quaternion().setFromUnitVectors(Y, X);
+  await step(.45, u => { iHandsMid(tmp); cap.position.lerpVectors(p0, tmp, ease(u)); cap.quaternion.slerpQuaternions(q0, q1, u); });
+  iHeld = 'cap'; intern.pose = 'carry'; await wait(.25);
+  await step(.35, u => capLid.rotation.z = -2.2 * ease(u)); sfx.pop();
+  rolled2.visible = true; iHandsMid(rolled2.position); rolled2.rotation.y = intern.yaw;
+  { const r0 = rolled2.position.clone(); await step(.35, u => rolled2.position.lerpVectors(r0, STATION_TOP, ease(u))); }
+  await step(.25, u => capLid.rotation.z = -2.2 * (1 - ease(u)));
+  intern.pose = 'take'; await wait(.3); iHeld = null;
+  { const p1 = cap.position.clone(), q2 = cap.quaternion.clone(), base = tubeCurve.getPointAt(0), qB = new THREE.Quaternion().setFromUnitVectors(Y, tubeCurve.getTangentAt(0));
+    await step(.45, u => { cap.position.lerpVectors(p1, base, ease(u)); cap.quaternion.slerpQuaternions(q2, qB, ease(u)); }); }
+  doorPull = 1; intern.pose = 'door'; await wait(.2); await doorOpen('door', false); sfx.thunk();
+  sendCapUp();
+  intern.pose = 'take'; await wait(.3); iHeld = 'scroll'; intern.pose = 'read'; await wait(.2);
+  sayI(['어디 보자… 📜', `${g.e} ${g.n}! 오~ 👀`, '(꼼꼼히 읽는 중) 🧐'][hash(e.id + 'i') % 3], 1.5); await wait(1.6);
+  intern.pose = 'carry';
+  // to the wall, a little to the side so she never stands where the worker pins
+  const a = TH(k) + .22, T = [Math.sin(a) * (AP - .85), Math.cos(a) * (AP - .85)];
+  await walkI(route([intern.x, intern.z], T)); intern.yawT = TH(k); await wait(.3);
+  if (!A.S.logs.some(l => l.id === e.id)) { sayI('어, 취소됐네요 🙃', 1.4); rolled2.visible = false; iHeld = null; pending.delete(e.id); await wait(1.2); }
+  else {
+    intern.pose = 'plaster'; await wait(.45);
+    iHeld = null; rolled2.visible = false;
+    notePlane2.material.map = noteTexture(e, g); notePlane2.material.needsUpdate = true;
+    pending.delete(e.id); const si = slotIndexOf(k, e); const sr = slotRect(clamp(si, 0, PER - 1)); pending.add(e.id);
+    const target = new THREE.Vector3(-(sr.cx / BCW - .5) * BW, BY + (.5 - sr.cy / BCH) * BH, -.214).applyAxisAngle(Y, TH(k)).add(walls[k].grp.position);
+    const qT = new THREE.Quaternion().setFromAxisAngle(Y, TH(k) + Math.PI).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -slotRot(e)));
+    iHandsMid(tmp3); notePlane2.visible = true; notePlane2.scale.set(.5, .5, 1); notePlane2.position.copy(tmp3); notePlane2.quaternion.copy(qT);
+    const from = tmp3.clone();
+    await step(.32, u => { const q = ease(u); notePlane2.position.lerpVectors(from, target, q); const s2 = lerp(.5, 1, q); notePlane2.scale.set(s2, s2, 1); });
+    intern.pose = 'slap'; sfx.slap(); A.haptic(14);
+    pending.delete(e.id); drawBoard(k); notePlane2.visible = false; walls[k].flash = 1;
+    const lb = labelEls[k]; lb.classList.remove('flash'); void lb.offsetWidth; lb.classList.add('flash');
+    sayI(['📌 붙였어요!', '📌 완벽하게 붙였다! 😎', '📌 선배님, 다 했어요!'][hash(e.id) % 3], 1.2); await wait(.6);
+    if (wallOpen === k) renderWall(k);
+  }
+  intern.pose = null; await wait(.25);
+  await walkI(route(T, [INT_STAND[0], INT_STAND[1]]).concat([INT_SEAT])); intern.yawT = Math.PI; await wait(.2);
+  intern.state = 'sit'; intern.where = 'desk'; intern.act = 'doodle'; intern.actT = 6; drawLaptop(IACTS.doodle[1]);
+}
 const can2 = new THREE.Group(); scene.add(can2); can2.visible = false;
 const can2M = M(0x0ea5e9, { roughness: .3, metalness: .5 });
 mesh(new THREE.CylinderGeometry(.033, .033, .12, 16), can2M, can2, 0, 0, 0); mesh(new THREE.CylinderGeometry(.03, .033, .012, 16), M(0xd1d5db, { metalness: .8, roughness: .2 }), can2, 0, .066, 0);
@@ -2723,4 +2822,4 @@ cam.r = 40; cam.tr = 26; cam.ph = .5;
 resize(); cam.tr = overR(); sync(); drawMenu();
 requestAnimationFrame(frame);
 window.__orbitReady = true; document.body.classList.add('orbit-ready');
-window.ROOM = { errand, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), set pomoLeft(ms) { pomoEnd = Date.now() + ms; pomoHalf = true; }, snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
+window.ROOM = { errand, get dq() { return { q: queue.length, busy, tubeBusy, wDel, iDel, pumping, away, calling, pomoScene, introOn, panicOn, inBag: night.inBag, iw: intern.where, ihere: intern.here, W: W.state }; }, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), set pomoLeft(ms) { pomoEnd = Date.now() + ms; pomoHalf = true; }, snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
