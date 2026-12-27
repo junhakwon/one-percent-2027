@@ -1070,20 +1070,22 @@ for (let k = 0; k < 8; k++) buildHolo(k);
 /* ---------- word of the day: one word from the list, a 3D hologram slowly floating top-centre (different on every visit) ---------- */
 const WORDS = ['성장성', '확장성', '진화성', '도약력', '유망성', '저력', '역량', '자질', '재능', '소질', '기량', '능력', '내공', '잠재력', '바탕', '밑천', '원천', '원동력', '회복탄력성', '돌파력', '추진력', '강인함', '끈기', '집념', '지구력', '투지', '배짱', '반전', '뒷심', '실마리', '돌파구', '기사회생', '역설적 힘', '그럼에도', '그 와중에도', '악조건 속에서도', '기어코', '끝내'];
 const word = (() => {
-  let last = -1; try { last = +(localStorage.getItem('onepct.word') ?? -1); } catch (e) { }
-  let i = Math.floor(Math.random() * WORDS.length); if (i === last) i = (i + 1 + Math.floor(Math.random() * (WORDS.length - 1))) % WORDS.length;
-  try { localStorage.setItem('onepct.word', i); } catch (e) { }
-  const raw = WORDS[i], m = raw.match(/^(.*?)\s*\((.+)\)$/), main = m ? m[1] : raw, sub = m ? '(' + m[2] + ')' : '';
+  const pick = () => { let last = -1; try { last = +(localStorage.getItem('onepct.word') ?? -1); } catch (e) { }
+    let i = Math.floor(Math.random() * WORDS.length); if (i === last) i = (i + 1 + Math.floor(Math.random() * (WORDS.length - 1))) % WORDS.length;
+    try { localStorage.setItem('onepct.word', i); } catch (e) { } return WORDS[i]; };
+  let raw = pick(); const m = raw.match(/^(.*?)\s*\((.+)\)$/); let main = m ? m[1] : raw; const sub = m ? '(' + m[2] + ')' : '';
   // canvas text: a glowing face and a solid extrusion colour
-  const big = main.length > 8 ? 84 : 112, W = 1024, Hc = sub ? 300 : 220, F = `900 ${big}px "Pretendard","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif`, FS = `800 ${Math.round(big * .42)}px "Noto Sans KR","Malgun Gothic",sans-serif`;
-  const measure = document.createElement('canvas').getContext('2d'); measure.font = F; const tw = Math.min(W - 40, measure.measureText(main).width);
+  const W = 1024, Hc = sub ? 300 : 220; let big, F, FS, tw;
+  const measure = document.createElement('canvas').getContext('2d');
+  const fonts = () => { big = main.length > 8 ? 84 : 112; F = `900 ${big}px "Pretendard","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif`; FS = `800 ${Math.round(big * .42)}px "Noto Sans KR","Malgun Gothic",sans-serif`; measure.font = F; tw = Math.min(W - 40, measure.measureText(main).width); };
+  fonts();
   const draw = (face) => { const c = document.createElement('canvas'); c.width = W; c.height = Hc; const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle';
     const y0 = sub ? Hc * .42 : Hc / 2;
     if (face) { x.font = F; x.shadowColor = '#22d3ee'; x.shadowBlur = 30; x.fillStyle = '#67e8f9'; x.fillText(main, W / 2, y0, W - 40); x.shadowBlur = 8; x.fillStyle = '#ecfeff'; x.fillText(main, W / 2, y0, W - 40);
       if (sub) { x.font = FS; x.shadowBlur = 14; x.fillStyle = '#a5f3fc'; x.fillText(sub, W / 2, Hc * .82, W - 40); } }
     else { x.font = F; x.fillStyle = '#0e7490'; x.fillText(main, W / 2, y0, W - 40); if (sub) { x.font = FS; x.fillText(sub, W / 2, Hc * .82, W - 40); } }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = MAXANI; return t; };
-  const faceT = draw(true), sideT = draw(false), aspect = W / Hc;
+  const faceT = draw(true), aspect = W / Hc; let sideT = draw(false);
   const grpW = new THREE.Group(); camera.add(grpW); if (!camera.parent) scene.add(camera);
   const inner = new THREE.Group(); grpW.add(inner);
   const geo = new THREE.PlaneGeometry(aspect, 1), U = { t: { value: 0 }, a: { value: 0 }, rev: { value: 0 } };
@@ -1123,7 +1125,10 @@ const word = (() => {
     for (let i = 0; i < N; i++) { const s = ps[i]; s[1] = (s[1] + dt * s[2] * .25) % 1; pp[i * 3] = s[0] * aspect * .55; pp[i * 3 + 1] = (s[1] - .5) * 1.3; pp[i * 3 + 2] = Math.sin(t + i) * .1; }
     pg.attributes.position.needsUpdate = true;
   }
-  return { tick, text: raw };
+  function reroll() { let r = pick(), t = 0; while (/\(/.test(r) !== !!sub && t++ < 20) r = pick(); raw = r; const mm = r.match(/^(.*?)\s*\((.+)\)$/); main = mm ? mm[1] : r; fonts();
+    const f2 = draw(true), s2 = draw(false); face.uniforms.map.value.dispose(); face.uniforms.map.value = f2; inner.children.forEach(l => { if (l.material && l.material.map && l !== front && l.material !== pm) { if (l.material.map !== s2) l.material.map = s2; l.material.needsUpdate = true; } }); sideT.dispose(); sideT = s2; born = 0; }
+  let hidAt = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) hidAt = Date.now(); else if (hidAt && Date.now() - hidAt > 5 * 60e3) reroll(); });
+  return { tick, reroll, get text() { return raw; } };
 })();
 /* ---------- 🎯 One Thing Today: pick one action each morning; its wall glows, the worker keeps glancing at it, logging that goal completes it ---------- */
 const ONE = (() => {
@@ -1216,13 +1221,16 @@ const ONE = (() => {
     const tc = document.querySelector('.tcap'), mw = tc && !tc.hidden ? 'calc(100% - 180px)' : 'calc(100% - 40px)'; if (bar.style.maxWidth !== mw) bar.style.maxWidth = mw;
   }
   // morning ask: once a day, when nothing else is on screen
-  setTimeout(function ask() {
+  function ask() {
     if (cur() || localStorage.getItem('onepct.oneAsk') === A.today()) return;
     const busyUI = !scrollEl.hidden || wallOpen >= 0 || introOn || cine.mode || document.querySelector('.ov,#onb,[class*=chooser],.pomov,.onev');
     if (busyUI) { setTimeout(ask, 4000); return; }
     localStorage.setItem('onepct.oneAsk', A.today()); open();
-  }, 4500);
+  }
+  setTimeout(ask, 4500);
   addEventListener('onepct:data', () => { draw(); check(); });
+  let dayK = A.today(); setInterval(() => { if (A.today() !== dayK) { dayK = A.today(); draw(); } }, 15e3);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { draw(); setTimeout(ask, 2500); } });
   draw();
   return { tick, open, draw, complete, look: -1, cur };
 })();
@@ -3072,7 +3080,7 @@ async function dogBed(minS, maxS) {
   const dur = minS + Math.random() * (maxS - minS); let t0 = 0;
   while (t0 < dur || dogStop()) { await wait(bossAsleep() && !dog.sleep ? .4 : 1); t0 += 1; if (t0 >= napT || bossAsleep()) fallAsleep(); if (dog.sleep && Math.random() < .04) sayD('Zzz… 💤', 1.4);
     if (!dogStop() && dogDine().length && t0 > 3) break; if (t0 > 600 && !dogStop()) break; }
-  if (dog.sleep) { dog.sleep = false; dog.pose = 'lie'; await wait(1.2); } dog.pose = 'stand'; dog.wag = 1; await wait(.6);
+  if (dog.sleep) { dog.sleep = false; dog.pose = 'lie'; await wait(1.2); dog.pose = 'stretch'; dog.inBed = false; await wait(1.4); } dog.pose = 'stand'; dog.wag = 1; await wait(.6);
 }
 async function dogBeg() {
   const L = dogDine(); if (!L.length) return; const [who, px, pz] = L[Math.floor(Math.random() * L.length)];
@@ -3105,12 +3113,18 @@ async function dogCrate() {
   await wait(2.6); dog.peek = false; dog.pose = 'stand'; await wait(.4);
 }
 async function dogRoam() { const n = 1 + Math.floor(Math.random() * 3);
-  for (let i = 0; i < n; i++) { await dogGo(dogFree()); dog.pose = 'sniff'; if (await dogWait(1.5 + Math.random() * 2, () => dogDine().length || dogStop())) break; dog.pose = 'stand';
+  for (let i = 0; i < n && !dogStop(); i++) { await dogGo(dogFree()); dog.pose = 'sniff'; if (await dogWait(1.5 + Math.random() * 2, () => dogDine().length || dogStop())) break; dog.pose = 'stand';
     if (Math.random() < .25) await dogBark(); } }
-async function dogZoom() { sayD(['우다다다!! 💨', '신난다!!! 🐕💨'][Math.floor(Math.random() * 2)], 1.4); for (let i = 0; i < 3 + Math.floor(Math.random() * 3); i++) await dogGo(dogFree(), true); dog.pose = 'stand'; dog.wag = 2; await wait(.8); }
-async function dogBark() { dog.pose = 'bark'; const n = 2 + Math.floor(Math.random() * 2); sayD(Array(n).fill('멍!').join(' '), 1.3);
+async function dogZoom() { sayD(['우다다다!! 💨', '신난다!!! 🐕💨'][Math.floor(Math.random() * 2)], 1.4); for (let i = 0; i < 3 + Math.floor(Math.random() * 3) && !dogStop(); i++) await dogGo(dogFree(), true); dog.pose = 'stand'; dog.wag = 2; await wait(.8); }
+async function dogBark() { if (pomoEnd || nightPhase() === 'sleep') return; dog.pose = 'bark'; const n = 2 + Math.floor(Math.random() * 2); sayD(Array(n).fill('멍!').join(' '), 1.3);
   for (let i = 0; i < n; i++) { dog.bark = .22; woof(0, .9 + Math.random() * .2); await wait(.33); } dog.pose = 'stand'; await wait(.3);
   if (Math.random() < .35) { if (calm() && !W.out) say(['쉿— 조용! 🤫', '누가 왔나?', '괜찮아 괜찮아 😅'][Math.floor(Math.random() * 3)], 1.5); else if (internFree()) sayI('멍멍이 귀여워 🥰', 1.5); } }
+async function dogDrink() {
+  const bw = new THREE.Vector3(); dog.bowl.getWorldPosition(bw);
+  await dogGo([bw.x - .02, bw.z + .55]); faceTo(bw.x, bw.z); await wait(.3); dog.pose = 'drink'; dog.wag = 1.2;
+  for (let i = 0; i < 7; i++) { await wait(.35); if (alarmOn() && i % 2) noise(.05, 1200, 500, .025); }
+  dog.pose = 'stand'; sayD(['(할짝할짝) 💧', '캬~ 시원하다 💦'][Math.floor(Math.random() * 2)], 1.3); await wait(.5);
+}
 async function dogLife() {
   for (;;) {
     try {
@@ -3123,6 +3137,7 @@ async function dogLife() {
       else if (r < .6) await dogZoom();
       else if (r < .72) await dogVend();
       else if (r < .84) await dogCrate();
+      else if (r < .9) await dogDrink();
       else await dogBark();
       await wait(.5);
     } catch (e) { console.error(e); dog.path = null; dog.res = null; await wait(2); }
@@ -3131,8 +3146,9 @@ async function dogLife() {
 function dogPet() { dog.wag = 2.2; dog.pet = 1.2; dog.bark = .22; woof(0, 1.1); sayD(['멍! 🐾', '(꼬리 프로펠러)', '헥헥 😛 쓰다듬어 줘서 고마워요!'][Math.floor(Math.random() * 3)], 1.6); A.haptic(10); }
 // movement + animation
 const _dv = new THREE.Vector3();
+let dogWout = false;
 function dogTick(dt, t) {
-  const D = dog; D.root.visible = A.S.set.dog !== 0; if (!D.root.visible) { bDog.style.opacity = 0; return; }
+  const D = dog; if (dogWout && !W.out && !D.sleep && D.root.visible && D.pose !== 'beg') { D.wag = 2.2; D.bark = .22; woof(0, 1.15); sayD(['멍! 🐾 왔다!', '(꼬리 프로펠러) 반가워요!'][Math.floor(Math.random() * 2)], 1.5); } dogWout = W.out; D.root.visible = A.S.set.dog !== 0; if (!D.root.visible) { bDog.style.opacity = 0; return; }
   // follow the path; hold (then replan) if a person is in the way, never step into furniture
   if (D.path && D.path.length) {
     const [tx, tz] = D.path[0], dx = tx - D.x, dz = tz - D.z, d = Math.hypot(dx, dz), sp = (D.run ? 3.0 : 1.05) * SPEED;
@@ -3158,6 +3174,8 @@ function dogTick(dt, t) {
   else if (pose === 'lie' && D.sleep && D.sleepPose === 'curl') Object.assign(P, { hipY: .14, rollY: 0, roll: .28, pitch: 0, fl: -1.35, fk: .35, bl: -1.4, bk: 2.4, hp: .5, hy: 1.0, hz: .25, tailUp: .5, tailY: 1.35 });
   else if (pose === 'lie') Object.assign(P, { hipY: .16, pitch: .02, fl: -1.2, fk: 0, bl: -1.3, bk: 2.4, hp: D.sleep ? .42 : .15, tailUp: .5 });
   else if (pose === 'rear') { const p = D.rearH > .55 ? -1.0 : -.6; Object.assign(P, { hipY: .4, pitch: p, bl: .12, bk: -.05, fl: D.rearH > .55 ? -.42 : -.6, fk: .15, hp: D.peek ? .75 : -.15, tailUp: -.5 }); }
+  else if (pose === 'drink') Object.assign(P, { hp: .95, pitch: .12, fl: -.15, tailUp: -.2 });
+  else if (pose === 'stretch') Object.assign(P, { hipY: .42, pitch: .42, fl: 1.05, fk: 0, hp: -.3, tailUp: -.8 });
   else if (pose === 'sniff') Object.assign(P, { hp: .75, hy: Math.sin(t * 2.3) * .35, pitch: .06 });
   else if (pose === 'bark') Object.assign(P, { hp: -.3, pitch: -.05 - D.bark * .5, tailUp: -.7 });
   const k = 1 - Math.exp(-dt * 7);
@@ -3181,7 +3199,8 @@ function dogTick(dt, t) {
   D.ears.forEach((e, i) => { e.rotation.x = (walking ? Math.sin(D.ph * 2 + i) * (run ? .45 : .18) : 0) + (run ? .5 : 0); });
   if (D.bark > 0) D.bark -= dt;
   const pant = !D.sleep && (run || D.pose === 'beg' || D.wag > 1.2);
-  D.jaw.rotation.x = D.bark > 0 ? .55 : pant ? .22 + Math.sin(t * 9) * .08 : 0; D.tongue.visible = pant || D.bark > 0;
+  if (D.pose === 'drink') { D.tongue.visible = true; D.jaw.rotation.x = .18 + Math.max(0, Math.sin(t * 14)) * .15; } else
+  D.jaw.rotation.x = D.bark > 0 ? .55 : pant ? .22 + Math.sin(t * 9) * .08 : 0; D.tongue.visible = pant || D.bark > 0 || D.pose === 'drink';
   D.eyes.forEach(e => e.scale.y = D.sleep ? .15 : (Math.sin(t * .7 + 1) > .985 ? .15 : 1));
   // tail
   const wagA = D.sleep ? 0 : Math.min(1, D.wag) * (D.pose === 'beg' ? .55 : .7), wagF = 7 + D.wag * 4;
@@ -3460,4 +3479,4 @@ cam.r = 40; cam.tr = 26; cam.ph = .5;
 resize(); cam.tr = overR(); sync(); drawMenu();
 requestAnimationFrame(frame);
 window.__orbitReady = true; document.body.classList.add('orbit-ready');
-window.ROOM = { dog: () => dog, dogDo: k => ({ beg: dogBeg, vend: dogVend, crate: dogCrate, roam: dogRoam, zoom: dogZoom, bark: dogBark })[k](), obst: () => (refreshObst(), OBST), one: () => ONE, tomato() { const d = A.today(); A.S.pomo = A.S.pomo || {}; A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save(); crateRun(); return crate.shown; }, get crate() { return [crate.shown, pomoTotal(), crate.busy, intern.errand]; }, errand, get word() { return word.text; }, holo(k) { holos.forEach((h, i) => (k == null || i === k) && h && h.perform()); }, get ikdbg() { const m = new THREE.Vector3(), h = new THREE.Vector3(), top = new THREE.Vector3(0, iIK.h, 0); I.mouth.getWorldPosition(m); I.R.hand.getWorldPosition(h); if (iIK.item) iIK.item.localToWorld(top); return { k: +iIK.k.toFixed(2), mode: iIK.mode, rimToMouth: +top.distanceTo(m).toFixed(3), handToTarget: +h.distanceTo(iIK.target).toFixed(3), sol: iIK.sol.map(v => +v.toFixed(2)), mouth: m.toArray().map(v => +v.toFixed(2)), hand: h.toArray().map(v => +v.toFixed(2)) }; }, idrink(table) { if (table) { iCup.visible = true; iCup.position.set(INT_SEAT[0] + .17, .745 + .0375, .52); iCup.rotation.set(0, 0, 0); return iDrink(iCup, .0375, true); } heldI = can2; can2.visible = true; intern.pose = 'can'; return iDrink(can2, .06, false); }, get iobj() { return intern; }, get dq() { return { q: queue.length, busy, tubeBusy, wDel, iDel, pumping, away, calling, pomoScene, introOn, panicOn, inBag: night.inBag, iw: intern.where, ihere: intern.here, W: W.state }; }, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), set pomoLeft(ms) { pomoEnd = Date.now() + ms; pomoHalf = true; }, snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
+window.ROOM = { dog: () => dog, dogDo: k => ({ beg: dogBeg, vend: dogVend, crate: dogCrate, roam: dogRoam, zoom: dogZoom, bark: dogBark, drink: dogDrink })[k](), obst: () => (refreshObst(), OBST), one: () => ONE, tomato() { const d = A.today(); A.S.pomo = A.S.pomo || {}; A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save(); crateRun(); return crate.shown; }, get crate() { return [crate.shown, pomoTotal(), crate.busy, intern.errand]; }, errand, get word() { return word.text; }, holo(k) { holos.forEach((h, i) => (k == null || i === k) && h && h.perform()); }, get ikdbg() { const m = new THREE.Vector3(), h = new THREE.Vector3(), top = new THREE.Vector3(0, iIK.h, 0); I.mouth.getWorldPosition(m); I.R.hand.getWorldPosition(h); if (iIK.item) iIK.item.localToWorld(top); return { k: +iIK.k.toFixed(2), mode: iIK.mode, rimToMouth: +top.distanceTo(m).toFixed(3), handToTarget: +h.distanceTo(iIK.target).toFixed(3), sol: iIK.sol.map(v => +v.toFixed(2)), mouth: m.toArray().map(v => +v.toFixed(2)), hand: h.toArray().map(v => +v.toFixed(2)) }; }, idrink(table) { if (table) { iCup.visible = true; iCup.position.set(INT_SEAT[0] + .17, .745 + .0375, .52); iCup.rotation.set(0, 0, 0); return iDrink(iCup, .0375, true); } heldI = can2; can2.visible = true; intern.pose = 'can'; return iDrink(can2, .06, false); }, get iobj() { return intern; }, get dq() { return { q: queue.length, busy, tubeBusy, wDel, iDel, pumping, away, calling, pomoScene, introOn, panicOn, inBag: night.inBag, iw: intern.where, ihere: intern.here, W: W.state }; }, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), set pomoLeft(ms) { pomoEnd = Date.now() + ms; pomoHalf = true; }, snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
