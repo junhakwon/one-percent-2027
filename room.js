@@ -937,6 +937,7 @@ addEventListener('keydown', e => {
   else if (e.key === 't' || e.key === 'T') { if (todos().length) openTodoList(); else panicScene(); }
   else if (e.key === 'd' || e.key === 'D') panicScene();
   else if (e.key === 'o' || e.key === 'O') ONE.open();
+  else if (e.key === '?') A.toast('⌨️ N 두루마리 · O 한 가지 · P 뽀모도로 · T 할 일 · D 패닉 · 1–8 벽 · R 시점 · ←→ 회전');
   else if (e.key === 'r' || e.key === 'R') { closeWall(); resetCam(); }
   else if (/^[1-8]$/.test(e.key)) openWall(+e.key - 1);
   else if (e.key === 'Escape') closeWall();
@@ -1288,7 +1289,7 @@ function hud() {
   $('#hIdxV').textContent = v.toFixed(2) + '×'; $('#hTheme').textContent = THEME[0]; const pm = (A.S.pomo || {})[t] || 0; $('#hToday').innerHTML = `<b>${a >= T ? '✓ ' : ''}${a}/${T}</b> 오늘 · 연속 ${A.streak()}일${pm ? ` · 🍅 ${pm}` : ''}`;
 }
 function sync() { walls.forEach(w => drawBoard(w.k)); hud(); if (wallOpen >= 0) renderWall(wallOpen); }
-let hudDay = A.today(); setInterval(() => { if (A.today() !== hudDay) { hudDay = A.today(); sync(); } }, 20e3);
+let hudDay = A.today(); setInterval(() => { if (A.today() !== hudDay) { hudDay = A.today(); sync(); try { word.reroll(); } catch (e) { } } }, 20e3);
 addEventListener('onepct:data', sync);
 // detail-sheet / quick logs also travel through the tube
 addEventListener('onepct:logged', e => { const gid = e.detail && e.detail.g; const l = A.S.logs.filter(x => x.g === gid && !delivered.has(x.id)).sort((a, b) => (b.t || 0) - (a.t || 0))[0]; if (l) enqueue(l); });
@@ -1299,7 +1300,10 @@ let HUDR = [], hudN = 0;
 function hudRects() { const now = performance.now(); if (now - hudN < 400) return HUDR; hudN = now; HUDR = ['.rm-top .l', '#hIdx', '.sbanner'].map(s => document.querySelector(s)).filter(Boolean).map(e => e.getBoundingClientRect()); return HUDR; }
 function placeEl(el, q, op, dy = 0) { if (!q || op <= 0) { if (el._op !== 0) { el._op = 0; el._tf = ''; el.style.opacity = 0; el.style.pointerEvents = 'none'; } return; }
   const hw = (el.offsetWidth || 0) / 2 + 6, x = hw * 2 < innerWidth ? clamp(q[0], hw, innerWidth - hw) : innerWidth / 2; let y = Math.max((el.offsetHeight || 0) + 4, q[1] + dy);
-  if (el.classList.contains('bub')) { const h = el.offsetHeight || 0; for (const r of hudRects()) if (x + hw - 6 > r.left && x - hw + 6 < r.right && y - h < r.bottom + 4) y = r.bottom + h + 6; }
+  if (el.classList.contains('bub')) { const h = el.offsetHeight || 0; for (const r of hudRects()) if (x + hw - 6 > r.left && x - hw + 6 < r.right && y - h < r.bottom + 4) y = r.bottom + h + 6;
+    if (placeEl.ft !== t) { placeEl.ft = t; placeEl.B = []; }
+    for (let it = 0; it < 4; it++) { const o = placeEl.B.find(b => x + hw - 6 > b.l && x - hw + 6 < b.r && y > b.t - 2 && y - h < b.b + 2); if (!o) break; y = o.t - 6; }
+    if (y - h < 4) y = h + 4; placeEl.B.push({ l: x - hw + 6, r: x + hw - 6, t: y - h, b: y }); }
   if (el.classList.contains('wl')) { const h = el.offsetHeight || 0; for (const r of hudRects()) if (x + hw - 6 > r.left && x - hw + 6 < r.right && y - h < r.bottom + 4 && y > r.top) { op = Math.min(op, .12); break; } }
   const tf = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; op = Math.round(op * 100) / 100; if (tf !== el._tf) { el._tf = tf; el.style.setProperty('--tf', tf); el.style.transform = tf; } if (op !== el._op) { el._op = op; el.style.opacity = op; el.style.pointerEvents = el.classList.contains('wl') && op > .3 ? 'auto' : 'none'; } }
 
@@ -2012,8 +2016,10 @@ function openPomo(start) {
   ov.querySelector('.mini').onclick = () => closePomo();
   ov.querySelector('.stop').onclick = () => { if (ov.classList.contains('done')) return closePomo(); const sb = ov.querySelector('.stop'); if (!sb.dataset.sure) { sb.dataset.sure = 1; sb.textContent = '정말 멈출까요? 한 번 더'; setTimeout(() => { if (sb.isConnected) { delete sb.dataset.sure; sb.textContent = '그만하기'; } }, 3000); return; } pomoEnd = 0; localStorage.removeItem('onepct.pomo'); pomoDraw(); closePomo(); if (calm()) say('괜찮아요, 다음에 다시 해요 🙂', 1.6); };
   if (!swRAF) swTick();
+  try { navigator.wakeLock && navigator.wakeLock.request('screen').then(l => { if (document.querySelector('.pomov')) pomoLock = l; else l.release(); }).catch(() => { }); } catch (e) { }
 }
-function closePomo() { const ov = $('.pomov'); if (!ov) return; ov.classList.add('out'); setTimeout(() => ov.remove(), 280); }
+let pomoLock = null;
+function closePomo() { if (pomoLock) { try { pomoLock.release(); } catch (e) { } pomoLock = null; } const ov = $('.pomov'); if (!ov) return; ov.classList.add('out'); setTimeout(() => ov.remove(), 280); }
 const internFree = () => intern.here && !intern.gone && !intern.out && intern.where === 'desk' && !intern.errand && !intern.meal && !inter.on && !night.leaving;
 async function pomoBegin() {
   if (pomoScene) return;

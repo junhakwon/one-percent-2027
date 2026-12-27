@@ -45,7 +45,9 @@ async function init() {
     const tb = new Map(); for (const x of older.todo || []) tb.set(x.id, x); for (const x of newer.todo || []) tb.set(x.id, x);
     o.todo = [...tb.values()].filter(x => !gone.has(x.id)).sort((a, b) => (a.t || 0) - (b.t || 0) || String(a.id).localeCompare(String(b.id)));
     for (const k of ['days', 'ms', 'rv']) o[k] = { ...(older[k] || {}), ...(newer[k] || {}) };
+    { const pm = { ...(older.pomo || {}) }; for (const [d, n] of Object.entries(newer.pomo || {})) pm[d] = Math.max(+pm[d] || 0, +n || 0); o.pomo = pm; }
     o.set = { ...(newer.set || {}), saveM: L.set ? L.set.saveM ?? null : null };
+    if (L.one && R.one && L.one.d === R.one.d && L.one.g === R.one.g && (L.one.done || R.one.done)) o.one = { ...o.one, done: true };
     o.upd = Math.max(lu, ru);
     return o;
   }
@@ -64,14 +66,14 @@ async function init() {
   const schedule = () => { clearTimeout(pushT); pushT = setTimeout(push, 1500); };
   // merge the cloud copy into this device; reload if anything here changed, upload if the cloud is missing something
   async function sync(remote) {
-    const R = JSON.parse(remote.data); R.upd = remote.upd || 0;
+    let R; try { R = JSON.parse(remote.data); } catch (e) { console.error('[cloud] bad data', e); C.status = 'error'; emit(); return; } if (!R || typeof R !== 'object') return; R.upd = remote.upd || 0;
     const L = A.S, M = merge(L, R), changedHere = canon(pack(M)) !== canon(pack(L)), cloudBehind = canon(pack(M)) !== canon(pack(R));
     if (cloudBehind) { M.upd = Math.max(M.upd, Date.now()); await pushObj(M); }
     if (changedHere) {
       applying = true; localStorage.setItem(KEY, JSON.stringify(M));
       const n = (M.logs || []).length - (L.logs || []).length;
       A.toast(n > 0 ? `☁️ 다른 기기의 기록 ${n}개를 합쳤어요` : '☁️ 다른 기기의 변경을 불러왔어요');
-      const typing = () => { const a = document.activeElement; return (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) || document.querySelector('.sheet.on,.tdo,.a4wrap,#scroll:not([hidden]),.pomov'); };
+      const typing = () => { const a = document.activeElement; return (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) || document.querySelector('.sheet.on,.tdo,.a4wrap,#scroll:not([hidden]),.pomov,.onev,#intro,#wallp:not([hidden])'); };
       const go = () => typing() ? setTimeout(go, 1000) : location.reload(); setTimeout(go, 900);
     } else if (!cloudBehind) { C.last = remote.upd; emit(); }
   }
@@ -95,5 +97,6 @@ async function init() {
     try { await AU.signInWithPopup(auth, pv); A.toast('☁️ 동기화 시작! 이제 다른 기기에서도 같은 기록을 볼 수 있어요'); }
     catch (e) { if (/popup/.test(e.code || '')) return AU.signInWithRedirect(auth, pv); console.error(e); A.toast('로그인하지 못했어요: ' + (e.code || e.message)); }
   };
+  addEventListener('online', () => { if (C.user && C.status === 'error') { C.status = 'ok'; emit(); push(); } });
   C.push = push; C.ready = true; emit();
 }
