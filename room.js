@@ -142,10 +142,10 @@ root.innerHTML = `
 <canvas id="gl" aria-label="8개의 목표 벽이 있는 팔각형 사무실"></canvas>
 <div id="rlabels">${A.GOALS.map((g, k) => `<button class="wl" data-wall="${k}" style="--gc:${g.c}" aria-label="${A.esc(g.n)} 벽 열기"><span>${A.esc(g.e)}</span>${A.esc(g.n)}<b>0</b></button>`).join('')}
  <div class="bub" id="bWork"></div><div class="bub alarm" id="bAlarm">🔔 띠링!</div><div class="bub phone" id="bPhone"></div></div>
-<div class="rm-top"><div class="l"><b id="hDate"></b><span id="hDay"></span><em id="hTheme"></em></div>
+<div class="rm-top"><div class="l"><b id="hDate"></b><span id="hDay"></span><em id="hTheme" role="button" tabindex="0"></em></div>
  <button class="r" id="hIdx" aria-label="성장 지수 · 타임캡슐 열기"><span class="k">성장 지수</span><b id="hIdxV">1.00×</b><span id="hToday"></span></button></div>
 <div class="rm-bar">
- <button class="sq" id="bMenu" aria-label="메뉴">☰</button>
+ <button class="sq" id="bMenu" aria-label="메뉴" aria-haspopup="true" aria-expanded="false" aria-controls="menu">☰</button>
  <button class="main" id="bScroll">📜 두루마리 쓰기</button>
  <button class="sq panic" id="bPanic" aria-label="패닉 To-do 적기">😱<small>To-do</small><i class="bd" hidden></i></button>
  <button class="sq pomo" id="bPomo" aria-label="5분 뽀모도로 시작">🍅<small>5분</small></button>
@@ -1209,7 +1209,7 @@ body.ndim .wl{filter:brightness(.62) saturate(.8)}body.ndim #oneBar{opacity:.6}
   }
   bar.onclick = open;
   function complete() { const o = cur(); if (!o || o.done) return; o.done = true; A.save(); draw();
-    const k = kOf(o); A.toast('🎯 오늘의 한 가지 완료! 오늘은 이미 이겼어요 🏆'); A.haptic(40);
+    const k = kOf(o); { const sh = () => A.toast('🎯 오늘의 한 가지 완료! 오늘은 이미 이겼어요 🏆'); if (document.querySelector('#toast.on')) setTimeout(sh, 3400); else sh(); } A.haptic(40);
     if (alarmOn()) [0, .15, .3].forEach((t, i) => beep([784, 988, 1319][i], .22, .05, 'triangle', t));
     try { holos[k] && holos[k].cheer(); } catch (e) { }
     setTimeout(() => { if (calm()) { say('오늘의 한 가지 해냈다!! 🎯🔥', 2.6); if (W.state === 'sit' || W.state === 'stand') { W.arms = 'cheer'; setTimeout(() => { if (W.arms === 'cheer') W.arms = null; }, 1800); } } }, 2500); }
@@ -1220,8 +1220,8 @@ body.ndim .wl{filter:brightness(.62) saturate(.8)}body.ndim #oneBar{opacity:.6}
   let glance = 0, nextG = 12 + Math.random() * 15, nagT = 90 + Math.random() * 90;
   function tick(dt, t) {
     const o = cur(), k = o && !o.done ? kOf(o) : -1;
-    walls.forEach((w, i) => { const m = w.ups[0].material; if (i === k) { const p = .5 + .5 * Math.sin(t * 2.2), nf = 1 - .45 * night.dim; m.color.setRGB((1.5 + .9 * p) * nf, (1.15 + .55 * p) * nf, (.35 + .2 * p) * nf); } else m.color.setRGB(1, 1, 1); });
-    if (glance > 0) glance -= dt;
+    if (k >= 0 || tick.k0 !== k) walls.forEach((w, i) => { const m = w.ups[0].material; if (i === k) { const p = .5 + .5 * Math.sin(t * 2.2), nf = 1 - .45 * night.dim; m.color.setRGB((1.5 + .9 * p) * nf, (1.15 + .55 * p) * nf, (.35 + .2 * p) * nf); } else m.color.setRGB(1, 1, 1); });
+    tick.k0 = k; if (glance > 0) glance -= dt;
     if (k >= 0 && W.state === 'sit' && calm()) { nextG -= dt; nagT -= dt;
       if (nextG <= 0) { glance = 1.8; nextG = 18 + Math.random() * 20; }
       if (nagT <= 0) { nagT = 150 + Math.random() * 120; say([`"${o.t}"… 오늘 이건 꼭 한다 🎯`, `저 벽 보여? 오늘의 한 가지 🎯`, `하나만 하자, 하나만. ${A.GOALS[k].e}`][Math.floor(Math.random() * 3)], 2.6); glance = 2.6; } }
@@ -1258,24 +1258,27 @@ $('#bPomo').onclick = () => pomoEnd ? openPomo(false) : pomoBegin();
 $('#bFF').onclick = () => { SPEED = SPEED > 1 ? 1 : 3.5; $('#bFF').textContent = SPEED > 1 ? '▶ 보통 속도' : '⏩ 빨리 감기'; };
 $('#hIdx').onclick = () => A.openHolo('capsule');
 $('#hTheme').onclick = () => A.toast(`${THEME[0]} · 매달 사무실이 새 테마로 바뀌어요 🗓️`);
+$('#hTheme').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#hTheme').click(); } };
 const menu = $('#menu');
 function drawMenu() { $('#mHolo').textContent = A.S.set.holo === 0 ? '✨ 홀로그램 다시 켜기' : '✨ 홀로그램 끄기'; $('#mDog').textContent = A.S.set.dog === 0 ? '🐕 강아지 데려오기' : '🐕 강아지 잠깐 집에 보내기'; $('#mCalls').textContent = A.S.set.calls === 0 ? '📞 전화 다시 받기' : '📵 걸려 오는 전화 끄기'; $('#mAlarm').textContent = alarmOn() ? '🔕 알람 소리 끄기' : '🔔 알람 소리 켜기'; $('#mCloud').textContent = window.CLOUD && window.CLOUD.label ? window.CLOUD.label() : '☁️ 클라우드 동기화'; }
 addEventListener('onepct:cloud', () => { if (!menu.hidden) drawMenu(); });
 $('#bMenu').onclick = () => { drawMenu(); menu.hidden = !menu.hidden; };
+new MutationObserver(() => $('#bMenu').setAttribute('aria-expanded', String(!menu.hidden))).observe(menu, { attributes: true, attributeFilter: ['hidden'] });
 addEventListener('pointerdown', e => { if (!menu.hidden && !e.target.closest('#menu,#bMenu')) menu.hidden = true; }, true);
 menu.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; const m = b.dataset.m; menu.hidden = !(m === 'cloud' && window.CLOUD && window.CLOUD.user && !window.CLOUD.offArm);
   if (m === 'holo') { A.S.set.holo = A.S.set.holo === 0 ? 1 : 0; A.save(); A.toast(A.S.set.holo === 0 ? '✨ 홀로그램을 껐어요' : '✨ 홀로그램이 다시 떠요'); }
-  if (m === 'dog') { A.S.set.dog = A.S.set.dog === 0 ? 1 : 0; A.save(); A.toast(A.S.set.dog === 0 ? '🐕 강아지는 집에서 쉬어요' : '🐕 강아지가 출근했어요! 멍!'); if (A.S.set.dog !== 0) { dog.x = BED[0]; dog.z = BED[1]; } }
-  if (m === 'calls') { A.S.set.calls = A.S.set.calls === 0 ? 1 : 0; A.save(); A.toast(A.S.set.calls === 0 ? '📵 이제 전화가 걸려 오지 않아요' : '📞 다시 전화를 받아요'); }
+  else if (m === 'dog') { A.S.set.dog = A.S.set.dog === 0 ? 1 : 0; A.save(); A.toast(A.S.set.dog === 0 ? '🐕 강아지는 집에서 쉬어요' : '🐕 강아지가 출근했어요! 멍!'); if (A.S.set.dog !== 0) { dogArrive(); dog.x = BED[0]; dog.z = BED[1]; dog.pose = 'stand'; } }
+  else if (m === 'calls') { A.S.set.calls = A.S.set.calls === 0 ? 1 : 0; A.save(); A.toast(A.S.set.calls === 0 ? '📵 이제 전화가 걸려 오지 않아요' : '📞 다시 전화를 받아요'); }
   else if (m === 'alarm') { A.S.set.alarm = alarmOn() ? 0 : 1; A.save(); A.toast(alarmOn() ? '🔔 알람 소리 켬' : '🔕 알람 소리 끔'); if (alarmOn()) sfx.pop(); }
   else if (m === 'cloud') { if (window.CLOUD && window.CLOUD.toggle) window.CLOUD.toggle(); else A.toast('잠시 후 다시 눌러 주세요'); }
   else if (m.startsWith('book')) pickBook(+m.slice(4)); else if (m === '2d') A.set2D(); else if (m === 'notes') A.exportNotes(); else if (m === 'paper') introScene(true); else A.openHolo(m); });
 function hud() {
   const t = A.today(), ser = A.series(), v = ser[ser.length - 1].v, a = A.areasOn(t), T = A.S.set.daily, pre = t < A.Y0;
-  $('#hDate').textContent = A.fmtD(t); $('#hDay').textContent = pre ? '2027까지 D-' + A.diffD(t, A.Y0) : 'Day ' + (A.dayIdx(t) + 1) + ' / 365';
+  $('#hDate').textContent = A.fmtD(t); $('#hDay').textContent = pre ? '2027까지 D-' + A.diffD(t, A.Y0) : t > A.Y1 ? '2027 완주 🎉' : 'Day ' + (A.dayIdx(t) + 1) + ' / 365';
   $('#hIdxV').textContent = v.toFixed(2) + '×'; $('#hTheme').textContent = THEME[0]; const pm = (A.S.pomo || {})[t] || 0; $('#hToday').innerHTML = `<b>${a}/${T}</b> 오늘 · 연속 ${A.streak()}일${pm ? ` · 🍅 ${pm}` : ''}`;
 }
 function sync() { walls.forEach(w => drawBoard(w.k)); hud(); if (wallOpen >= 0) renderWall(wallOpen); }
+let hudDay = A.today(); setInterval(() => { if (A.today() !== hudDay) { hudDay = A.today(); sync(); } }, 20e3);
 addEventListener('onepct:data', sync);
 // detail-sheet / quick logs also travel through the tube
 addEventListener('onepct:logged', e => { const gid = e.detail && e.detail.g; const l = A.S.logs.filter(x => x.g === gid && !delivered.has(x.id)).sort((a, b) => (b.t || 0) - (a.t || 0))[0]; if (l) enqueue(l); });
@@ -3066,7 +3069,7 @@ function dogPlan(to) {
   try { return plan([dog.x, dog.z], to); } finally { PAD = P0; DYN = []; }
 }
 function dogGo(to, run = false) {
-  return new Promise(res => { dog.inBed = false; dog.run = run; dog.target = to; dog.path = dogPlan(to); dog.replan = 0; dog.waitT = 0; dog.res = res; dog.pose = 'walk'; });
+  return new Promise(res => { const prev = dog.res; dog.res = null; if (prev) prev(); dog.inBed = false; dog.run = run; dog.target = to; dog.path = dogPlan(to); dog.replan = 0; dog.waitT = 0; dog.res = res; dog.pose = 'walk'; });
 }
 const dogArrive = () => { const r = dog.res; dog.res = null; dog.path = null; dog.moving = false; if (r) r(); };
 function dogFree() { // a random open spot in the room
@@ -3489,4 +3492,4 @@ cam.r = 40; cam.tr = 26; cam.ph = .5;
 resize(); cam.tr = overR(); sync(); drawMenu();
 requestAnimationFrame(frame);
 window.__orbitReady = true; document.body.classList.add('orbit-ready');
-window.ROOM = { dog: () => dog, dogDo: k => ({ beg: dogBeg, vend: dogVend, crate: dogCrate, roam: dogRoam, zoom: dogZoom, bark: dogBark, drink: dogDrink })[k](), obst: () => (refreshObst(), OBST), one: () => ONE, tomato() { const d = A.today(); A.S.pomo = A.S.pomo || {}; A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save(); crateRun(); return crate.shown; }, get crate() { return [crate.shown, pomoTotal(), crate.busy, intern.errand]; }, errand, get word() { return word.text; }, holo(k) { holos.forEach((h, i) => (k == null || i === k) && h && h.perform()); }, get ikdbg() { const m = new THREE.Vector3(), h = new THREE.Vector3(), top = new THREE.Vector3(0, iIK.h, 0); I.mouth.getWorldPosition(m); I.R.hand.getWorldPosition(h); if (iIK.item) iIK.item.localToWorld(top); return { k: +iIK.k.toFixed(2), mode: iIK.mode, rimToMouth: +top.distanceTo(m).toFixed(3), handToTarget: +h.distanceTo(iIK.target).toFixed(3), sol: iIK.sol.map(v => +v.toFixed(2)), mouth: m.toArray().map(v => +v.toFixed(2)), hand: h.toArray().map(v => +v.toFixed(2)) }; }, idrink(table) { if (table) { iCup.visible = true; iCup.position.set(INT_SEAT[0] + .17, .745 + .0375, .52); iCup.rotation.set(0, 0, 0); return iDrink(iCup, .0375, true); } heldI = can2; can2.visible = true; intern.pose = 'can'; return iDrink(can2, .06, false); }, get iobj() { return intern; }, get dq() { return { q: queue.length, busy, tubeBusy, wDel, iDel, pumping, away, calling, pomoScene, introOn, panicOn, inBag: night.inBag, iw: intern.where, ihere: intern.here, W: W.state }; }, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), set pomoLeft(ms) { pomoEnd = Date.now() + ms; pomoHalf = true; }, snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
+window.ROOM = { dog: () => dog, dogDo: async k => { const f = ({ beg: dogBeg, vend: dogVend, crate: dogCrate, roam: dogRoam, zoom: dogZoom, bark: dogBark, drink: dogDrink })[k]; if (!f) return; const h0 = dog.hold; dog.hold = true; try { await f(); } finally { dog.hold = h0; } }, obst: () => (refreshObst(), OBST), one: () => ONE, tomato() { const d = A.today(); A.S.pomo = A.S.pomo || {}; A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save(); crateRun(); return crate.shown; }, get crate() { return [crate.shown, pomoTotal(), crate.busy, intern.errand]; }, errand, get word() { return word.text; }, holo(k) { holos.forEach((h, i) => (k == null || i === k) && h && h.perform()); }, get ikdbg() { const m = new THREE.Vector3(), h = new THREE.Vector3(), top = new THREE.Vector3(0, iIK.h, 0); I.mouth.getWorldPosition(m); I.R.hand.getWorldPosition(h); if (iIK.item) iIK.item.localToWorld(top); return { k: +iIK.k.toFixed(2), mode: iIK.mode, rimToMouth: +top.distanceTo(m).toFixed(3), handToTarget: +h.distanceTo(iIK.target).toFixed(3), sol: iIK.sol.map(v => +v.toFixed(2)), mouth: m.toArray().map(v => +v.toFixed(2)), hand: h.toArray().map(v => +v.toFixed(2)) }; }, idrink(table) { if (table) { iCup.visible = true; iCup.position.set(INT_SEAT[0] + .17, .745 + .0375, .52); iCup.rotation.set(0, 0, 0); return iDrink(iCup, .0375, true); } heldI = can2; can2.visible = true; intern.pose = 'can'; return iDrink(can2, .06, false); }, get iobj() { return intern; }, get dq() { return { q: queue.length, busy, tubeBusy, wDel, iDel, pumping, away, calling, pomoScene, introOn, panicOn, inBag: night.inBag, iw: intern.where, ihere: intern.here, W: W.state }; }, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), set pomoLeft(ms) { pomoEnd = Date.now() + ms; pomoHalf = true; }, snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
