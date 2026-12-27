@@ -1110,7 +1110,7 @@ const word = (() => {
   let show = 0, born = 0;
   function tick(dt, t) {
     born += dt; U.t.value = t;
-    const want = mode === 'over' && !cine.mode && !introOn && wallOpen < 0 && (scrollEl ? scrollEl.hidden : true) ? 1 : 0;
+    const want = (mode === 'over' && !cine.mode && !introOn && wallOpen < 0 && (scrollEl ? scrollEl.hidden : true) ? 1 : 0) * (1 - .6 * night.dim);
     show = lerp(show, want, 1 - Math.exp(-dt * 3)); grpW.visible = show > .02;
     if (!grpW.visible) return;
     U.a.value = show; U.rev.value = Math.min(1.05, born / 2.2);
@@ -1158,6 +1158,7 @@ const ONE = (() => {
 @media (min-width:700px) and (min-height:560px){.onev{align-items:center}.onev .c{border-radius:22px;padding-bottom:20px}}
 .onev button:focus-visible,.onev input:focus-visible,.tdo button:focus-visible,.tdo input:focus-visible{outline:2.5px solid #facc15;outline-offset:2px}
 .onev .clr1{display:block;margin:10px auto 0;border:0;background:none;color:#64748b;font:700 12.5px ${FONT};text-decoration:underline;cursor:pointer}
+body.ndim .wl{filter:brightness(.62) saturate(.8)}body.ndim #oneBar{opacity:.6}
 .onev .bt .go{background:#facc15;color:#0b0f19}.onev .bt .go:disabled{opacity:.4}`;
   document.head.appendChild(st);
   const bar = document.createElement('button'); bar.id = 'oneBar'; $('.rm-bar').parentElement.appendChild(bar);
@@ -1218,13 +1219,13 @@ const ONE = (() => {
   let glance = 0, nextG = 12 + Math.random() * 15, nagT = 90 + Math.random() * 90;
   function tick(dt, t) {
     const o = cur(), k = o && !o.done ? kOf(o) : -1;
-    walls.forEach((w, i) => { const m = w.ups[0].material; if (i === k) { const p = .5 + .5 * Math.sin(t * 2.2); m.color.setRGB(1.5 + .9 * p, 1.15 + .55 * p, .35 + .2 * p); } else m.color.setRGB(1, 1, 1); });
+    walls.forEach((w, i) => { const m = w.ups[0].material; if (i === k) { const p = .5 + .5 * Math.sin(t * 2.2), nf = 1 - .45 * night.dim; m.color.setRGB((1.5 + .9 * p) * nf, (1.15 + .55 * p) * nf, (.35 + .2 * p) * nf); } else m.color.setRGB(1, 1, 1); });
     if (glance > 0) glance -= dt;
     if (k >= 0 && W.state === 'sit' && calm()) { nextG -= dt; nagT -= dt;
       if (nextG <= 0) { glance = 1.8; nextG = 18 + Math.random() * 20; }
       if (nagT <= 0) { nagT = 150 + Math.random() * 120; say([`"${o.t}"… 오늘 이건 꼭 한다 🎯`, `저 벽 보여? 오늘의 한 가지 🎯`, `하나만 하자, 하나만. ${A.GOALS[k].e}`][Math.floor(Math.random() * 3)], 2.6); glance = 2.6; } }
     ONE.look = glance > 0 && k >= 0 ? k : -1;
-    const tc = document.querySelector('.tcap'), mw = tc && !tc.hidden ? 'calc(100% - 180px)' : 'calc(100% - 40px)'; if (bar.style.maxWidth !== mw) bar.style.maxWidth = mw;
+    const tc = tcap, mw = tc && !tc.hidden ? 'calc(100% - 180px)' : 'calc(100% - 40px)'; if (bar.style.maxWidth !== mw) bar.style.maxWidth = mw;
   }
   // morning ask: once a day, when nothing else is on screen
   let askT = 0;
@@ -1282,11 +1283,11 @@ addEventListener('onepct:logged', e => { const gid = e.detail && e.detail.g; con
 function proj(v) { tmp2.copy(v).project(camera); if (tmp2.z > 1) return null; return [(tmp2.x * .5 + .5) * innerWidth, (-tmp2.y * .5 + .5) * innerHeight]; }
 let HUDR = [], hudN = 0;
 function hudRects() { const now = performance.now(); if (now - hudN < 400) return HUDR; hudN = now; HUDR = ['.rm-top .l', '#hIdx'].map(s => document.querySelector(s)).filter(Boolean).map(e => e.getBoundingClientRect()); return HUDR; }
-function placeEl(el, q, op, dy = 0) { if (!q || op <= 0) { el.style.opacity = 0; el.style.pointerEvents = 'none'; return; }
+function placeEl(el, q, op, dy = 0) { if (!q || op <= 0) { if (el._op !== 0) { el._op = 0; el._tf = ''; el.style.opacity = 0; el.style.pointerEvents = 'none'; } return; }
   const hw = (el.offsetWidth || 0) / 2 + 6, x = hw * 2 < innerWidth ? clamp(q[0], hw, innerWidth - hw) : innerWidth / 2; let y = Math.max((el.offsetHeight || 0) + 4, q[1] + dy);
   if (el.classList.contains('bub')) { const h = el.offsetHeight || 0; for (const r of hudRects()) if (x + hw - 6 > r.left && x - hw + 6 < r.right && y - h < r.bottom + 4) y = r.bottom + h + 6; }
   if (el.classList.contains('wl')) { const h = el.offsetHeight || 0; for (const r of hudRects()) if (x + hw - 6 > r.left && x - hw + 6 < r.right && y - h < r.bottom + 4 && y > r.top) { op = Math.min(op, .12); break; } }
-  const tf = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; el.style.setProperty('--tf', tf); el.style.transform = tf; el.style.opacity = op; el.style.pointerEvents = el.classList.contains('wl') && op > .3 ? 'auto' : 'none'; }
+  const tf = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; op = Math.round(op * 100) / 100; if (tf !== el._tf) { el._tf = tf; el.style.setProperty('--tf', tf); el.style.transform = tf; } if (op !== el._op) { el._op = op; el.style.opacity = op; el.style.pointerEvents = el.classList.contains('wl') && op > .3 ? 'auto' : 'none'; } }
 
 /* ---------- context loss + resize ---------- */
 let lost = false;
@@ -1334,8 +1335,8 @@ function frame(now) {
   walls.forEach(w => { const d = dirOf(w.k); tmp.set(d.x * (AP - .25), H + .35 - (w.cut * 3), d.z * (AP - .25)); const q = proj(tmp);
     placeEl(labelEls[w.k], q, cine.mode || w.cut > .5 || (wallOpen >= 0 && wallOpen !== w.k) ? 0 : 1); });
   if (sayT > 0 && W.out) sayT = 0;
-  if (sayT > 0) { sayT -= dt * SPEED; W.head.getWorldPosition(tmp); tmp.y += .55; const q = proj(tmp); bubW = sayT > 0 && q ? q : null; placeEl(bWork, q, Math.min(1, sayT * 3)); } else { bWork.style.opacity = 0; bubW = null; }
-  if (alarmT > 0) { alarmLamp.getWorldPosition(tmp); tmp.y += .3; placeEl(bAlarm, proj(tmp), 1); } else bAlarm.style.opacity = 0;
+  if (sayT > 0) { sayT -= dt * SPEED; W.head.getWorldPosition(tmp); tmp.y += .55; const q = proj(tmp); bubW = sayT > 0 && q ? q : null; placeEl(bWork, q, Math.min(1, sayT * 3)); } else { placeEl(bWork, null, 0); bubW = null; }
+  if (alarmT > 0) { alarmLamp.getWorldPosition(tmp); tmp.y += .3; placeEl(bAlarm, proj(tmp), 1); } else placeEl(bAlarm, null, 0);
 }
 
 /* ---------- little desk photo frame ("HANG IN THERE!" kitten), between the monitor and the phone ---------- */
@@ -1448,7 +1449,7 @@ function phoneTick(dt, t) {
   if (cordA.distanceToSquared(cordLastA) > 1e-6 || cordB.distanceToSquared(cordLastB) > 1e-6) { cordLastA.copy(cordA); cordLastB.copy(cordB); buildCord(onEar); }
   phLed.material.emissiveIntensity = ringing ? (Math.sin(t * 16) > 0 ? 2.2 : 0) : .25;
   if (A.S.set.calls !== 0 && !calling && !busy && !away && W.state === 'sit' && !W.sitAct && scrollEl.hidden && Math.hypot(W.x - SEAT[0], W.z - SEAT[1]) < .1 && !nightPhase() && !mealPhase() && !pomoEnd && !pomoScene && !panicOn && !introOn) { callT -= dt; if (callT <= 0) startCall(); }
-  if (ringing) { phone.getWorldPosition(tmp); tmp.y += .4; placeEl(bPhone, proj(tmp), 1); } else bPhone.style.opacity = 0;
+  if (ringing) { phone.getWorldPosition(tmp); tmp.y += .4; placeEl(bPhone, proj(tmp), 1); } else placeEl(bPhone, null, 0);
 }
 
 /* ---------- break area: water cooler + snack vending machine, and the coffee mug ---------- */
@@ -2725,7 +2726,7 @@ async function interact(kind) {
   W.carryPaper = false; W.rpsShake = false; intern.pose = null; inter.on = false; away = false; inter.T = 150 + Math.random() * 120; errandT = Math.max(errandT, 25);
 }
 function internTick(dt, t) {
-  const vis = intern.here && !intern.gone && !intern.out; I.root.visible = vis; if (!vis) { bIntern.style.opacity = 0; zzz.forEach(z => z.visible = false); return; }
+  const vis = intern.here && !intern.gone && !intern.out; I.root.visible = vis; if (!vis) { placeEl(bIntern, null, 0); zzz.forEach(z => z.visible = false); return; }
   if (!inter.on && intern.where === 'desk' && (intern.actT -= dt) < 0) setIAct(ILIST[iN++ % ILIST.length]);
   if (performance.now() > (intern.wcAt ??= performance.now() + wcGap()) && !pomoEnd && !inter.on && !intern.errand && intern.where === 'desk' && !intern.meal && !intern.gone && !introOn && !night.leaving && nightPhase() !== 'sleep') { intern.wcAt = performance.now() + wcGap(); internWC(Math.random() < .35); }
   if (!inter.on && !intern.errand && intern.where === 'desk' && !intern.meal && !intern.gone && !introOn && !mealPhase() && nightPhase() !== 'sleep' && !pomoEnd && (intern.errT = (intern.errT ?? 60) - dt) <= 0) {
@@ -2738,7 +2739,7 @@ function internTick(dt, t) {
   zzz.forEach((z, i) => { const k = (t * .35 + i / 3) % 1; z.visible = napping; if (napping) { I.head.getWorldPosition(tmp); z.position.set(tmp.x + .15 + k * .25, tmp.y + .25 + k * .45, tmp.z); z.lookAt(camera.position); z.material.opacity = 1 - k; z.scale.setScalar(.6 + k); } });
   if (sayIT > 0) { sayIT -= dt * SPEED; I.head.getWorldPosition(tmp); tmp.y += .55; const q = proj(tmp); let dy = 0;
     if (q && bubW && Math.abs(q[0] - bubW[0]) < (bWork.offsetWidth + bIntern.offsetWidth) / 2 + 8 && Math.abs(q[1] - bubW[1]) < bWork.offsetHeight + 8) dy = (q[1] <= bubW[1] ? -1 : 1) * (bWork.offsetHeight + 10) - (q[1] - bubW[1]);
-    placeEl(bIntern, q, Math.min(1, sayIT * 3), dy); } else bIntern.style.opacity = 0;
+    placeEl(bIntern, q, Math.min(1, sayIT * 3), dy); } else placeEl(bIntern, null, 0);
   if (W.carryPaper) { handsMid(paperSheet.position); paperSheet.rotation.set(-1.2, W.yaw, 0); }
   if (!inter.on && !away && !busy && !calling && !introOn && !pomoEnd && !panicOn && W.state === 'sit' && scrollEl.hidden && !mealPhase() && !nightPhase() && intern.where === 'desk' && !intern.meal) { inter.T -= dt; if (inter.T <= 0) interact(intern.act === 'nap' && Math.random() < .55 ? 'wake' : ['joke', 'rps', 'paper', 'assign', 'scold', 'soda', 'soda'][Math.floor(Math.random() * 7)]); }
 }
@@ -3088,7 +3089,7 @@ async function dogBed(minS, maxS) {
   const dur = minS + Math.random() * (maxS - minS); let t0 = 0;
   while (t0 < dur || dogStop()) { await wait(bossAsleep() && !dog.sleep ? .4 : 1); t0 += 1; if (t0 >= napT || bossAsleep()) fallAsleep(); if (dog.sleep && Math.random() < .04) sayD('Zzz… 💤', 1.4);
     if (!dogStop() && dogDine().length && t0 > 3) break; if (t0 > 600 && !dogStop()) break; }
-  if (dog.sleep) { dog.sleep = false; dog.pose = 'lie'; await wait(1.2); dog.pose = 'stretch'; dog.inBed = false; await wait(1.4); } dog.pose = 'stand'; dog.wag = 1; await wait(.6);
+  if (dog.sleep) { dog.sleep = false; dog.pose = 'lie'; await wait(1.2); dog.pose = 'stretch'; await wait(1.4); } dog.pose = 'stand'; dog.wag = 1; await wait(.6);
 }
 async function dogBeg() {
   const L = dogDine(); if (!L.length) return; const [who, px, pz] = L[Math.floor(Math.random() * L.length)];
@@ -3123,7 +3124,7 @@ async function dogCrate() {
 async function dogRoam() { const n = 1 + Math.floor(Math.random() * 3);
   for (let i = 0; i < n && !dogStop(); i++) { await dogGo(dogFree()); dog.pose = 'sniff'; if (await dogWait(1.5 + Math.random() * 2, () => dogDine().length || dogStop())) break; dog.pose = 'stand';
     if (Math.random() < .25) await dogBark(); } }
-async function dogZoom() { sayD(['우다다다!! 💨', '신난다!!! 🐕💨'][Math.floor(Math.random() * 2)], 1.4); for (let i = 0; i < 3 + Math.floor(Math.random() * 3) && !dogStop(); i++) await dogGo(dogFree(), true); dog.pose = 'stand'; dog.wag = 2; await wait(.8); }
+async function dogZoom() { sayD(['우다다다!! 💨', '신난다!!! 🐕💨'][Math.floor(Math.random() * 2)], 1.4); for (let i = 0; i < 3 + Math.floor(Math.random() * 3) && !dogStop(); i++) await dogGo(dogFree(), true); dog.pose = 'stand'; dog.wag = 2; await wait(.8); if (!dogStop() && !dogDine().length && Math.random() < .5) await dogDrink(); }
 async function dogBark() { if (pomoEnd || nightPhase() === 'sleep') return; dog.pose = 'bark'; const n = 2 + Math.floor(Math.random() * 2); sayD(Array(n).fill('멍!').join(' '), 1.3);
   for (let i = 0; i < n; i++) { dog.bark = .22; woof(0, .9 + Math.random() * .2); await wait(.33); } dog.pose = 'stand'; await wait(.3);
   if (Math.random() < .35) { if (calm() && !W.out) say(['쉿— 조용! 🤫', '누가 왔나?', '괜찮아 괜찮아 😅'][Math.floor(Math.random() * 3)], 1.5); else if (internFree()) sayI('멍멍이 귀여워 🥰', 1.5); } }
@@ -3156,7 +3157,7 @@ function dogPet() { dog.wag = 2.2; dog.pet = 1.2; dog.bark = .22; woof(0, 1.1); 
 const _dv = new THREE.Vector3();
 let dogWout = false;
 function dogTick(dt, t) {
-  const D = dog; if (dogWout && !W.out && !D.sleep && D.root.visible && D.pose !== 'beg') { D.wag = 2.2; D.bark = .22; woof(0, 1.15); sayD(['멍! 🐾 왔다!', '(꼬리 프로펠러) 반가워요!'][Math.floor(Math.random() * 2)], 1.5); } dogWout = W.out; D.root.visible = A.S.set.dog !== 0; if (!D.root.visible) { bDog.style.opacity = 0; return; }
+  const D = dog; if (dogWout && !W.out && !D.sleep && D.root.visible && D.pose !== 'beg' && !pomoEnd && nightPhase() !== 'sleep') { D.wag = 2.2; D.bark = .22; woof(0, 1.15); sayD(['멍! 🐾 왔다!', '(꼬리 프로펠러) 반가워요!'][Math.floor(Math.random() * 2)], 1.5); } dogWout = W.out; D.root.visible = A.S.set.dog !== 0; if (!D.root.visible) { placeEl(bDog, null, 0); return; }
   // follow the path; hold (then replan) if a person is in the way, never step into furniture
   if (D.path && D.path.length) {
     const [tx, tz] = D.path[0], dx = tx - D.x, dz = tz - D.z, d = Math.hypot(dx, dz), sp = (D.run ? 3.0 : 1.05) * SPEED;
@@ -3215,7 +3216,7 @@ function dogTick(dt, t) {
   D.tail.forEach((g, i) => { g.rotation.y = Math.sin(t * wagF - i * .6) * wagA * (i ? .6 : 1) + C.tailY * (i ? .55 : 1); g.rotation.x = i ? .22 : C.tailUp; });
   if (D.pet > 0) D.pet -= dt; if (D.wag > 1) D.wag = Math.max(1, D.wag - dt * .25);
   // bubble
-  if (D.sayT > 0) { D.sayT -= dt * SPEED; D.head.getWorldPosition(_dv); _dv.y += .45; const q = proj(_dv); let dy = 0; if (q && bubW && sayT > 0 && Math.abs(q[0] - bubW[0]) < (bWork.offsetWidth + bDog.offsetWidth) / 2 + 8 && Math.abs(q[1] - bubW[1]) < bWork.offsetHeight + 8) dy = (q[1] <= bubW[1] ? -1 : 1) * (bWork.offsetHeight + 10) - (q[1] - bubW[1]); placeEl(bDog, q, Math.min(1, D.sayT * 3), dy); } else bDog.style.opacity = 0;
+  if (D.sayT > 0) { D.sayT -= dt * SPEED; D.head.getWorldPosition(_dv); _dv.y += .45; const q = proj(_dv); let dy = 0; if (q && bubW && sayT > 0 && Math.abs(q[0] - bubW[0]) < (bWork.offsetWidth + bDog.offsetWidth) / 2 + 8 && Math.abs(q[1] - bubW[1]) < bWork.offsetHeight + 8) dy = (q[1] <= bubW[1] ? -1 : 1) * (bWork.offsetHeight + 10) - (q[1] - bubW[1]); placeEl(bDog, q, Math.min(1, D.sayT * 3), dy); } else placeEl(bDog, null, 0);
 }
 setTimeout(() => dogLife(), 6000);
 async function internErrand(kind) {
@@ -3464,7 +3465,7 @@ function gameScr(x, w, h, t) { // a falling-block puzzle
 function nightTick(dt, t) {
   const ph = nightPhase();
   if (!!ph !== night.pj && !night.swapping && !introOn) swapPJ(!!ph);
-  night.dim = lerp(night.dim, ph === 'sleep' ? 1 : 0, 1 - Math.exp(-dt * .7));
+  night.dim = lerp(night.dim, ph === 'sleep' ? 1 : 0, 1 - Math.exp(-dt * .7)); { const nd = night.dim > .5; if (nd !== night.cls) { night.cls = nd; document.body.classList.toggle('ndim', nd); } }
   hemi.intensity = 1.15 * (1 - .72 * night.dim); sun.intensity = 1.9 * (1 - .86 * night.dim); lamp.intensity = 6 * (1 - .8 * night.dim);
   if (ph === 'sleep' && !night.running && !introOn) nightRun();
   if (ph === 'sleep' && intern.here && !intern.gone && !night.leaving && intern.where === 'desk' && !inter.on && !intern.meal) internLeave();
