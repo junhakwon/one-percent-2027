@@ -90,6 +90,8 @@ css.textContent = `
 .mictip{margin:8px 0 0;padding:9px 12px;border-radius:12px;background:#fff1c9;border:1.5px solid #e9c46a;color:#5b3d12;font-size:13.5px;line-height:1.45}.mictip small{opacity:.8}
 .sacts .mic.on{background:#e11d48;border-color:#9f1239;animation:micP 1.1s ease-in-out infinite}
 @keyframes micP{50%{box-shadow:0 0 0 7px rgba(225,29,72,.22)}}
+@media (max-width:380px){.sacts .num{font-size:11.5px;padding:6px 0}.sacts .send{padding:12px 12px;font-size:14px}.sacts .mic{width:42px}}
+@media (max-width:340px){.sacts .later{padding:10px 4px}.sacts .send{padding:12px 10px}}
 .rm-wall{position:absolute;left:0;right:0;bottom:0;z-index:7;max-height:58vh;display:flex;flex-direction:column;background:#fff;color:#1d2333;border-radius:24px 24px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.35);animation:wpIn .35s cubic-bezier(.2,.8,.2,1);max-width:560px;margin:0 auto}
 .rm-wall[hidden]{display:none}
 @keyframes wpIn{from{transform:translateY(40%);opacity:0}}
@@ -123,6 +125,7 @@ css.textContent = `
 .wh .btns button{padding:12px;border-radius:12px;font:800 14px/1 ${FONT};background:#f1f3f7;color:#1d2333}
 .wh .btns button:first-child{background:var(--gc);color:#fff}
 .wlist{overflow:auto;padding:4px 18px calc(var(--sa-b) + 18px);-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+@media (max-height:700px){.rm-wall{max-height:68vh;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.rm-wall .wlist{overflow:visible;flex:none}}
 .wlist h4{margin:14px 0 6px;font-size:12.5px;color:#6b7280;font-weight:750;position:sticky;top:0;background:#fff;padding:4px 0}
 .wlist .it{display:flex;gap:12px;width:100%;text-align:left;padding:11px 12px;border-radius:14px;background:#f8f9fb;margin-bottom:6px;color:#1d2333;border-left:4px solid var(--gc)}
 .wlist .it time{font:800 13px/1.4 ui-monospace,monospace;color:#6b7280;flex:none;padding-top:1px}
@@ -162,13 +165,13 @@ root.innerHTML = `
  <button data-m="book1">📚 왼쪽 책 표지 바꾸기</button>
  <button data-m="book2">📚 오른쪽 책 표지 바꾸기</button>
  <button data-m="calls" id="mCalls"></button><button data-m="alarm" id="mAlarm"></button><button data-m="holo" id="mHolo"></button><button data-m="dog" id="mDog"></button><button data-m="2d">▦ 2D 모드</button></div>
-<div class="rm-scroll" id="scroll" hidden><div class="scr" id="scr"><div class="rod" id="rodT"></div>
+<div class="rm-scroll" id="scroll" role="dialog" aria-modal="true" aria-label="오늘의 두루마리" hidden><div class="scr" id="scr"><div class="rod" id="rodT"></div>
  <div class="paper" id="paper"><h3>오늘의 두루마리</h3><p class="sd" id="sDate"></p>
   <div class="gpick" id="gpick">${A.GOALS.map((g, k) => `<button data-g="${k}" style="--gc:${g.c}" aria-pressed="false"><span>${A.esc(g.e)}</span>${A.esc(g.n)}</button>`).join('')}</div>
   <textarea id="stext" maxlength="500" placeholder="목표에 한 걸음 다가간 일을 적어요&#10;예) 아침 5km 달림"></textarea>
   <span class="cnt" id="sCnt"></span><div class="sacts"><button class="later" id="sLater">나중에</button><button class="num" id="sNum">숫자로 기록</button><button class="mic" id="sMic" aria-label="말로 적기" aria-pressed="false">🎤</button><button class="send" id="sSend" disabled>📨 보내기</button></div></div>
  <div class="rod" id="rodB"></div></div></div>
-<section class="rm-wall" id="wallp" hidden></section>
+<section class="rm-wall" id="wallp" role="dialog" aria-label="목표 벽" hidden></section>
 <div class="glfail" id="glfail" hidden><div><div style="font-size:40px">🛰️</div><b>화면 연결이 끊겼어요</b><p style="color:#a6aec4">기록은 안전해요.</p><button class="big-btn" id="glre">다시 연결</button><button class="big-btn ghost" id="gl2d">2D로 보기</button></div></div>`;
 
 /* ---------- renderer ---------- */
@@ -949,8 +952,9 @@ function openScroll(k) {
   void scr.offsetWidth; scr.style.transition = '';
   $('#sDate').textContent = A.fmtD(A.today()) + ' · 어떤 벽에 붙일까요?';
   stext.value = localStorage.getItem('onepct.draft') || ''; const lg = localStorage.getItem('onepct.lastg'); const o1 = ONE.cur(), k1 = o1 && !o1.done ? A.GOALS.findIndex(g => g.id === o1.g) : -1; pickGoal(k != null ? k : k1 >= 0 ? k1 : lg != null && +lg >= 0 && +lg < 8 ? +lg : -1); scrollEl.hidden = false; scr.style.animation = 'none'; void scr.offsetWidth; scr.style.animation = '';
-  setTimeout(() => { if (k != null) stext.focus(); }, 380);
+  scrRet = document.activeElement; setTimeout(() => { if (k != null) stext.focus(); else if (matchMedia('(hover:hover)').matches && !scrollEl.hidden) (scrollEl.querySelector('#gpick button.on') || stext).focus({ preventScroll: true }); }, 380);
 }
+let scrRet = null;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null, recOn = false, recFail = 0;
 const PH0 = stext.placeholder;
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -985,7 +989,7 @@ $('#sMic').onclick = () => {
   try { r.start(); recOn = true; micUI(); A.haptic(10); } catch (err) { fail('음성 입력을 시작하지 못했어요'); return; }
   setTimeout(() => { if (rec === r && recOn && !started) { try { r.abort(); } catch (e) { } fail('마이크가 켜지지 않았어요 · 키보드 받아쓰기로 해 볼게요'); } }, 3000);
 };
-function closeScroll(keep = true) { micStop(); if (keep !== false) { if (stext.value.trim()) localStorage.setItem('onepct.draft', stext.value); else localStorage.removeItem('onepct.draft'); } scrollEl.hidden = true; stext.blur(); }
+function closeScroll(keep = true) { micStop(); if (keep !== false) { if (stext.value.trim()) localStorage.setItem('onepct.draft', stext.value); else localStorage.removeItem('onepct.draft'); } scrollEl.hidden = true; stext.blur(); if (scrRet && document.contains(scrRet) && scrRet !== document.body) try { scrRet.focus({ preventScroll: true }); } catch (e) { } scrRet = null; }
 async function sendScroll() {
   micStop(); if (sSend.disabled || sendScroll.on) return; sendScroll.on = true; sSend.disabled = true; setTimeout(() => { sendScroll.on = false; }, 1500); const g = A.GOALS[selG], text = stext.value.trim(); stext.blur();
   const e = A.addNote(g.id, text); delivered.add(e.id); pending.add(e.id); drawBoard(selG);
@@ -1012,6 +1016,7 @@ scrollEl.addEventListener('click', e => { if (e.target === scrollEl) closeScroll
 
 /* ---------- wall panel (everything pinned to a wall) ---------- */
 const wallp = $('#wallp');
+const wallScroller = () => getComputedStyle(wallp).overflowY === 'auto' ? wallp : wallp.querySelector('.wlist');
 function renderWall(k) {
   const g = A.GOALS[k], L = A.logsOf(g.id).slice().sort((a, b) => (a.d > b.d ? -1 : a.d < b.d ? 1 : (b.t || 0) - (a.t || 0))), k_ = A.kr(g), [st, cl] = A.status(g, k_);
   wallp.style.setProperty('--gc', g.c);
@@ -1042,17 +1047,19 @@ function ideasHTML(g) {
   if (I.combos.length) h += `<h5>🔀 다른 벽과 섞으면<em>목표끼리 시너지</em></h5>` + I.combos.map(c => row(c.text, c.with)).join('');
   return h + `<button class="roll" data-roll>🎲 다른 아이디어 보기</button><p class="note">마음에 드는 건 「+ 할 일」로 오른쪽 아래 캡슐에 담아 두세요</p></div>`;
 }
-function openWall(k, tab) { if (k < 0 || k > 7) return; if (tab) wallTab = tab; wallOpen = k; renderWall(k); wallp.hidden = false; aimWall(k); A.haptic(6); }
-function closeWall(keepCam) { if (wallOpen < 0) return; wallOpen = -1; wallp.hidden = true; if (!keepCam) resetCam(); else mode = 'over'; }
+function openWall(k, tab) { if (k < 0 || k > 7) return; if (tab) wallTab = tab; if (wallOpen < 0) wallRet = document.activeElement; wallOpen = k; renderWall(k); wallp.setAttribute('aria-label', A.GOALS[k].n + ' 벽'); wallp.hidden = false; aimWall(k); A.haptic(6);
+  if (matchMedia('(hover:hover)').matches) setTimeout(() => { if (wallOpen === k && !wallp.contains(document.activeElement)) wallp.querySelector('[data-wx]')?.focus({ preventScroll: true }); }, 60); }
+let wallRet = null;
+function closeWall(keepCam) { if (wallOpen < 0) return; wallOpen = -1; const hadF = wallp.contains(document.activeElement); wallp.hidden = true; if (hadF && wallRet && document.contains(wallRet)) try { wallRet.focus({ preventScroll: true }); } catch (e) { } wallRet = null; if (!keepCam) resetCam(); else mode = 'over'; }
 wallp.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const k = wallOpen;
   if (b.dataset.wx != null) closeWall();
   else if (b.dataset.wsend != null) openScroll(k);
   else if (b.dataset.wtab) { wallTab = b.dataset.wtab; renderWall(k); if (wallTab === 'ideas' && !busy && !away && !calling) say(['이 목표, 더 크게 키워 볼까요? ✨', '목표 너머엔 뭐가 있을까요? 🔭', '이거 다 하면… 그다음은요? 😏'][Math.floor(Math.random() * 3)], 2.2); }
-  else if (b.dataset.roll != null) { ideaRoll++; renderWall(k); const wl = wallp.querySelector('.wlist'); if (wl) wl.scrollTop = 0; A.haptic(8); }
+  else if (b.dataset.roll != null) { ideaRoll++; renderWall(k); const wl = wallScroller(); if (wl) wl.scrollTop = 0; A.haptic(8); }
   else if (b.dataset.idea != null) { const x = wallIdeas[+b.dataset.idea], g = A.GOALS[k]; if (!x) return;
     todos().push({ id: tid(), text: `${g.e} ${x}`, done: 0, t: Date.now() }); A.save(); drawCap(true); A.toast('🧪 할 일 캡슐에 담았어요'); A.haptic(12);
-    const wl = wallp.querySelector('.wlist'), sc = wl ? wl.scrollTop : 0; renderWall(k); const wl2 = wallp.querySelector('.wlist'); if (wl2) wl2.scrollTop = sc; }
+    const wl = wallScroller(), sc = wl ? wl.scrollTop : 0; renderWall(k); const wl2 = wallScroller(); if (wl2) wl2.scrollTop = sc; }
   else if (b.dataset.wgoal != null) A.openGoal(A.GOALS[k].id);
   else if (b.dataset.lid) A.editLog(b.dataset.lid);
   else if (b.dataset.dlid) A.delLog(b.dataset.dlid);
@@ -1120,7 +1127,7 @@ const word = (() => {
     // top-centre of the view, sized to fit between the date (left) and the growth index (right)
     const d = 4, th = Math.tan(camera.fov * Math.PI / 360), vh = th * d, vw = vh * camera.aspect;
     const wWorld = vw * 2 * .46, sc = Math.min(vh * .22, wWorld / (aspect * (tw / W)));
-    grpW.position.set(0, vh * .74, -d); inner.scale.setScalar(sc * (innerHeight < 720 ? .8 : 1));
+    grpW.position.set(0, vh * .74, -d); inner.scale.setScalar(sc * (innerHeight < 720 ? .8 : 1) * (innerWidth < 360 ? .88 : 1));
     // slow levitation: bob, sway, a little tilt — clearly 3D as the extrusion layers shift
     const T = REDUCE ? 0 : t;
     inner.position.y = Math.sin(T * .9) * .06 * sc; inner.rotation.set(Math.sin(T * .55) * .12, Math.sin(T * .37) * .42, Math.sin(T * .7) * .03);
@@ -2106,7 +2113,8 @@ async function panicScene() {
 .tdo li{display:flex;align-items:center;gap:10px;min-height:48px;padding:4px;border-bottom:1px dashed #eadfc6}
 .tdo li .ck{width:30px;height:30px;border-radius:9px;border:2px solid #be123c;background:#fff;color:#fff;font:900 16px/1 ${FONT};flex:none}
 .tdo li.done .ck{background:#be123c}
-.tdo li span{flex:1;min-width:0;font:650 16px/1.4 ${FONT};color:#1d2333;word-break:break-word}
+.tdo li span{flex:1;min-width:0;font:650 16px/1.4 ${FONT};color:#1d2333;word-break:keep-all;overflow-wrap:anywhere}
+@media (max-width:360px){.tdo li{gap:6px}.tdo li span{font-size:15px}.tdo li .sc2,.tdo li .dl{width:32px;height:32px}.tdo li time{font-size:10px}}
 .tdo li.done span{text-decoration:line-through;color:#a3a3a3}
 .tdo li time{font:700 11px/1 ${FONT};color:#a8916a;flex:none}
 .tdo li .sc2{width:36px;height:36px;border-radius:10px;background:#fff7df;flex:none;font-size:15px}
