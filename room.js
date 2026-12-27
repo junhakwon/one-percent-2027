@@ -164,7 +164,7 @@ root.innerHTML = `
 <div class="rm-scroll" id="scroll" hidden><div class="scr" id="scr"><div class="rod" id="rodT"></div>
  <div class="paper" id="paper"><h3>오늘의 두루마리</h3><p class="sd" id="sDate"></p>
   <div class="gpick" id="gpick">${A.GOALS.map((g, k) => `<button data-g="${k}" style="--gc:${g.c}" aria-pressed="false"><span>${A.esc(g.e)}</span>${A.esc(g.n)}</button>`).join('')}</div>
-  <textarea id="stext" maxlength="500" placeholder="무엇을 했나요? 목표에 한 걸음 다가간 일을 적어요&#10;예) 아침 5km 달림, 생각보다 덜 힘들었음"></textarea>
+  <textarea id="stext" maxlength="500" placeholder="목표에 한 걸음 다가간 일을 적어요&#10;예) 아침 5km 달림"></textarea>
   <span class="cnt" id="sCnt"></span><div class="sacts"><button class="later" id="sLater">나중에</button><button class="num" id="sNum">숫자로 기록</button><button class="mic" id="sMic" aria-label="말로 적기" aria-pressed="false">🎤</button><button class="send" id="sSend" disabled>📨 보내기</button></div></div>
  <div class="rod" id="rodB"></div></div></div>
 <section class="rm-wall" id="wallp" hidden></section>
@@ -1122,7 +1122,7 @@ const word = (() => {
     // slow levitation: bob, sway, a little tilt — clearly 3D as the extrusion layers shift
     const T = REDUCE ? 0 : t;
     inner.position.y = Math.sin(T * .9) * .06 * sc; inner.rotation.set(Math.sin(T * .55) * .12, Math.sin(T * .37) * .42, Math.sin(T * .7) * .03);
-    for (let i = 0; i < N; i++) { const s = ps[i]; s[1] = (s[1] + dt * s[2] * .25) % 1; pp[i * 3] = s[0] * aspect * .55; pp[i * 3 + 1] = (s[1] - .5) * 1.3; pp[i * 3 + 2] = Math.sin(t + i) * .1; }
+    for (let i = 0; i < N; i++) { const s = ps[i]; s[1] = (s[1] + (REDUCE ? 0 : dt) * s[2] * .25) % 1; pp[i * 3] = s[0] * aspect * .55; pp[i * 3 + 1] = (s[1] - .5) * 1.3; pp[i * 3 + 2] = Math.sin(t + i) * .1; }
     pg.attributes.position.needsUpdate = true;
   }
   function reroll() { let r = pick(), t = 0; while (/\(/.test(r) !== !!sub && t++ < 20) r = pick(); raw = r; const mm = r.match(/^(.*?)\s*\((.+)\)$/); main = mm ? mm[1] : r; fonts();
@@ -1154,6 +1154,9 @@ const ONE = (() => {
 .onev input{width:100%;box-sizing:border-box;border:1.5px solid #334155;background:#0b1220;color:#fff;border-radius:12px;padding:11px 12px;font:600 14px ${FONT};margin-bottom:14px}
 .onev .bt{display:flex;gap:8px}.onev .bt button{flex:1;border:0;border-radius:14px;padding:13px;font:800 15px ${FONT};cursor:pointer;background:#1e293b;color:#cbd5e1}
 .onev .send{width:100%;border:0;border-radius:14px;padding:13px;margin-bottom:8px;font:800 15px ${FONT};cursor:pointer;background:#fef3c7;color:#78350f;box-shadow:inset 0 0 0 1.5px #d6a861}.onev .send:disabled{opacity:.4}
+@media (min-width:700px) and (min-height:560px){.onev{align-items:center}.onev .c{border-radius:22px;padding-bottom:20px}}
+.onev button:focus-visible,.onev input:focus-visible,.tdo button:focus-visible,.tdo input:focus-visible{outline:2.5px solid #facc15;outline-offset:2px}
+.onev .clr1{display:block;margin:10px auto 0;border:0;background:none;color:#64748b;font:700 12.5px ${FONT};text-decoration:underline;cursor:pointer}
 .onev .bt .go{background:#facc15;color:#0b0f19}.onev .bt .go:disabled{opacity:.4}`;
   document.head.appendChild(st);
   const bar = document.createElement('button'); bar.id = 'oneBar'; $('.rm-bar').parentElement.appendChild(bar);
@@ -1174,7 +1177,7 @@ const ONE = (() => {
     const ov = document.createElement('div'); ov.className = 'onev'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', '오늘의 한 가지');
     ov.innerHTML = `<div class="c"><h3>🎯 오늘, 딱 한 가지만 한다면?</h3><p>다른 건 다 못 해도 이것 하나만은 해낸다. 그 벽이 하루 종일 빛나고, 그 목표로 두루마리를 보내면 완료돼요.</p>
       <div class="gs">${A.GOALS.map((g, k) => `<button data-k="${k}" style="--gc:${g.c}">${A.esc(g.e)} ${A.esc(g.n)}${(A.S.logs || []).some(l => l.g === g.id && l.d === A.today()) ? ' <i class="tk" title="오늘 이미 기록했어요">✓</i>' : ''}</button>`).join('')}</div><div class="as"></div>
-      <input id="oneIn" maxlength="60" placeholder="직접 적기 (예: 영어 원서 10쪽)"><button class="send">📜 두루마리로 보내기</button><div class="bt"><button class="later">${o ? '닫기' : '나중에'}</button><button class="go">정하기</button></div></div>`;
+      <input id="oneIn" maxlength="60" placeholder="직접 적기 (예: 영어 원서 10쪽)"><button class="send">📜 두루마리로 보내기</button><div class="bt"><button class="later">${o ? '닫기' : '나중에'}</button><button class="go">정하기</button></div>${o && !o.done ? '<button class="clr1">오늘의 한 가지 지우기</button>' : ''}</div>`;
     document.body.appendChild(ov);
     const inp = ov.querySelector('#oneIn'), go = ov.querySelector('.go'), sendB = ov.querySelector('.send');
     const sync = () => { ov.querySelectorAll('.gs button').forEach(b => b.classList.toggle('on', +b.dataset.k === gk));
@@ -1190,6 +1193,8 @@ const ONE = (() => {
     setTimeout(() => ov.querySelector('.gs button.on, .gs button')?.focus(), 50);
     ov.onclick = e => { if (e.target === ov) close(); };
     ov.querySelector('.later').onclick = close;
+    inp.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && !go.disabled) { e.preventDefault(); go.click(); } };
+    const c1 = ov.querySelector('.clr1'); if (c1) c1.onclick = () => { A.S.one = null; A.save(); close(); draw(); A.toast('🎯 오늘의 한 가지를 지웠어요'); };
     // send it straight away: it becomes today's one thing (if none yet) and the scroll opens on that wall with the text filled in
     sendB.onclick = () => { const t = inp.value.trim() || act; if (gk < 0 || !t) return; const c0 = cur();
       if (!c0 || (!c0.done && (c0.g !== A.GOALS[gk].id || c0.t !== t))) { A.S.one = { d: A.today(), g: A.GOALS[gk].id, t, at: Date.now(), done: false }; A.save(); draw(); }
@@ -1254,7 +1259,7 @@ function drawMenu() { $('#mHolo').textContent = A.S.set.holo === 0 ? '✨ 홀로
 addEventListener('onepct:cloud', () => { if (!menu.hidden) drawMenu(); });
 $('#bMenu').onclick = () => { drawMenu(); menu.hidden = !menu.hidden; };
 addEventListener('pointerdown', e => { if (!menu.hidden && !e.target.closest('#menu,#bMenu')) menu.hidden = true; }, true);
-menu.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; const m = b.dataset.m; menu.hidden = true;
+menu.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; const m = b.dataset.m; menu.hidden = !(m === 'cloud' && window.CLOUD && window.CLOUD.user && !window.CLOUD.offArm);
   if (m === 'holo') { A.S.set.holo = A.S.set.holo === 0 ? 1 : 0; A.save(); A.toast(A.S.set.holo === 0 ? '✨ 홀로그램을 껐어요' : '✨ 홀로그램이 다시 떠요'); }
   if (m === 'dog') { A.S.set.dog = A.S.set.dog === 0 ? 1 : 0; A.save(); A.toast(A.S.set.dog === 0 ? '🐕 강아지는 집에서 쉬어요' : '🐕 강아지가 출근했어요! 멍!'); if (A.S.set.dog !== 0) { dog.x = BED[0]; dog.z = BED[1]; } }
   if (m === 'calls') { A.S.set.calls = A.S.set.calls === 0 ? 1 : 0; A.save(); A.toast(A.S.set.calls === 0 ? '📵 이제 전화가 걸려 오지 않아요' : '📞 다시 전화를 받아요'); }
@@ -1755,6 +1760,7 @@ const THEMES = {
   12: ['🎄 크리스마스 사무실', () => { OUTFIT.santa(); PROPS.tree(...corner(5)); PROPS.gifts(...corner(5, 5.1)); PROPS.snowman(...corner(3)); PROPS.gifts(...corner(1)); PROPS.garland(); particles('snow', 380); }],
 };
 const THEME = THEMES[MONTH] || THEMES[12];
+document.addEventListener('visibilitychange', () => { if (!document.hidden && +A.today().slice(5, 7) !== MONTH && !document.querySelector('.onev,.tdo,.pomov') && $('#scroll').hidden && !($('#sheet') && $('#sheet').classList.contains('on'))) location.reload(); });
 const preKids = new Set([...W.head.children, ...W.spine.children]);
 THEME[1]();
 const themeKids = [...W.head.children, ...W.spine.children].filter(c => !preKids.has(c));
@@ -2108,7 +2114,7 @@ async function panicScene() {
 .tdo .add input{flex:1;min-width:0;height:48px;border-radius:12px;border:1.5px solid #eadfc6;background:#fff;padding:0 12px;font:600 16px ${FONT};color:#1d2333}
 .tdo .add button{width:56px;border-radius:12px;background:#e11d48;color:#fff;font:900 22px/1 ${FONT}}
 .tdo .clr{margin:0 12px;padding:8px;border-radius:10px;background:transparent;color:#9f1239;font:750 13px/1 ${FONT}}
-.tdo .empty{padding:44px 10px;text-align:center;color:#a8916a;font:650 14.5px/1.7 ${FONT}}`; document.head.appendChild(st); }
+.tdo .pp.sm{height:auto}.tdo .empty{padding:44px 10px;text-align:center;color:#a8916a;font:650 14.5px/1.7 ${FONT}}`; document.head.appendChild(st); }
 const todos = () => { let L = A.S.todo || []; if (L.some(x => !x || !String(x.text || '').trim())) L = L.filter(x => x && String(x.text || '').trim()); return (A.S.todo = L); };
 const tid = () => 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const tcap = document.createElement('button'); tcap.className = 'tcap'; tcap.innerHTML = '<i class="sc"></i><i class="h1"></i><i class="h2"></i><b></b>'; root.appendChild(tcap);
@@ -2145,7 +2151,7 @@ function openTodoList() {
     const del = ids => { const g = new Set(ids); A.S.todo = todos().filter(x => !g.has(x.id)); (A.S.del = A.S.del || []).push(...ids); };
     const draw = () => {
       const L = todos().slice().sort((a, b) => (!!a.done - !!b.done) || a.t - b.t), left = L.filter(x => !x.done).length;
-      ov.querySelector('#tdN').textContent = L.length ? `남은 일 ${left}개 · 끝낸 일 ${L.length - left}개` : ''; ov.querySelector('.tbar i').style.width = (L.length ? (L.length - left) / L.length * 100 : 0) + '%';
+      ov.querySelector('.pp').classList.toggle('sm', !L.length); ov.querySelector('#tdN').textContent = L.length ? `남은 일 ${left}개 · 끝낸 일 ${L.length - left}개` : ''; ov.querySelector('.tbar i').style.width = (L.length ? (L.length - left) / L.length * 100 : 0) + '%';
       ul.innerHTML = L.length ? L.map(x => `<li class="${x.done ? 'done' : ''}" data-id="${x.id}"><button class="ck" aria-pressed="${!!x.done}" aria-label="${x.done ? '다시 할 일로' : '끝냈어요'}">${x.done ? '✓' : ''}</button><span>${A.esc(x.text)}</span><time>${x.done ? '✓ ' + mdT(x.done) : mdT(x.t)}</time><button class="sc2" aria-label="두루마리로 기록하기">📜</button><button class="dl" aria-label="삭제">🗑</button></li>`).join('')
         : '<div class="empty">캡슐이 텅 비었어요 🎉<br>생각나는 게 있으면 아래에 바로 적어요</div>';
       clr.hidden = !(L.length - left);
@@ -2156,7 +2162,7 @@ function openTodoList() {
         A.toast('🗑 할 일을 지웠어요', () => { todos().push(keep); A.S.del = (A.S.del || []).filter(i => i !== keep.id); drawCap(); if (document.body.contains(ov)) draw(); }); }
       else if (e.target.closest('.sc2')) { closeTdo(ov, () => { drawCap(); openScroll(); stext.value = x.text; canSend(); stext.focus(); }); } };
     clr.onclick = () => { del(todos().filter(x => x.done).map(x => x.id)); A.save(); draw(); };
-    ov.querySelector('.add').onsubmit = e => { e.preventDefault(); const t = inp.value.trim().slice(0, 200); if (!t) return; todos().push({ id: tid(), text: t, done: 0, t: Date.now() }); inp.value = ''; A.save(); draw(); ul.scrollTop = 1e6; };
+    ov.querySelector('.add').onsubmit = e => { e.preventDefault(); const t = inp.value.trim().slice(0, 200); if (!t) return; todos().push({ id: tid(), text: t, done: 0, t: Date.now() }); inp.value = ''; A.save(); draw(); const nl = ul.lastElementChild && [...ul.children].filter(li => !li.classList.contains('done')).pop(); if (nl) nl.scrollIntoView({ block: 'nearest' }); };
     ov.querySelector('.x').onclick = () => closeTdo(ov, () => drawCap(true));
     draw();
   }, 330);

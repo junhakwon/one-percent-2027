@@ -90,7 +90,7 @@ async function init() {
   AU.getRedirectResult(auth).catch(e => console.warn('[cloud] redirect', e));
   C.toggle = async () => {
     if (C.user && C.status === 'error') { C.status = 'ok'; emit(); A.toast('☁️ 다시 동기화하는 중…'); return push(); }
-    if (C.user) { if (confirm('클라우드 동기화를 끌까요? (이 기기의 기록은 그대로 남아요)')) await AU.signOut(auth); return; }
+    if (C.user) { if (Date.now() - (C.offArm || 0) < 4000) { C.offArm = 0; await AU.signOut(auth); A.toast('☁️ 동기화를 껐어요 (이 기기의 기록은 그대로)'); } else { C.offArm = Date.now(); A.toast('한 번 더 누르면 클라우드 동기화를 꺼요 (기록은 이 기기에 남아요)'); } return; }
     const pv = new AU.GoogleAuthProvider();
     try { await AU.signInWithPopup(auth, pv); A.toast('☁️ 동기화 시작! 이제 다른 기기에서도 같은 기록을 볼 수 있어요'); }
     catch (e) { if (/popup/.test(e.code || '')) return AU.signInWithRedirect(auth, pv); console.error(e); A.toast('로그인하지 못했어요: ' + (e.code || e.message)); }
