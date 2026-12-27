@@ -1178,7 +1178,7 @@ body.ndim .wl{filter:brightness(.62) saturate(.8)}body.ndim .bub{filter:brightne
   const kOf = o => o ? A.GOALS.findIndex(g => g.id === o.g) : -1;
   function draw() {
     const o = cur(), k = kOf(o);
-    bar.className = o ? (o.done ? 'done' : 'set') : '';
+    bar.className = o ? (o.done ? 'done' : 'set') : ''; bar.hidden = !!A.sample;
     bar.innerHTML = !o ? '🎯 <span>한 가지 정하기</span>' : o.done ? `✅ <span>오늘의 한 가지 완료! · ${A.esc(o.t)}</span>` : `🎯 <span>${A.GOALS[k] ? A.GOALS[k].e + ' ' : ''}${A.esc(o.t)}</span>`;
     bar.setAttribute('aria-label', !o ? '오늘의 한 가지 정하기' : `오늘의 한 가지: ${o.t}${o.done ? ' (완료)' : ''}`);
     document.querySelectorAll('.wl').forEach(b => b.classList.toggle('one', !!o && !o.done && +b.dataset.wall === k));
@@ -1241,7 +1241,8 @@ body.ndim .wl{filter:brightness(.62) saturate(.8)}body.ndim .bub{filter:brightne
   let askT = 0;
   function ask() {
     clearTimeout(askT); if (cur() || localStorage.getItem('onepct.oneAsk') === A.today() || new Date().getHours() < 5) return;
-    const busyUI = !scrollEl.hidden || wallOpen >= 0 || introOn || cine.mode || document.hidden || document.body.classList.contains('holo') || ($('#sheet') && $('#sheet').classList.contains('on')) || document.querySelector('.ov,#onb,[class*=chooser],.pomov,.onev,.tdo');
+    const busyUI = !scrollEl.hidden || wallOpen >= 0 || introOn || cine.mode || document.hidden || document.body.classList.contains('holo') || ($('#sheet') && $('#sheet').classList.contains('on')) || document.querySelector('.ov,#onb,#intro,#a4wrap,[class*=chooser],.pomov,.onev,.tdo') || (!A.S.set.intro && !(A.S.logs || []).length && !A.sample);
+    if (A.sample) return;
     if (busyUI) { askT = setTimeout(ask, 4000); return; }
     localStorage.setItem('onepct.oneAsk', A.today()); open();
   }
@@ -1284,7 +1285,7 @@ menu.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if
 function hud() {
   const t = A.today(), ser = A.series(), v = ser[ser.length - 1].v, a = A.areasOn(t), T = A.S.set.daily, pre = t < A.Y0;
   $('#hDate').textContent = A.fmtD(t); $('#hDay').textContent = pre ? '2027까지 D-' + A.diffD(t, A.Y0) : t > A.Y1 ? '2027 완주 🎉' : 'Day ' + (A.dayIdx(t) + 1) + ' / 365';
-  $('#hIdxV').textContent = v.toFixed(2) + '×'; $('#hTheme').textContent = THEME[0]; const pm = (A.S.pomo || {})[t] || 0; $('#hToday').innerHTML = `<b>${a}/${T}</b> 오늘 · 연속 ${A.streak()}일${pm ? ` · 🍅 ${pm}` : ''}`;
+  $('#hIdxV').textContent = v.toFixed(2) + '×'; $('#hTheme').textContent = THEME[0]; const pm = (A.S.pomo || {})[t] || 0; $('#hToday').innerHTML = `<b>${a >= T ? '✓ ' : ''}${a}/${T}</b> 오늘 · 연속 ${A.streak()}일${pm ? ` · 🍅 ${pm}` : ''}`;
 }
 function sync() { walls.forEach(w => drawBoard(w.k)); hud(); if (wallOpen >= 0) renderWall(wallOpen); }
 let hudDay = A.today(); setInterval(() => { if (A.today() !== hudDay) { hudDay = A.today(); sync(); } }, 20e3);
@@ -1295,7 +1296,7 @@ addEventListener('onepct:logged', e => { const gid = e.detail && e.detail.g; con
 /* ---------- labels + bubbles projection ---------- */
 function proj(v) { tmp2.copy(v).project(camera); if (tmp2.z > 1) return null; return [(tmp2.x * .5 + .5) * innerWidth, (-tmp2.y * .5 + .5) * innerHeight]; }
 let HUDR = [], hudN = 0;
-function hudRects() { const now = performance.now(); if (now - hudN < 400) return HUDR; hudN = now; HUDR = ['.rm-top .l', '#hIdx'].map(s => document.querySelector(s)).filter(Boolean).map(e => e.getBoundingClientRect()); return HUDR; }
+function hudRects() { const now = performance.now(); if (now - hudN < 400) return HUDR; hudN = now; HUDR = ['.rm-top .l', '#hIdx', '.sbanner'].map(s => document.querySelector(s)).filter(Boolean).map(e => e.getBoundingClientRect()); return HUDR; }
 function placeEl(el, q, op, dy = 0) { if (!q || op <= 0) { if (el._op !== 0) { el._op = 0; el._tf = ''; el.style.opacity = 0; el.style.pointerEvents = 'none'; } return; }
   const hw = (el.offsetWidth || 0) / 2 + 6, x = hw * 2 < innerWidth ? clamp(q[0], hw, innerWidth - hw) : innerWidth / 2; let y = Math.max((el.offsetHeight || 0) + 4, q[1] + dy);
   if (el.classList.contains('bub')) { const h = el.offsetHeight || 0; for (const r of hudRects()) if (x + hw - 6 > r.left && x - hw + 6 < r.right && y - h < r.bottom + 4) y = r.bottom + h + 6; }

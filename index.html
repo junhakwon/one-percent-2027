@@ -326,8 +326,8 @@ body.m3d .holox{background:#fff7df;border:1.5px solid #c89b4a;color:#5a3d12;box-
 .stamps i.on{background:#dc2626;border:2px solid #991b1b;color:#fff;transform:rotate(-8deg);box-shadow:0 1px 0 #7f1d1d}
 .items{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 .item{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:11px 11px 10px;border-radius:14px;background:#fffdf7;border:1.5px solid #ecdcb8;text-align:left;position:relative;min-height:96px}
-.item .ie{font-size:28px;line-height:1}.item b{font-size:13.5px;letter-spacing:-.3px;color:#3b2408}.item small{font-size:11.5px;color:var(--sub);line-height:1.35}
-.item .pr{margin-top:auto;font:800 13px/1 ui-monospace,monospace;color:#b45309}
+.item b,.item small{word-break:keep-all;overflow-wrap:anywhere}.item .ie{font-size:28px;line-height:1}.item b{font-size:13.5px;letter-spacing:-.3px;color:#3b2408}.item small{font-size:11.5px;color:var(--sub);line-height:1.35}
+.item .pr{margin-top:auto;font-weight:800;font-size:13px;line-height:1;font-variant-numeric:tabular-nums;color:#b45309}
 .item.own{background:#ecfdf5;border-color:#86efac}.item.own .pr{color:#15803d}
 .item.lock{opacity:.55;filter:grayscale(.6)}.item.lock .pr{color:var(--mute)}
 .shoplock{padding:14px;border-radius:14px;background:repeating-linear-gradient(45deg,#fef3c7 0 10px,#fde68a 10px 20px);text-align:center;font-weight:800;color:#78350f;font-size:14px;line-height:1.5}
@@ -463,7 +463,7 @@ const minF=(a,k)=>a.reduce((m,l)=>l.f?.[k]?Math.min(m,+l.f[k]):m,Infinity);
 const fmtN=n=>Number.isInteger(+n)?(+n).toLocaleString('ko-KR'):(+(+n).toFixed(1)).toLocaleString('ko-KR');
 const monthKey=d=>(d||today()).slice(0,7);
 const savedIn=m=>logsOf('money').some(l=>l.d.startsWith(m));
-function startDay(){return S.logs.reduce((m,l)=>l.d<m?l.d:m,Y0)}
+function startDay(){return S.logs.length?S.logs.reduce((m,l)=>l.d<m?l.d:m,'9999'):today()}
 function frac(from,to){const t=today();if(t<from)return 0;if(t>to)return 1;return (diffD(from,t)+1)/(diffD(from,to)+1)}
 
 /* growth index: >= target areas = +1%, partial = +0.25..1%, empty finished day = -1% */
@@ -658,8 +658,9 @@ function goalChart(g){let pts=[],tg=null,unit='',bars=false;const A=logsOf(g.id)
 /* ===== CAPSULE ===== */
 function vCapsule(){const ser=series(),cur=ser[ser.length-1].v;const days=new Set(S.logs.map(l=>l.d)).size;
  let h=`<h1>💌 타임캡슐</h1><p class="hsub">쌓인 기록이 증거가 돼요. 포인트로 사무실을 꾸미고, 한 해의 끝에서 열어 볼 편지도 여기에.</p>`;
- h+=shopCard();
+ if(M3D)h+=shopCard();
  if(!M3D){const t=today();h+=`<section class="card"><div class="ttl">📜 오늘 기록 <small>${fmtD(t)} · ${areasOn(t)}/${S.set.daily}</small></div><div class="log8">${GOALS.map(g=>{const on=g.monthly?savedIn(monthKey(t)):dayLogs(t).some(l=>l.g===g.id);return `<button data-open="${g.id}" style="--gc:${g.c}" class="${on?'on':''}"><span>${esc(g.e)}</span>${esc(g.n)}${on?' ✓':''}</button>`}).join('')}</div></section>`}
+ if(!M3D)h+=shopCard();
  h+=letterCard();
  h+=`<section class="card"><div class="ttl">📈 1% 복리 곡선 <small>${ser.length}일째</small></div>${curve(ser)}
  <div class="legend"><i class="solid" style="border-color:#7dd3fc"></i>나 <i style="border-color:#4ade80"></i>매일 +1% <i style="border-color:#fb7185"></i>매일 −1%</div>
@@ -830,7 +831,7 @@ function closePaper(submit){const w=$('#a4wrap');if(!w)return;let res=null;
 document.addEventListener('input',e=>{const q=e.target.closest&&e.target.closest('#a4wrap [data-gq]');if(!q)return;const c={};q.querySelectorAll('[data-gf]').forEach(i=>c[i.dataset.gf]=i.value.trim());const ok=goalOk(c);q.classList.toggle('ok',ok);q.querySelector('em').textContent=ok?'✓ 완성':'작성 중'});
 /* ===== shop: every record = 10P, every 10th record = +100P bonus stamp; tiers unlock at 10, 20 … 100 records ===== */
 const SHOP=[
- {id:'plant',e:'🪴',n:'몬스테라 화분',d:'사무실에 초록 한 점',p:80,need:10},{id:'poster',e:'🖼️',n:'동기부여 포스터',d:'"오늘의 1%가 정상을 만든다"',p:60,need:10},
+ {id:'plant',e:'🌿',n:'몬스테라 화분',d:'사무실에 초록 한 점',p:80,need:10},{id:'poster',e:'🖼️',n:'동기부여 포스터',d:'"오늘의 1%가 정상을 만든다"',p:60,need:10},
  {id:'rug',e:'🟥',n:'포근한 러그',d:'책상 아래 깔리는 카펫',p:150,need:20},{id:'bear',e:'🧸',n:'책상 곰인형',d:'모니터 옆 작은 응원단',p:100,need:20},
  {id:'lamp',e:'💡',n:'플로어 스탠드',d:'따뜻한 불빛',p:200,need:30},{id:'books',e:'📚',n:'책장',d:'읽은 만큼 채워지는 마음',p:250,need:30},
  {id:'fish',e:'🐠',n:'어항',d:'헤엄치는 물고기 네 마리',p:300,need:40},{id:'trophy',e:'🏆',n:'트로피 진열장',d:'작은 승리를 전시',p:350,need:50},
@@ -896,7 +897,7 @@ function fallback2D(msg){M3D=false;document.body.classList.remove('m3d','holo');
 $('#holox').onclick=()=>{if(M3D)closeHolo();else go3D()};
 {let y0=0;const hx=()=>{const h=$('#holo'),y=M3D?h.scrollTop:scrollY;$('#holox').classList.toggle('hid',y>80&&y>y0+2);if(y<y0-2||y<=80)$('#holox').classList.remove('hid');y0=y};$('#holo').addEventListener('scroll',hx,{passive:true});addEventListener('scroll',hx,{passive:true})}
 function sync2DBtn(){const b=$('#holox');if(!M3D&&CAN3D){document.body.classList.add('back3d');b.textContent='🏢 사무실로';b.setAttribute('aria-label','3D 사무실로 돌아가기')}else{document.body.classList.remove('back3d');b.textContent='↩ 사무실'}}
-window.APP={get S(){return S},save,GOALS,G,Y0,Y1,kr,status,leadCount,actCount,areasOn,dayLogs,logsOf,series,streak,bestStreak,savedIn,monthKey,today,fmtD,diffD,esc,toast,haptic,dayIdx,
+window.APP={get S(){return S},get sample(){return SAMPLE},save,GOALS,G,Y0,Y1,kr,status,leadCount,actCount,areasOn,dayLogs,logsOf,series,streak,bestStreak,savedIn,monthKey,today,fmtD,diffD,esc,toast,haptic,dayIdx,
  openLog:(g,a)=>{VIEW=today();openLog(g,null,a)},editLog:id=>{const l=S.logs.find(x=>x.id===id);if(l){VIEW=l.d;openLog(l.g,l.id)}},addNote,quickLog,summ,openGoal,openHolo,closeHolo,set2D,fallback2D,
  SHOP,points,delLog,delLogs,exportNotes,openPaper,goalsComplete,get SAMPLE(){return SAMPLE},startSample};
 if(M3D){document.body.classList.add('m3d');if(!S.set.onb){S.set.onb=1;save()}render();setTimeout(()=>{if(!window.__orbitReady&&M3D)fallback2D('3D를 불러오지 못해 2D 모드로 보여요')},20000)}
