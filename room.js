@@ -92,7 +92,7 @@ css.textContent = `
 @keyframes micP{50%{box-shadow:0 0 0 7px rgba(225,29,72,.22)}}
 @media (max-width:380px){.sacts .num{font-size:11.5px;padding:6px 0}.sacts .send{padding:12px 12px;font-size:14px}.sacts .mic{width:42px}}
 @media (max-width:340px){.sacts .later{padding:10px 4px}.sacts .send{padding:12px 10px}}
-.rm-wall{position:absolute;left:0;right:0;bottom:0;z-index:7;max-height:58vh;display:flex;flex-direction:column;background:#fff;color:#1d2333;border-radius:24px 24px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.35);animation:wpIn .35s cubic-bezier(.2,.8,.2,1);max-width:560px;margin:0 auto}
+.rm-wall{position:absolute;left:0;right:0;bottom:0;z-index:7;max-height:58vh;max-height:58dvh;display:flex;flex-direction:column;background:#fff;color:#1d2333;border-radius:24px 24px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.35);animation:wpIn .35s cubic-bezier(.2,.8,.2,1);max-width:560px;margin:0 auto}
 .rm-wall[hidden]{display:none}
 @keyframes wpIn{from{transform:translateY(40%);opacity:0}}
 .wh{padding:16px 18px 10px;border-bottom:1px solid #edf0f5;border-top:5px solid var(--gc);border-radius:24px 24px 0 0}
@@ -637,11 +637,12 @@ let PAD = .3;
 const _ob = new THREE.Box3();
 function solidList() { const L = []; try { L.push(desk, station, coolerG, vendG, coffeeG, tableG, sodaG, intG, plant, crate.g); } catch (e) { }
   try { L.push(dog.bedG); } catch (e) { }
-  try { for (const c of decorG.children) if (c.visible) L.push(c); } catch (e) { } return L; }
+  try { for (const c of decorG.children) if (c.visible) L.push(c); } catch (e) { }
+  try { for (const c of themeG.children) if (c.visible && !c.isPoints) L.push(c); } catch (e) { } return L; }
 function refreshObst() {
   OBST.length = 0; OBST.push(...OBST0);
   for (const o of solidList()) { if (!o || !o.visible) continue; o.updateMatrixWorld(true); _ob.setFromObject(o); if (_ob.isEmpty()) continue;
-    const h = _ob.max.y - _ob.min.y, sx = _ob.max.x - _ob.min.x, sz = _ob.max.z - _ob.min.z; if ((h < .12 && !o.userData.solid) || sx > 4.5 || sz > 4.5) continue; // rugs and anything flat are walkable
+    const h = _ob.max.y - _ob.min.y, sx = _ob.max.x - _ob.min.x, sz = _ob.max.z - _ob.min.z; if ((h < .12 && !o.userData.solid) || sx > 4.5 || sz > 4.5 || _ob.min.y > 1.6) continue; // rugs and anything flat are walkable
     OBST.push([_ob.min.x + .03, _ob.max.x - .03, _ob.min.z + .03, _ob.max.z - .03]); }
 }
 // DYN: the other person, as a box, while a walk is being planned (nobody walks through anybody)
@@ -916,12 +917,13 @@ function pick(x, y) {
   { const vis = holos.filter(h => h && h.root.visible); const hh = vis.length && ray.intersectObjects(vis.map(h => h.hit), true).find(x => x.object.type !== 'Points');
     if (hh) { const h = vis.find(v => { for (let o = hh.object; o; o = o.parent) if (o === v.hit) return true; return false; }); if (h) { h.perform(); const k = holos.indexOf(h), pz = ideasFor(A.GOALS[k], A.GOALS).persona; A.toast(`✨ 2027년의 나 · ${pz.name}`); A.haptic(10); return; } } }
   if (dog.root.visible && ray.intersectObject(dog.root, true)[0]) { dogPet(); return; }
+  if (I.root.visible && ray.intersectObject(I.root, true)[0]) { if (intern.act === 'nap') sayI(['(꾸벅꾸벅…) 앗 안 잤어요!! 😳', 'zzz… 아 네 선배님…? 💤'][Math.floor(Math.random() * 2)], 1.8); else sayI(['넵! 부르셨어요? 🙋', '오늘도 1% 성장 중입니다! 💪', '뽀모도로 한 판 어때요? 🍅', '저 벽, 오늘 하나 채워 봐요! 📜'][Math.floor(Math.random() * 4)], 1.8); A.haptic(6); return; }
   if (ray.intersectObjects([phone, handset], true)[0]) { if (!calling && !busy && W.state === 'sit') startCall(); else if (!calling) say('지금은 바빠요! 📵', 1.2); return; }
   { const bi = BOOKS.findIndex(B => ray.intersectObject(B.g, true)[0]); if (bi >= 0) { pickBook(bi); return; } }
   for (const [g2, kind] of [[coolerG, 'cooler'], [vendG, 'vend'], [coffeeG, 'coffee'], [sodaG, 'soda']]) if (ray.intersectObject(g2, true)[0]) { errand(kind).then(ok => { if (!ok) say('지금은 못 가요! 😵', 1.2); }); return; }
   const hw = ray.intersectObject(W.root, true)[0];
   const h = ray.intersectObjects(pickables, false).find(h => walls[h.object.userData.wall].cut < .5);
-  if (hw && (!h || hw.distance < h.distance)) { if (!busy) say(['일하는 중이에요… 😤', '마감이 내일이라고요?!', '두루마리 언제 와요?', '엑셀이 또 멈췄어…'][Math.floor(Math.random() * 4)], 1.6); return; }
+  if (hw && (!h || hw.distance < h.distance)) { if (W.state === 'lie' || night.inBag) { say(['음냐… 5분만 더… 💤', 'zzz… 마감… 내일…', '(뒤척뒤척) 😪'][Math.floor(Math.random() * 3)], 1.6); return; } if (!busy) say(['일하는 중이에요… 😤', '마감이 내일이라고요?!', '두루마리 언제 와요?', '엑셀이 또 멈췄어…'][Math.floor(Math.random() * 4)], 1.6); return; }
   if (h) openWall(h.object.userData.wall); else if (wallOpen >= 0) closeWall();
 }
 addEventListener('keydown', e => {
@@ -1151,7 +1153,7 @@ const ONE = (() => {
 .wl.one::before{content:'🎯';margin-right:2px}
 @keyframes oneWl{50%{box-shadow:0 0 0 4px #fde047,0 0 28px 8px rgba(250,204,21,.9)!important}}
 .onev{position:fixed;inset:0;z-index:57;background:rgba(2,6,23,.62);display:flex;align-items:flex-end;justify-content:center;backdrop-filter:blur(3px)}
-.onev .c{width:min(520px,100%);max-height:86vh;overflow:auto;background:#0f172a;color:#e2e8f0;border-radius:22px 22px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom) + 18px);font:600 14px/1.45 ${FONT};box-shadow:0 -10px 40px rgba(0,0,0,.5)}
+.onev .c{width:min(520px,100%);max-height:86vh;max-height:86dvh;overflow:auto;background:#0f172a;color:#e2e8f0;border-radius:22px 22px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom) + 18px);font:600 14px/1.45 ${FONT};box-shadow:0 -10px 40px rgba(0,0,0,.5)}
 .onev h3{margin:0 0 2px;font-size:19px;color:#fde68a}.onev p{margin:0 0 14px;color:#94a3b8;font-size:12.5px}
 .onev .gs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
 .onev .gs button{border:0;border-radius:99px;padding:7px 11px;background:#1e293b;color:#e2e8f0;font:700 13px ${FONT};cursor:pointer}
@@ -1166,7 +1168,7 @@ const ONE = (() => {
 @media (min-width:700px) and (min-height:560px){.onev{align-items:center}.onev .c{border-radius:22px;padding-bottom:20px}}
 .onev button:focus-visible,.onev input:focus-visible,.tdo button:focus-visible,.tdo input:focus-visible{outline:2.5px solid #facc15;outline-offset:2px}
 .onev .clr1{display:block;margin:10px auto 0;border:0;background:none;color:#64748b;font:700 12.5px ${FONT};text-decoration:underline;cursor:pointer}
-body.ndim .wl{filter:brightness(.62) saturate(.8)}body.ndim #oneBar{opacity:.6}
+body.ndim .wl{filter:brightness(.62) saturate(.8)}body.ndim .bub{filter:brightness(.86)}body.ndim #oneBar{opacity:.6}
 .onev .bt .go{background:#facc15;color:#0b0f19}.onev .bt .go:disabled{opacity:.4}`;
   document.head.appendChild(st);
   const bar = document.createElement('button'); bar.id = 'oneBar'; $('.rm-bar').parentElement.appendChild(bar);
@@ -1252,7 +1254,7 @@ body.ndim .wl{filter:brightness(.62) saturate(.8)}body.ndim #oneBar{opacity:.6}
 })();
 function holoTick(dt, t) {
   for (const w of walls) { const h = holos[w.k]; if (!h) continue;
-    const want = cine.mode || w.cut > .5 || (wallOpen >= 0 && wallOpen !== w.k) || A.S.set.holo === 0 ? 0 : 1;
+    const want = (cine.mode || w.cut > .5 || (wallOpen >= 0 && wallOpen !== w.k) || A.S.set.holo === 0 ? 0 : 1) * (1 - .5 * night.dim);
     h.show = REDUCE ? want : lerp(h.show, want, 1 - Math.exp(-dt * 6)); h.root.visible = h.show > .02;
     if (h.root.visible) { h.root.position.y = H + .72 - w.cut * 3; h.tick(REDUCE ? 0 : t, REDUCE ? 0 : dt, h.show); } }
 }
@@ -3164,7 +3166,9 @@ async function dogLife() {
     } catch (e) { console.error(e); dog.path = null; dog.res = null; await wait(2); }
   }
 }
-function dogPet() { dog.wag = 2.2; dog.pet = 1.2; dog.bark = .22; woof(0, 1.1); sayD(['멍! 🐾', '(꼬리 프로펠러)', '헥헥 😛 쓰다듬어 줘서 고마워요!'][Math.floor(Math.random() * 3)], 1.6); A.haptic(10); }
+function dogPet() { if (dog.sleep) { dog.wag = .7; dog.pet = .8; sayD(['(쿨쿨…) 꼬리만 살랑 💤', '(잠결에 낑…) 💤', '음냐… 5분만… 💤'][Math.floor(Math.random() * 3)], 1.6); A.haptic(6); return; }
+  if (pomoEnd || nightPhase() === 'sleep') { dog.wag = 2; dog.pet = 1.2; sayD(['(조용히 꼬리 프로펠러) 🐾', '(소리 없이 헥헥) 😛'][Math.floor(Math.random() * 2)], 1.6); A.haptic(8); return; }
+  dog.wag = 2.2; dog.pet = 1.2; dog.bark = .22; woof(0, 1.1); sayD(['멍! 🐾', '(꼬리 프로펠러)', '헥헥 😛 쓰다듬어 줘서 고마워요!'][Math.floor(Math.random() * 3)], 1.6); A.haptic(10); }
 // movement + animation
 const _dv = new THREE.Vector3();
 let dogWout = false;
