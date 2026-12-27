@@ -628,7 +628,7 @@ function openGoal(gid){const g=G[gid];const k=kr(g),[st,cl]=status(g,k);const A=
  if(g.id==='jp')h+=`<div class="fl">시작 점수</div><button class="chip" data-setjpt>${S.set.jptBase}점 (변경)</button>`;
  h+=`<div class="fl">만다라트 행동 <em>최근 30일, 누르면 기록</em></div><div class="acts">${g.acts.map((a,i)=>`<button class="act ${c[i]?'on':''}" data-actlog="${g.id}:${i}"><b>${c[i]||'·'}</b>${esc(a)}</button>`).join('')}</div>`;
  h+=`<button class="big-btn" data-newlog="${g.id}">+ ${g.monthly?'이번 달 저축 기록':g.n+' 기록하기'}</button>`;
- h+=`<div class="fl">기록 ${A.length}개</div><div>`+(A.length?A.slice(0,80).map(l=>`<div class="hrow"><span class="d">${fmtS(l.d)}</span><span class="v">${esc(summ(g,l))}${l.a?.length||l.note?`<span>${esc([...(l.a||[]).map(i=>g.acts[i]),l.note].filter(Boolean).join(', '))}</span>`:''}</span><button class="ed" data-edit="${l.id}">수정</button></div>`).join(''):'<p class="muted" style="font-size:14px">아직 기록이 없어요. 첫 1%를 남겨 보세요.</p>')+`</div>`;
+ h+=`<div class="fl">기록 ${A.length}개${A.length>80?' <em>최근 80개</em>':''}</div><div>`+(A.length?A.slice(0,80).map(l=>`<div class="hrow"><span class="d">${fmtS(l.d)}</span><span class="v">${esc(summ(g,l))}${l.a?.length||l.note?`<span>${esc([...(l.a||[]).map(i=>g.acts[i]),l.note].filter(Boolean).join(', '))}</span>`:''}</span><button class="ed" data-edit="${l.id}">수정</button></div>`).join(''):'<p class="muted" style="font-size:14px">아직 기록이 없어요. 첫 1%를 남겨 보세요.</p>')+`</div>`;
  openSheet(h,g.c);$('#sheet').scrollTop=was?sc:0}
 function kpis(g,k){const A=logsOf(g.id),L=logsOf(g.id,Y0,Y1);switch(g.id){
  case 'swim':{const b=minF(A,'t25');return[['최고 25m',b<Infinity?fmtN(b)+'초':'-'],['올해 수영',L.length+'회'],['총 시간',fmtN(sumF(L,'min'))+'분']]}
@@ -691,7 +691,7 @@ function pomoCard(){const P=S.pomo||{},t=today(),wk=monday(t);const tot=Object.v
 function letterCard(){const L=S.letter||{};const t=today();const open=t>=Y1;
  if(L.sealed&&!open)return `<section class="card letter"><div class="ttl">💌 2027년 12월 31일의 나에게</div><button class="env" data-peek><span class="seal">🔒</span><span><b>봉인된 편지</b><br><span class="sub" style="font-size:13px">${fmtS(L.sealed)}에 봉인 · 개봉까지 D-${diffD(t,Y1)}</span></span></button></section>`;
  if(L.sealed&&open)return `<section class="card letter"><div class="ttl">💌 1년 전의 내가 보낸 편지</div><p style="font-size:15px;line-height:1.7;white-space:pre-wrap;margin:0">${esc(L.text)}</p><p class="sub" style="font-size:12.5px">${fmtD(L.sealed)}에 씀 · 그 뒤로 성장 지수 ${series().slice(-1)[0].v.toFixed(2)}배</p></section>`;
- return `<section class="card letter"><div class="ttl">💌 12월 31일의 나에게 <small>봉인하면 그날까지 못 열어요</small></div><textarea id="lt" rows="4" placeholder="1년 뒤의 나는 어떤 모습일까? 지금의 다짐, 걱정, 응원을 적어 두세요.">${esc(L.text||'')}</textarea><button class="chip" data-seal ${L.text?'':'disabled'} style="${L.text?'':'opacity:.5'}">🔒 편지 봉인하기</button></section>`}
+ return `<section class="card letter"><div class="ttl">💌 12월 31일의 나에게 <small>봉인하면 그날까지 못 열어요</small></div><textarea id="lt" rows="4" aria-label="12월 31일의 나에게 쓰는 편지" placeholder="1년 뒤의 나는 어떤 모습일까? 지금의 다짐, 걱정, 응원을 적어 두세요.">${esc(L.text||'')}</textarea><button class="chip" data-seal ${L.text?'':'disabled'} style="${L.text?'':'opacity:.5'}">🔒 편지 봉인하기</button></section>`}
 function curve(ser){const W=330,H=170,P=28;const n=Math.max(ser.length,30);const ideal=Math.pow(1.01,n-1),worst=Math.pow(0.99,n-1);
  const mx=Math.max(ideal,...ser.map(x=>x.v)),mn=Math.min(worst,...ser.map(x=>x.v));
  const X=i=>P+i/(n-1)*(W-P-10),Yv=v=>H-18-(v-mn)/(mx-mn)*(H-32);
@@ -735,9 +735,9 @@ document.addEventListener('click',e=>{
  if(d.close!=null){closeSheet();return}
  if(d.actlog){const[g,i]=d.actlog.split(':');if(TAB!=='ring')VIEW=today();openLog(g,null,+i);return}
  if(d.newlog){openLog(d.newlog);return}
- if(d.edit){openLog(S.logs.find(l=>l.id===d.edit).g,d.edit);return}
+ if(d.edit){const l=S.logs.find(l=>l.id===d.edit);if(!l){toast('이 기록은 이미 지워졌어요');return}openLog(l.g,d.edit);return}
  if(d.ms){const on=S.ms[d.ms];if(on)delete S.ms[d.ms];else{S.ms[d.ms]=today();celebrate(G[d.ms.split('.')[0]].c);toast('🏁 마일스톤 통과!')}save();openGoal(d.ms.split('.')[0]);render();return}
- if(d.seal!=null){const v=($('#lt')?.value||'').trim();if(!v)return;S.letter={text:v,sealed:today()};save();celebrate('#facc15');toast('💌 편지를 봉인했어요. 12월 31일에 열려요');render();return}
+ if(d.seal!=null){const v=($('#lt')?.value||'').trim();if(!v)return;if(!t._arm){t._arm=1;t.textContent='🔒 한 번 더 누르면 봉인 (12/31까지 못 열어요)';setTimeout(()=>{if(document.contains(t)){t._arm=0;t.textContent='🔒 편지 봉인하기'}},4000);return}S.letter={text:v,sealed:today()};save();celebrate('#facc15');toast('💌 편지를 봉인했어요. 12월 31일에 열려요');render();return}
  if(d.peek!=null){toast('🔒 12월 31일까지 봉인이에요. 그때의 나를 위해 참아 주세요');return}
  if(d.setmoney!=null){const back=SH?{...SH,a:new Set(SH.a)}:null;readForm();ask('월 저축 목표','한 달에 한 번 저축할 금액이에요. 공개 저장소가 아닌 이 휴대폰에만 저장돼요.',S.set.saveM,'만원',n=>{if(n>0){S.set.saveM=n;save();toast('월 '+fmtN(n)+'만원, 연 '+fmtN(n*12)+'만원 목표')}render();if(back){SH=back;SHK='log';if(!SH.id)SH.f.won=n;drawLog(true)}});return}
  if(d.setpull!=null){ask('풀업 시작점','지금 반동 없이 연속으로 할 수 있는 최대 개수.',S.set.pullBase,'개',n=>{if(n>=0){S.set.pullBase=Math.round(n);save()}render();openGoal('pull')});return}
@@ -758,7 +758,7 @@ document.addEventListener('click',e=>{
  if(d.save!=null){commitLog();return}
  if(d.del){const id=d.del;closeSheet();setTimeout(()=>delLog(id),300);return}
 });
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='askv'){e.preventDefault();document.querySelector('[data-askok]').click()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229&&SHK==='log'&&e.target.matches&&e.target.matches('#sheet input')){const b=document.querySelector('#sheet [data-save]');if(b){e.preventDefault();e.target.blur();b.click()}return}if(e.key==='Enter'&&e.target.id==='askv'){e.preventDefault();document.querySelector('[data-askok]').click()}});
 document.addEventListener('input',e=>{const t=e.target;
  if(t.id==='jn'){S.days[VIEW]=S.days[VIEW]||{};S.days[VIEW].note=t.value;save();return}
  if(t.id==='lt'){S.letter=S.letter||{};S.letter.text=t.value;save();const b=document.querySelector('[data-seal]');if(b){b.disabled=!t.value.trim();b.style.opacity=t.value.trim()?1:.5}return}

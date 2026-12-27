@@ -992,10 +992,12 @@ $('#sMic').onclick = () => {
   try { r.start(); recOn = true; micUI(); A.haptic(10); } catch (err) { fail('음성 입력을 시작하지 못했어요'); return; }
   setTimeout(() => { if (rec === r && recOn && !started) { try { r.abort(); } catch (e) { } fail('마이크가 켜지지 않았어요 · 키보드 받아쓰기로 해 볼게요'); } }, 3000);
 };
-function closeScroll(keep = true) { micStop(); if (keep !== false) { if (stext.value.trim()) localStorage.setItem('onepct.draft', stext.value); else localStorage.removeItem('onepct.draft'); } scrollEl.hidden = true; stext.blur(); if (scrRet && document.contains(scrRet) && scrRet !== document.body) try { scrRet.focus({ preventScroll: true }); } catch (e) { } scrRet = null; }
+let scrTodo = null;
+function closeScroll(keep = true) { if (keep !== false) scrTodo = null; micStop(); if (keep !== false) { if (stext.value.trim()) localStorage.setItem('onepct.draft', stext.value); else localStorage.removeItem('onepct.draft'); } scrollEl.hidden = true; stext.blur(); if (scrRet && document.contains(scrRet) && scrRet !== document.body) try { scrRet.focus({ preventScroll: true }); } catch (e) { } scrRet = null; }
 async function sendScroll() {
   micStop(); if (sSend.disabled || sendScroll.on) return; sendScroll.on = true; sSend.disabled = true; setTimeout(() => { sendScroll.on = false; }, 1500); const g = A.GOALS[selG], text = stext.value.trim(); stext.blur();
   const e = A.addNote(g.id, text); delivered.add(e.id); pending.add(e.id); drawBoard(selG);
+  if (scrTodo) { const td = (A.S.todo || []).find(y => y.id === scrTodo); scrTodo = null; if (td && !td.done && td.text.trim() === text) { td.done = Date.now(); A.save(); drawCap(); } }
   actx(); A.haptic(12);
   // roll up: paper collapses toward the top rod, bottom rod follows
   const h = paper.offsetHeight; paper.style.transform = 'scaleY(0)'; paper.style.opacity = '.4'; $('#rodB').style.transform = `translateY(${-h - 4}px)`;
@@ -2159,13 +2161,15 @@ function openTodoPad(cb) {
     <textarea aria-label="할 일, 한 줄에 하나씩" placeholder="한 줄에 하나씩 적어요&#10;예) 엄마한테 전화하기&#10;예) 우유 사기&#10;예) 언젠가 제주도 한 달 살기"></textarea>
     <div class="ft"><button class="ok">🧪 캡슐에 넣기</button></div>`);
   const ta = ov.querySelector('textarea'); setTimeout(() => ta.focus(), 380);
-  const finish = () => { let n = 0; const now = Date.now();
+  const finish = () => { if (finish.done) return; finish.done = 1; let n = 0; const now = Date.now();
     for (const line of ta.value.split('\n')) { const t = line.trim().replace(/^[-•*·]\s*/, '').slice(0, 200); if (t) todos().push({ id: tid(), text: t, done: 0, t: now + n++ }); }
     if (n) A.save(); closeTdo(ov, () => { drawCap(n > 0); if (n) A.toast(`🧪 ${n}개를 캡슐에 넣었어요 (오른쪽 아래)`); cb && cb(n); }); };
   ov.querySelector('.ok').onclick = finish; ov.querySelector('.x').onclick = finish;
+  ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); finish(); } });
 }
 const mdT = t => { if (!t || t < 1e11) return ''; const d = new Date(t); return isNaN(d) ? '' : `${d.getMonth() + 1}/${d.getDate()}`; };
 function openTodoList() {
+  if (openTodoList.on || $('.tdo')) return; openTodoList.on = true; setTimeout(() => { openTodoList.on = false; }, 700);
   tcap.classList.add('open'); sfx.pop();
   setTimeout(() => {
     tcap.classList.remove('open');
@@ -2184,8 +2188,9 @@ function openTodoList() {
       if (e.target.closest('.ck')) { x.done = x.done ? 0 : Date.now(); if (x.done) A.haptic && A.haptic(15); A.save(); draw(); }
       else if (e.target.closest('.dl')) { const keep = { ...x }; del([x.id]); A.save(); draw(); drawCap();
         A.toast('🗑 할 일을 지웠어요', () => { todos().push(keep); A.S.del = (A.S.del || []).filter(i => i !== keep.id); drawCap(); if (document.body.contains(ov)) draw(); }); }
-      else if (e.target.closest('.sc2')) { closeTdo(ov, () => { drawCap(); openScroll(); stext.value = x.text; canSend(); stext.focus(); }); } };
-    clr.onclick = () => { del(todos().filter(x => x.done).map(x => x.id)); A.save(); draw(); };
+      else if (e.target.closest('.sc2')) { closeTdo(ov, () => { drawCap(); openScroll(); stext.value = x.text; scrTodo = x.done ? null : x.id; canSend(); stext.focus(); }); } };
+    clr.onclick = () => { const gone = todos().filter(x => x.done).map(x => ({ ...x })); del(gone.map(x => x.id)); A.save(); draw();
+      A.toast(`✔ 끝낸 일 ${gone.length}개를 지웠어요`, () => { const ids = new Set(gone.map(x => x.id)); todos().push(...gone); A.S.del = (A.S.del || []).filter(i => !ids.has(i)); drawCap(); if (document.body.contains(ov)) draw(); }); };
     ov.querySelector('.add').onsubmit = e => { e.preventDefault(); const t = inp.value.trim().slice(0, 200); if (!t) return; todos().push({ id: tid(), text: t, done: 0, t: Date.now() }); inp.value = ''; A.save(); draw(); const nl = ul.lastElementChild && [...ul.children].filter(li => !li.classList.contains('done')).pop(); if (nl) nl.scrollIntoView({ block: 'nearest' }); };
     ov.querySelector('.x').onclick = () => closeTdo(ov, () => drawCap(true));
     draw();
