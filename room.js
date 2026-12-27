@@ -129,7 +129,7 @@ css.textContent = `
 .wlist .it small{display:block;margin-top:3px;font-size:12px;color:#6b7280}
 .wlist .row2{display:flex;gap:6px;align-items:stretch;margin-bottom:6px}.wlist .row2 .it{margin-bottom:0;flex:1;min-width:0}
 .wlist .del{flex:none;width:46px;border-radius:14px;background:#fff1f2;color:#be123c;font-size:18px}
-.wh .dl2{display:flex;gap:8px;margin-top:8px}.wh .dl2 button{flex:1;padding:10px;border-radius:12px;font:750 13px/1 ${FONT};background:#fff7ed;color:#9a3412;border:1px solid #fed7aa}
+.dl2{display:flex;justify-content:center;margin:18px 0 8px}.dl2 button{padding:10px 14px;border-radius:12px;font:700 12.5px/1 ${FONT};background:transparent;color:#b45309;border:0;text-decoration:underline;cursor:pointer}
 .wlist .none{padding:28px 0;text-align:center;color:#6b7280;font-size:14px;line-height:1.6}
 body.m3d .toast{bottom:calc(var(--sa-b) + 122px)}
 .glfail{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:rgba(5,7,15,.92);z-index:9;padding:30px;color:#fff}
@@ -925,7 +925,7 @@ addEventListener('keydown', e => {
   if (e.key === 'Escape') { const pv = $('.pomov'); if (pv) { closePomo(); return; } const td = $('.tdo .x'); if (td) { td.click(); return; } }
   if (!document.body.classList.contains('m3d') || document.body.classList.contains('holo') || ($('#sheet') && $('#sheet').classList.contains('on'))) return;
   if (!$('#scroll').hidden) { if (e.key === 'Escape') closeScroll(); else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) sendScroll(); else if (/^[1-8]$/.test(e.key) && e.altKey) pickGoal(+e.key - 1); return; }
-  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('.tdo,.pomov,.onev')) return;
   if (e.key === 'n' || e.key === 'N') { e.preventDefault(); openScroll(); }
   else if (e.key === 'p' || e.key === 'P') $('#bPomo').click();
   else if (e.key === 't' || e.key === 'T') { if (todos().length) openTodoList(); else panicScene(); }
@@ -986,7 +986,7 @@ $('#sMic').onclick = () => {
 };
 function closeScroll(keep = true) { micStop(); if (keep !== false) { if (stext.value.trim()) localStorage.setItem('onepct.draft', stext.value); else localStorage.removeItem('onepct.draft'); } scrollEl.hidden = true; stext.blur(); }
 async function sendScroll() {
-  micStop(); if (sSend.disabled) return; const g = A.GOALS[selG], text = stext.value.trim(); stext.blur();
+  micStop(); if (sSend.disabled || sendScroll.on) return; sendScroll.on = true; sSend.disabled = true; setTimeout(() => { sendScroll.on = false; }, 1500); const g = A.GOALS[selG], text = stext.value.trim(); stext.blur();
   const e = A.addNote(g.id, text); delivered.add(e.id); pending.add(e.id); drawBoard(selG);
   actx(); A.haptic(12);
   // roll up: paper collapses toward the top rod, bottom rod follows
@@ -1003,6 +1003,7 @@ async function sendScroll() {
 }
 document.getElementById('gpick').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) { pickGoal(+b.dataset.g); stext.focus(); } });
 stext.addEventListener('input', canSend);
+let draftT = 0; stext.addEventListener('input', () => { clearTimeout(draftT); draftT = setTimeout(() => { if (scrollEl.hidden || sendScroll.on) return; if (stext.value.trim()) localStorage.setItem('onepct.draft', stext.value); else localStorage.removeItem('onepct.draft'); }, 600); });
 sSend.onclick = sendScroll;
 $('#sLater').onclick = closeScroll;
 $('#sNum').onclick = () => { if (selG < 0) { A.toast('어느 벽인지 먼저 골라 주세요 👆'); const gp = $('#gpick'); gp.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }], { duration: 300 }); return; } const k = selG; closeScroll(); A.openLog(A.GOALS[k].id); };
@@ -1016,17 +1017,17 @@ function renderWall(k) {
   let h = `<div class="wh"><div class="t"><span class="e">${A.esc(g.e)}</span><div><b>${A.esc(g.n)} 벽</b><span>${A.esc(g.t)}</span></div><button class="x" data-wx aria-label="닫기">✕</button></div>
    <div class="k"><b>📝 ${L.length}장</b><span>붙어 있어요 · 이번 달 ${L.filter(l => l.d.startsWith(A.today().slice(0, 7))).length}장</span></div>
    <div class="btns"><button data-wsend>📜 이 벽에 두루마리 보내기</button><button data-wgoal>목표 상세</button></div>
-   ${L.length && wallTab === 'notes' ? `<div class="dl2"><button data-wdelall>🗑 이 벽 메모 전부 삭제</button></div>` : ''}
    <div class="wtabs" role="tablist"><button role="tab" data-wtab="notes" class="${wallTab === 'notes' ? 'on' : ''}" aria-selected="${wallTab === 'notes'}">📝 메모 ${L.length}</button><button role="tab" data-wtab="ideas" class="sp ${wallTab === 'ideas' ? 'on' : ''}" aria-selected="${wallTab === 'ideas'}">✨ 목표 너머</button></div></div><div class="wlist">`;
   if (wallTab === 'ideas') { wallp.innerHTML = h + ideasHTML(g) + '</div>'; return; }
   if (!L.length) h += `<div class="none">아직 이 벽은 비어 있어요.<br>첫 두루마리를 보내면 직원이 붙여 줄 거예요.</div>`;
   let day = '';
   for (const l of L) {
     if (l.d !== day) { day = l.d; const [y, m, d] = l.d.split('-').map(Number); h += `<h4>${m}월 ${d}일 (${DOW[new Date(y, m - 1, d).getDay()]})</h4>`; }
-    const tm = l.t ? new Date(l.t) : null, tt = tm ? String(tm.getHours()).padStart(2, '0') + ':' + String(tm.getMinutes()).padStart(2, '0') : '·';
+    const tm = l.t ? new Date(l.t) : null, tt = tm ? String(tm.getHours()).padStart(2, '0') + ':' + String(tm.getMinutes()).padStart(2, '0') : '';
     const sm = A.summ(g, l), note = l.note && l.note.trim();
     h += `<div class="row2"><button class="it" data-lid="${l.id}"><time>${tt}</time><div><p>${A.esc(note || sm)}${l.d === A.today() ? '<em class="new">오늘</em>' : ''}</p>${note && sm !== '완료' ? `<small>${A.esc(sm)}</small>` : ''}${pending.has(l.id) ? '<small>📨 배달 중…</small>' : ''}</div></button><button class="del" data-dlid="${l.id}" aria-label="이 메모 삭제">🗑</button></div>`;
   }
+  if (L.length) h += `<div class="dl2"><button data-wdelall>🗑 이 벽 메모 전부 삭제</button></div>`;
   wallp.innerHTML = h + '</div>';
 }
 // ---- ✨ 목표 너머: the goal's character + how it can grow past the finish line ----
@@ -1172,7 +1173,7 @@ const ONE = (() => {
     document.querySelectorAll('.wl').forEach(b => b.classList.toggle('one', !!o && !o.done && +b.dataset.wall === k));
   }
   function open() {
-    if (document.querySelector('.onev')) return;
+    if (document.querySelector('.onev')) return; closeWall(true); $('#menu').hidden = true;
     const o = cur(); let gk = o ? kOf(o) : -1, act = o ? o.t : '';
     const ov = document.createElement('div'); ov.className = 'onev'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', '오늘의 한 가지');
     ov.innerHTML = `<div class="c"><h3>🎯 오늘, 딱 한 가지만 한다면?</h3><p>다른 건 다 못 해도 이것 하나만은 해낸다. 그 벽이 하루 종일 빛나고, 그 목표로 두루마리를 보내면 완료돼요.</p>
@@ -1226,10 +1227,11 @@ const ONE = (() => {
     const tc = document.querySelector('.tcap'), mw = tc && !tc.hidden ? 'calc(100% - 180px)' : 'calc(100% - 40px)'; if (bar.style.maxWidth !== mw) bar.style.maxWidth = mw;
   }
   // morning ask: once a day, when nothing else is on screen
+  let askT = 0;
   function ask() {
-    if (cur() || localStorage.getItem('onepct.oneAsk') === A.today()) return;
-    const busyUI = !scrollEl.hidden || wallOpen >= 0 || introOn || cine.mode || document.querySelector('.ov,#onb,[class*=chooser],.pomov,.onev');
-    if (busyUI) { setTimeout(ask, 4000); return; }
+    clearTimeout(askT); if (cur() || localStorage.getItem('onepct.oneAsk') === A.today() || new Date().getHours() < 5) return;
+    const busyUI = !scrollEl.hidden || wallOpen >= 0 || introOn || cine.mode || document.hidden || document.body.classList.contains('holo') || ($('#sheet') && $('#sheet').classList.contains('on')) || document.querySelector('.ov,#onb,[class*=chooser],.pomov,.onev,.tdo');
+    if (busyUI) { askT = setTimeout(ask, 4000); return; }
     localStorage.setItem('onepct.oneAsk', A.today()); open();
   }
   setTimeout(ask, 4500);
@@ -1943,7 +1945,7 @@ let pomoEnd = +localStorage.getItem('onepct.pomo') || 0, pomoHalf = pomoEnd > 0 
 .pomov.out{animation:pwOut .3s forwards}@keyframes pwOut{to{transform:translate(30vw,40vh) scale(.08);opacity:0}}
 .pomov svg{width:min(90vw,66vh);height:auto;filter:drop-shadow(0 22px 40px rgba(0,0,0,.55))}
 .pomov .pt{color:#fff;font:900 clamp(44px,13vw,64px)/1 ${FONT};font-variant-numeric:tabular-nums;letter-spacing:-.02em;margin-top:-6px;text-shadow:0 4px 18px rgba(0,0,0,.4)}
-.pomov .pl{color:#fff;font:850 16px/1.3 ${FONT};text-align:center;opacity:.92;max-width:100%;box-sizing:border-box;padding:0 18px;word-break:keep-all}
+.pomov .pcap{color:#fff;font:850 16px/1.3 ${FONT};text-align:center;opacity:.92;max-width:100%;box-sizing:border-box;padding:0 18px;word-break:keep-all}
 .pomov .pb{display:flex;gap:10px;width:min(90vw,420px)}.pomov .pb button{flex:1;height:52px;border-radius:16px;font:850 15px/1 ${FONT}}
 .pomov .mini{background:rgba(255,255,255,.14);color:#fff;border:1.5px solid rgba(255,255,255,.35)}.pomov .stop{background:#fff;color:#b91c1c}
 .pomov.done .stop{background:#22c55e;color:#fff}`; document.head.appendChild(st); }
@@ -1989,7 +1991,7 @@ function openPomo(start) {
   if (start) { pomoEnd = Date.now() + POMO_MS; pomoHalf = false; localStorage.setItem('onepct.pomo', pomoEnd); pomoDraw(); A.haptic(15); if (alarmOn()) beep(880, .12, .05, 'sine'), beep(1320, .16, .05, 'sine', .14); }
   if ($('.pomov')) return;
   const ov = document.createElement('div'); ov.className = 'pomov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', '5분 뽀모도로');
-  ov.innerHTML = `${swSVG()}<div class="pt" id="swT">5:00</div><div class="pl">🍅 5분만 집중! 딱 이것만 해 봐요 · 오늘 ${((A.S.pomo || {})[A.today()] || 0) + 1}번째</div><div class="pb"><button class="mini">작게 보기</button><button class="stop">그만하기</button></div>`;
+  ov.innerHTML = `${swSVG()}<div class="pt" id="swT">5:00</div><div class="pcap">${(() => { const o = ONE.cur(); return o && !o.done ? `🎯 ${A.esc(o.t)}<br>` : ''; })()}🍅 5분만 집중! 딱 이것만 해 봐요 · 오늘 ${((A.S.pomo || {})[A.today()] || 0) + 1}번째</div><div class="pb"><button class="mini">작게 보기</button><button class="stop">그만하기</button></div>`;
   if (window.__pomoOrigin) { ov.style.transformOrigin = window.__pomoOrigin.map(n => n.toFixed(1) + '%').join(' '); window.__pomoOrigin = null; }
   document.body.appendChild(ov);
   ov.querySelector('.mini').onclick = () => closePomo();
@@ -2028,7 +2030,7 @@ function pomoDone() {
   const d = A.today(); A.S.pomo = A.S.pomo || {}; const n = A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save();
   if (alarmOn()) [0, .18, .36, .6].forEach((t, i) => beep([1047, 1319, 1568, 2093][i], .2, .05, 'sine', t));
   A.toast(`🍅 5분 완료! 오늘 ${n}번째 뽀모도로 🎉`); A.haptic(30);
-  const ov = $('.pomov'); if (ov) { ov.classList.add('done'); ov.querySelector('#swT').textContent = '완료!'; ov.querySelector('#swH').setAttribute('transform', 'rotate(360 100 128)'); ov.querySelector('.pl').textContent = `🎉 해냈어요! 오늘 ${n}번째 뽀모도로`; const pb = ov.querySelector('.pb'); pb.innerHTML = '<button class="mini again">🔁 5분 더</button><button class="mini log">📜 한 일 기록</button><button class="stop">닫기</button>';
+  const ov = $('.pomov'); if (ov) { ov.classList.add('done'); ov.querySelector('#swT').textContent = '완료!'; ov.querySelector('#swH').setAttribute('transform', 'rotate(360 100 128)'); ov.querySelector('.pcap').textContent = `🎉 해냈어요! 오늘 ${n}번째 뽀모도로`; const pb = ov.querySelector('.pb'); pb.innerHTML = '<button class="mini again">🔁 5분 더</button><button class="mini log">📜 한 일 기록</button><button class="stop">닫기</button>';
     pb.querySelector('.again').onclick = () => { ov.remove(); openPomo(true); }; pb.querySelector('.log').onclick = () => { closePomo(); setTimeout(() => openScroll(), 300); }; pb.querySelector('.stop').onclick = () => closePomo(); }
   hud(); setTimeout(crateRun, 2500);
   if (calm()) { say(n === 1 ? '5분 완료!! 시작이 반이에요 🎉' : `벌써 ${n}번째! 오늘 집중력 미쳤다 🔥`, 2.6);
