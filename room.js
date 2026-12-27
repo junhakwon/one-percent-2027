@@ -78,6 +78,9 @@ css.textContent = `
 .paper textarea:focus{border-color:#c89b4a;background:#fff}
 .sacts{display:flex;gap:8px;margin-top:10px;align-items:center}
 .sacts .later{padding:12px 14px;border-radius:12px;color:#8a6a3c;font:700 14px/1 ${FONT}}
+.sacts button{white-space:nowrap}
+@media (max-width:380px){#wallp .btns button{font-size:13px;white-space:nowrap;padding-left:8px;padding-right:8px}}
+@media (max-width:380px){.sacts{gap:5px}.sacts .later{padding:10px 8px;font-size:13px}.sacts .num{font-size:11.5px}}
 .sacts .num{font-size:12.5px;color:#8a6a3c;font-weight:650;text-decoration:underline;padding:6px 2px}
 .sacts .send{margin-left:auto;padding:13px 18px;border-radius:13px;background:#5a3d12;color:#fff7df;font:800 15px/1 ${FONT}}
 .sacts .send:disabled{opacity:.35}
@@ -157,7 +160,7 @@ root.innerHTML = `
  <button data-m="book0">📚 가운데 책 표지 바꾸기</button>
  <button data-m="book1">📚 왼쪽 책 표지 바꾸기</button>
  <button data-m="book2">📚 오른쪽 책 표지 바꾸기</button>
- <button data-m="calls" id="mCalls"></button><button data-m="alarm" id="mAlarm"></button><button data-m="2d">▦ 2D 모드</button></div>
+ <button data-m="calls" id="mCalls"></button><button data-m="alarm" id="mAlarm"></button><button data-m="holo" id="mHolo"></button><button data-m="dog" id="mDog"></button><button data-m="2d">▦ 2D 모드</button></div>
 <div class="rm-scroll" id="scroll" hidden><div class="scr" id="scr"><div class="rod" id="rodT"></div>
  <div class="paper" id="paper"><h3>오늘의 두루마리</h3><p class="sd" id="sDate"></p>
   <div class="gpick" id="gpick">${A.GOALS.map((g, k) => `<button data-g="${k}" style="--gc:${g.c}" aria-pressed="false"><span>${g.e}</span>${g.n}</button>`).join('')}</div>
@@ -938,7 +941,7 @@ let selG = -1;
 function pickGoal(k) { selG = k; document.querySelectorAll('#gpick button').forEach(b => { const on = +b.dataset.g === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); canSend(); A.haptic(5); }
 function canSend() { sSend.disabled = !(selG >= 0 && stext.value.trim()); const c = $('#sCnt'); if (c) c.textContent = stext.value.length ? `${stext.value.length}/500` : ''; }
 function openScroll(k) {
-  if (!scrollEl.hidden) return; closeWall(true); $('#menu').hidden = true;
+  if (!scrollEl.hidden) return; document.querySelector('.onev')?.remove(); closeWall(true); $('#menu').hidden = true;
   scrollEl.classList.remove('go'); scr.style.transition = 'none'; scr.style.transform = ''; scr.style.opacity = ''; paper.style.transform = ''; paper.style.opacity = ''; $('#rodB').style.transform = '';
   void scr.offsetWidth; scr.style.transition = '';
   $('#sDate').textContent = A.fmtD(A.today()) + ' · 어떤 벽에 붙일까요?';
@@ -1111,7 +1114,7 @@ const word = (() => {
     // top-centre of the view, sized to fit between the date (left) and the growth index (right)
     const d = 4, th = Math.tan(camera.fov * Math.PI / 360), vh = th * d, vw = vh * camera.aspect;
     const wWorld = vw * 2 * .46, sc = Math.min(vh * .22, wWorld / (aspect * (tw / W)));
-    grpW.position.set(0, vh * .74, -d); inner.scale.setScalar(sc);
+    grpW.position.set(0, vh * .74, -d); inner.scale.setScalar(sc * (innerHeight < 720 ? .8 : 1));
     // slow levitation: bob, sway, a little tilt — clearly 3D as the extrusion layers shift
     const T = REDUCE ? 0 : t;
     inner.position.y = Math.sin(T * .9) * .06 * sc; inner.rotation.set(Math.sin(T * .55) * .12, Math.sin(T * .37) * .42, Math.sin(T * .7) * .03);
@@ -1160,7 +1163,7 @@ const ONE = (() => {
   function open() {
     if (document.querySelector('.onev')) return;
     const o = cur(); let gk = o ? kOf(o) : -1, act = o ? o.t : '';
-    const ov = document.createElement('div'); ov.className = 'onev'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', '오늘의 한 가지');
+    const ov = document.createElement('div'); ov.className = 'onev'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', '오늘의 한 가지');
     ov.innerHTML = `<div class="c"><h3>🎯 오늘, 딱 한 가지만 한다면?</h3><p>다른 건 다 못 해도 이것 하나만은 해낸다. 그 벽이 하루 종일 빛나고, 그 목표로 두루마리를 보내면 완료돼요.</p>
       <div class="gs">${A.GOALS.map((g, k) => `<button data-k="${k}" style="--gc:${g.c}">${g.e} ${A.esc(g.n)}</button>`).join('')}</div><div class="as"></div>
       <input id="oneIn" maxlength="60" placeholder="직접 적기 (예: 영어 원서 10쪽)"><button class="send">📜 두루마리로 보내기</button><div class="bt"><button class="later">${o ? '닫기' : '나중에'}</button><button class="go">정하기</button></div></div>`;
@@ -1174,7 +1177,9 @@ const ONE = (() => {
     inp.oninput = () => { if (inp.value.trim()) { act = ''; ov.querySelectorAll('.as button').forEach(b => b.classList.remove('on')); } go.disabled = sendB.disabled = gk < 0 || !(inp.value.trim() || act); };
     if (o && !(A.GOALS[gk] && (A.GOALS[gk].acts || []).includes(act))) { inp.value = act; act = ''; }
     sync();
-    const close = () => ov.remove();
+    const onKey = e => { if (e.key === 'Escape') close(); }; addEventListener('keydown', onKey);
+    const close = () => { ov.remove(); removeEventListener('keydown', onKey); };
+    setTimeout(() => ov.querySelector('.gs button.on, .gs button')?.focus(), 50);
     ov.onclick = e => { if (e.target === ov) close(); };
     ov.querySelector('.later').onclick = close;
     // send it straight away: it becomes today's one thing (if none yet) and the scroll opens on that wall with the text filled in
@@ -1205,6 +1210,7 @@ const ONE = (() => {
       if (nextG <= 0) { glance = 1.8; nextG = 18 + Math.random() * 20; }
       if (nagT <= 0) { nagT = 150 + Math.random() * 120; say([`"${o.t}"… 오늘 이건 꼭 한다 🎯`, `저 벽 보여? 오늘의 한 가지 🎯`, `하나만 하자, 하나만. ${A.GOALS[k].e}`][Math.floor(Math.random() * 3)], 2.6); glance = 2.6; } }
     ONE.look = glance > 0 && k >= 0 ? k : -1;
+    const tc = document.querySelector('.tcap'), mw = tc && !tc.hidden ? 'calc(100% - 180px)' : 'calc(100% - 40px)'; if (bar.style.maxWidth !== mw) bar.style.maxWidth = mw;
   }
   // morning ask: once a day, when nothing else is on screen
   setTimeout(function ask() {
@@ -1233,11 +1239,13 @@ $('#bFF').onclick = () => { SPEED = SPEED > 1 ? 1 : 3.5; $('#bFF').textContent =
 $('#hIdx').onclick = () => A.openHolo('capsule');
 $('#hTheme').onclick = () => A.toast(`${THEME[0]} · 매달 사무실이 새 테마로 바뀌어요 🗓️`);
 const menu = $('#menu');
-function drawMenu() { $('#mCalls').textContent = A.S.set.calls === 0 ? '📞 전화 다시 받기' : '📵 걸려 오는 전화 끄기'; $('#mAlarm').textContent = alarmOn() ? '🔕 알람 소리 끄기' : '🔔 알람 소리 켜기'; $('#mCloud').textContent = window.CLOUD && window.CLOUD.label ? window.CLOUD.label() : '☁️ 클라우드 동기화'; }
+function drawMenu() { $('#mHolo').textContent = A.S.set.holo === 0 ? '✨ 홀로그램 다시 켜기' : '✨ 홀로그램 끄기'; $('#mDog').textContent = A.S.set.dog === 0 ? '🐕 강아지 데려오기' : '🐕 강아지 잠깐 집에 보내기'; $('#mCalls').textContent = A.S.set.calls === 0 ? '📞 전화 다시 받기' : '📵 걸려 오는 전화 끄기'; $('#mAlarm').textContent = alarmOn() ? '🔕 알람 소리 끄기' : '🔔 알람 소리 켜기'; $('#mCloud').textContent = window.CLOUD && window.CLOUD.label ? window.CLOUD.label() : '☁️ 클라우드 동기화'; }
 addEventListener('onepct:cloud', () => { if (!menu.hidden) drawMenu(); });
 $('#bMenu').onclick = () => { drawMenu(); menu.hidden = !menu.hidden; };
 addEventListener('pointerdown', e => { if (!menu.hidden && !e.target.closest('#menu,#bMenu')) menu.hidden = true; }, true);
 menu.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; const m = b.dataset.m; menu.hidden = true;
+  if (m === 'holo') { A.S.set.holo = A.S.set.holo === 0 ? 1 : 0; A.save(); A.toast(A.S.set.holo === 0 ? '✨ 홀로그램을 껐어요' : '✨ 홀로그램이 다시 떠요'); }
+  if (m === 'dog') { A.S.set.dog = A.S.set.dog === 0 ? 1 : 0; A.save(); A.toast(A.S.set.dog === 0 ? '🐕 강아지는 집에서 쉬어요' : '🐕 강아지가 출근했어요! 멍!'); if (A.S.set.dog !== 0) { dog.x = BED[0]; dog.z = BED[1]; } }
   if (m === 'calls') { A.S.set.calls = A.S.set.calls === 0 ? 1 : 0; A.save(); A.toast(A.S.set.calls === 0 ? '📵 이제 전화가 걸려 오지 않아요' : '📞 다시 전화를 받아요'); }
   else if (m === 'alarm') { A.S.set.alarm = alarmOn() ? 0 : 1; A.save(); A.toast(alarmOn() ? '🔔 알람 소리 켬' : '🔕 알람 소리 끔'); if (alarmOn()) sfx.pop(); }
   else if (m === 'cloud') { if (window.CLOUD && window.CLOUD.toggle) window.CLOUD.toggle(); else A.toast('잠시 후 다시 눌러 주세요'); }
@@ -1254,9 +1262,12 @@ addEventListener('onepct:logged', e => { const gid = e.detail && e.detail.g; con
 
 /* ---------- labels + bubbles projection ---------- */
 function proj(v) { tmp2.copy(v).project(camera); if (tmp2.z > 1) return null; return [(tmp2.x * .5 + .5) * innerWidth, (-tmp2.y * .5 + .5) * innerHeight]; }
+let HUDR = [], hudN = 0;
+function hudRects() { if (hudN-- > 0) return HUDR; hudN = 30; HUDR = ['.rm-top .l', '#hIdx'].map(s => document.querySelector(s)).filter(Boolean).map(e => e.getBoundingClientRect()); return HUDR; }
 function placeEl(el, q, op, dy = 0) { if (!q || op <= 0) { el.style.opacity = 0; el.style.pointerEvents = 'none'; return; }
   const hw = (el.offsetWidth || 0) / 2 + 6, x = hw * 2 < innerWidth ? clamp(q[0], hw, innerWidth - hw) : innerWidth / 2, y = Math.max((el.offsetHeight || 0) + 4, q[1] + dy);
-  const tf = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; el.style.setProperty('--tf', tf); el.style.transform = tf; el.style.opacity = op; el.style.pointerEvents = el.classList.contains('wl') ? 'auto' : 'none'; }
+  if (el.classList.contains('wl')) { const h = el.offsetHeight || 0; for (const r of hudRects()) if (x + hw - 6 > r.left && x - hw + 6 < r.right && y - h < r.bottom + 4 && y > r.top) { op = Math.min(op, .12); break; } }
+  const tf = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; el.style.setProperty('--tf', tf); el.style.transform = tf; el.style.opacity = op; el.style.pointerEvents = el.classList.contains('wl') && op > .3 ? 'auto' : 'none'; }
 
 /* ---------- context loss + resize ---------- */
 let lost = false;
@@ -3096,7 +3107,7 @@ async function dogBark() { dog.pose = 'bark'; const n = 2 + Math.floor(Math.rand
 async function dogLife() {
   for (;;) {
     try {
-      if (dog.hold) { await wait(.5); continue; }
+      if (dog.hold || A.S.set.dog === 0) { await wait(.5); continue; }
       if (dogStop()) { await dogBed(20, 30); continue; }
       if (dogDine().length && Math.random() < .9) { await dogBeg(); await wait(1); continue; }
       const r = Math.random();
@@ -3114,7 +3125,7 @@ function dogPet() { dog.wag = 2.2; dog.pet = 1.2; dog.bark = .22; woof(0, 1.1); 
 // movement + animation
 const _dv = new THREE.Vector3();
 function dogTick(dt, t) {
-  const D = dog;
+  const D = dog; D.root.visible = A.S.set.dog !== 0; if (!D.root.visible) { bDog.style.opacity = 0; return; }
   // follow the path; hold (then replan) if a person is in the way, never step into furniture
   if (D.path && D.path.length) {
     const [tx, tz] = D.path[0], dx = tx - D.x, dz = tz - D.z, d = Math.hypot(dx, dz), sp = (D.run ? 3.0 : 1.05) * SPEED;
@@ -3170,7 +3181,7 @@ function dogTick(dt, t) {
   D.tail.forEach((g, i) => { g.rotation.y = Math.sin(t * wagF - i * .6) * wagA * (i ? .6 : 1) + C.tailY * (i ? .55 : 1); g.rotation.x = i ? .22 : C.tailUp; });
   if (D.pet > 0) D.pet -= dt; if (D.wag > 1) D.wag = Math.max(1, D.wag - dt * .25);
   // bubble
-  if (D.sayT > 0) { D.sayT -= dt * SPEED; D.head.getWorldPosition(_dv); _dv.y += .45; placeEl(bDog, proj(_dv), Math.min(1, D.sayT * 3)); } else bDog.style.opacity = 0;
+  if (D.sayT > 0) { D.sayT -= dt * SPEED; D.head.getWorldPosition(_dv); _dv.y += .45; const q = proj(_dv); let dy = 0; if (q && bubW && sayT > 0 && Math.abs(q[0] - bubW[0]) < (bWork.offsetWidth + bDog.offsetWidth) / 2 + 8 && Math.abs(q[1] - bubW[1]) < bWork.offsetHeight + 8) dy = (q[1] <= bubW[1] ? -1 : 1) * (bWork.offsetHeight + 10) - (q[1] - bubW[1]); placeEl(bDog, q, Math.min(1, D.sayT * 3), dy); } else bDog.style.opacity = 0;
 }
 setTimeout(() => dogLife(), 6000);
 async function internErrand(kind) {
