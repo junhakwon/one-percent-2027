@@ -139,7 +139,7 @@ document.head.appendChild(css);
 const root = $('#orbit');
 root.innerHTML = `
 <canvas id="gl" aria-label="8개의 목표 벽이 있는 팔각형 사무실"></canvas>
-<div id="rlabels">${A.GOALS.map((g, k) => `<button class="wl" data-wall="${k}" style="--gc:${g.c}" aria-label="${g.n} 벽 열기"><span>${g.e}</span>${g.n}<b>0</b></button>`).join('')}
+<div id="rlabels">${A.GOALS.map((g, k) => `<button class="wl" data-wall="${k}" style="--gc:${g.c}" aria-label="${A.esc(g.n)} 벽 열기"><span>${A.esc(g.e)}</span>${A.esc(g.n)}<b>0</b></button>`).join('')}
  <div class="bub" id="bWork"></div><div class="bub alarm" id="bAlarm">🔔 띠링!</div><div class="bub phone" id="bPhone"></div></div>
 <div class="rm-top"><div class="l"><b id="hDate"></b><span id="hDay"></span><em id="hTheme"></em></div>
  <button class="r" id="hIdx" aria-label="성장 지수 · 타임캡슐 열기"><span class="k">성장 지수</span><b id="hIdxV">1.00×</b><span id="hToday"></span></button></div>
@@ -163,7 +163,7 @@ root.innerHTML = `
  <button data-m="calls" id="mCalls"></button><button data-m="alarm" id="mAlarm"></button><button data-m="holo" id="mHolo"></button><button data-m="dog" id="mDog"></button><button data-m="2d">▦ 2D 모드</button></div>
 <div class="rm-scroll" id="scroll" hidden><div class="scr" id="scr"><div class="rod" id="rodT"></div>
  <div class="paper" id="paper"><h3>오늘의 두루마리</h3><p class="sd" id="sDate"></p>
-  <div class="gpick" id="gpick">${A.GOALS.map((g, k) => `<button data-g="${k}" style="--gc:${g.c}" aria-pressed="false"><span>${g.e}</span>${g.n}</button>`).join('')}</div>
+  <div class="gpick" id="gpick">${A.GOALS.map((g, k) => `<button data-g="${k}" style="--gc:${g.c}" aria-pressed="false"><span>${A.esc(g.e)}</span>${A.esc(g.n)}</button>`).join('')}</div>
   <textarea id="stext" maxlength="500" placeholder="무엇을 했나요? 목표에 한 걸음 다가간 일을 적어요&#10;예) 아침 5km 달림, 생각보다 덜 힘들었음"></textarea>
   <span class="cnt" id="sCnt"></span><div class="sacts"><button class="later" id="sLater">나중에</button><button class="num" id="sNum">숫자로 기록</button><button class="mic" id="sMic" aria-label="말로 적기" aria-pressed="false">🎤</button><button class="send" id="sSend" disabled>📨 보내기</button></div></div>
  <div class="rod" id="rodB"></div></div></div>
@@ -1013,7 +1013,7 @@ const wallp = $('#wallp');
 function renderWall(k) {
   const g = A.GOALS[k], L = A.logsOf(g.id).slice().sort((a, b) => (a.d > b.d ? -1 : a.d < b.d ? 1 : (b.t || 0) - (a.t || 0))), k_ = A.kr(g), [st, cl] = A.status(g, k_);
   wallp.style.setProperty('--gc', g.c);
-  let h = `<div class="wh"><div class="t"><span class="e">${g.e}</span><div><b>${g.n} 벽</b><span>${A.esc(g.t)}</span></div><button class="x" data-wx aria-label="닫기">✕</button></div>
+  let h = `<div class="wh"><div class="t"><span class="e">${A.esc(g.e)}</span><div><b>${A.esc(g.n)} 벽</b><span>${A.esc(g.t)}</span></div><button class="x" data-wx aria-label="닫기">✕</button></div>
    <div class="k"><b>📝 ${L.length}장</b><span>붙어 있어요 · 이번 달 ${L.filter(l => l.d.startsWith(A.today().slice(0, 7))).length}장</span></div>
    <div class="btns"><button data-wsend>📜 이 벽에 두루마리 보내기</button><button data-wgoal>목표 상세</button></div>
    ${L.length && wallTab === 'notes' ? `<div class="dl2"><button data-wdelall>🗑 이 벽 메모 전부 삭제</button></div>` : ''}
@@ -1142,6 +1142,7 @@ const ONE = (() => {
 .onev .gs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
 .onev .gs button{border:0;border-radius:99px;padding:7px 11px;background:#1e293b;color:#e2e8f0;font:700 13px ${FONT};cursor:pointer}
 .onev .gs button.on{background:var(--gc);color:#0b0f19}
+.onev .gs .tk{font-style:normal;color:#4ade80;font-weight:900}.onev .gs button.on .tk{color:#14532d}
 .onev .as{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
 .onev .as button{text-align:left;border:0;border-radius:12px;padding:10px 12px;background:#1e293b;color:#e2e8f0;font:600 13.5px ${FONT};cursor:pointer}
 .onev .as button.on{background:#facc15;color:#0b0f19}
@@ -1167,7 +1168,7 @@ const ONE = (() => {
     const o = cur(); let gk = o ? kOf(o) : -1, act = o ? o.t : '';
     const ov = document.createElement('div'); ov.className = 'onev'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', '오늘의 한 가지');
     ov.innerHTML = `<div class="c"><h3>🎯 오늘, 딱 한 가지만 한다면?</h3><p>다른 건 다 못 해도 이것 하나만은 해낸다. 그 벽이 하루 종일 빛나고, 그 목표로 두루마리를 보내면 완료돼요.</p>
-      <div class="gs">${A.GOALS.map((g, k) => `<button data-k="${k}" style="--gc:${g.c}">${g.e} ${A.esc(g.n)}</button>`).join('')}</div><div class="as"></div>
+      <div class="gs">${A.GOALS.map((g, k) => `<button data-k="${k}" style="--gc:${g.c}">${A.esc(g.e)} ${A.esc(g.n)}${(A.S.logs || []).some(l => l.g === g.id && l.d === A.today()) ? ' <i class="tk" title="오늘 이미 기록했어요">✓</i>' : ''}</button>`).join('')}</div><div class="as"></div>
       <input id="oneIn" maxlength="60" placeholder="직접 적기 (예: 영어 원서 10쪽)"><button class="send">📜 두루마리로 보내기</button><div class="bt"><button class="later">${o ? '닫기' : '나중에'}</button><button class="go">정하기</button></div></div>`;
     document.body.appendChild(ov);
     const inp = ov.querySelector('#oneIn'), go = ov.querySelector('.go'), sendB = ov.querySelector('.send');
@@ -1265,7 +1266,7 @@ addEventListener('onepct:logged', e => { const gid = e.detail && e.detail.g; con
 /* ---------- labels + bubbles projection ---------- */
 function proj(v) { tmp2.copy(v).project(camera); if (tmp2.z > 1) return null; return [(tmp2.x * .5 + .5) * innerWidth, (-tmp2.y * .5 + .5) * innerHeight]; }
 let HUDR = [], hudN = 0;
-function hudRects() { if (hudN-- > 0) return HUDR; hudN = 30; HUDR = ['.rm-top .l', '#hIdx'].map(s => document.querySelector(s)).filter(Boolean).map(e => e.getBoundingClientRect()); return HUDR; }
+function hudRects() { const now = performance.now(); if (now - hudN < 400) return HUDR; hudN = now; HUDR = ['.rm-top .l', '#hIdx'].map(s => document.querySelector(s)).filter(Boolean).map(e => e.getBoundingClientRect()); return HUDR; }
 function placeEl(el, q, op, dy = 0) { if (!q || op <= 0) { el.style.opacity = 0; el.style.pointerEvents = 'none'; return; }
   const hw = (el.offsetWidth || 0) / 2 + 6, x = hw * 2 < innerWidth ? clamp(q[0], hw, innerWidth - hw) : innerWidth / 2; let y = Math.max((el.offsetHeight || 0) + 4, q[1] + dy);
   if (el.classList.contains('bub')) { const h = el.offsetHeight || 0; for (const r of hudRects()) if (x + hw - 6 > r.left && x - hw + 6 < r.right && y - h < r.bottom + 4) y = r.bottom + h + 6; }
@@ -1978,7 +1979,7 @@ function openPomo(start) {
   if (window.__pomoOrigin) { ov.style.transformOrigin = window.__pomoOrigin.map(n => n.toFixed(1) + '%').join(' '); window.__pomoOrigin = null; }
   document.body.appendChild(ov);
   ov.querySelector('.mini').onclick = () => closePomo();
-  ov.querySelector('.stop').onclick = () => { if (ov.classList.contains('done')) return closePomo(); if (!confirm('뽀모도로를 멈출까요?')) return; pomoEnd = 0; localStorage.removeItem('onepct.pomo'); pomoDraw(); closePomo(); if (calm()) say('괜찮아요, 다음에 다시 해요 🙂', 1.6); };
+  ov.querySelector('.stop').onclick = () => { if (ov.classList.contains('done')) return closePomo(); const sb = ov.querySelector('.stop'); if (!sb.dataset.sure) { sb.dataset.sure = 1; sb.textContent = '정말 멈출까요? 한 번 더'; setTimeout(() => { if (sb.isConnected) { delete sb.dataset.sure; sb.textContent = '그만하기'; } }, 3000); return; } pomoEnd = 0; localStorage.removeItem('onepct.pomo'); pomoDraw(); closePomo(); if (calm()) say('괜찮아요, 다음에 다시 해요 🙂', 1.6); };
   if (!swRAF) swTick();
 }
 function closePomo() { const ov = $('.pomov'); if (!ov) return; ov.classList.add('out'); setTimeout(() => ov.remove(), 280); }
@@ -2913,7 +2914,7 @@ const ERR = {
   soda: { at: SODA_AT, item: can2, pose: 'drink', go: '탄산 충전하러 🥤', get: '치익— 🥤', tbl: ['크으~ 🥤', '(트림 참는 중) 😳', '역시 탄산이 최고야'] },
 };
 /* ---------- tomato crate behind the intern: one tomato per finished pomodoro, counter on the side ---------- */
-const CRATE_AT = [3.5, 2.0], CRATE_STAND = [2.6, 2.0];
+const CRATE_AT = [3.5, 2.0], CRATE_STAND = [4.42, 2.0];
 const pomoTotal = () => Object.values(A.S.pomo || {}).reduce((s, v) => s + (+v || 0), 0);
 const crate = (() => {
   const g = new THREE.Group(); scene.add(g); g.position.set(CRATE_AT[0], 0, CRATE_AT[1]);
@@ -2937,7 +2938,7 @@ const crate = (() => {
   function drawCount(n) { const x = ctx, w = 256, h = 96; x.clearRect(0, 0, w, h); x.fillStyle = '#3b2412'; x.beginPath(); x.roundRect(4, 4, w - 8, h - 8, 14); x.fill(); x.strokeStyle = '#d6a861'; x.lineWidth = 4; x.stroke();
     x.fillStyle = '#ef4444'; x.beginPath(); x.arc(58, 50, 26, 0, Math.PI * 2); x.fill(); x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(49, 42, 7, 0, Math.PI * 2); x.fill();
     x.fillStyle = '#16a34a'; for (let i = 0; i < 5; i++) { x.save(); x.translate(58, 26); x.rotate(i / 5 * Math.PI * 2); x.fillRect(-3, -12, 6, 12); x.restore(); }
-    x.fillStyle = '#fef3c7'; x.font = `900 52px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('× ' + n, 160, 52); ct.needsUpdate = true; }
+    x.fillStyle = '#fef3c7'; x.font = `900 ${String(n).length > 3 ? 40 : 52}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('× ' + n, 160, 52, 150); ct.needsUpdate = true; }
   // tomatoes: real-ish size (r 8.5cm) in their own unscaled group, instanced so hundreds stay cheap
   g.scale.setScalar(1.6); // about 1m x 0.58m x 0.48m
   const tg = new THREE.Group(); scene.add(tg); tg.position.copy(g.position);
@@ -2951,9 +2952,11 @@ const crate = (() => {
     body.setMatrixAt(i, _m.compose(_p, _q, _s)); _c.set(0, TR * .85, 0).applyQuaternion(_q).add(_p); _e.x += Math.PI; _q.setFromEuler(_e); cal.setMatrixAt(i, _m.compose(_c, _q, _s1));
     body.count = cal.count = Math.max(body.count, i + 1); body.instanceMatrix.needsUpdate = cal.instanceMatrix.needsUpdate = true; body.computeBoundingSphere(); cal.computeBoundingSphere(); }
   let shown = pomoTotal(); for (let i = 0; i < Math.min(shown, MAXV); i++) put(i); drawCount(shown);
-  return { g, makeTom, put, drawCount, MAXV, get shown() { return shown; }, set shown(v) { shown = v; }, slotWorld(i) { const [x, y, z] = slot(Math.min(i, MAXV - 1)); return new THREE.Vector3(x, y + (i >= MAXV ? .08 : 0), z).add(tg.position); }, busy: false };
+  function reset(n) { body.count = cal.count = 0; for (let i = 0; i < Math.min(n, MAXV); i++) put(i); shown = n; drawCount(n); }
+  return { g, makeTom, put, reset, drawCount, MAXV, get shown() { return shown; }, set shown(v) { shown = v; }, slotWorld(i) { const [x, y, z] = slot(Math.min(i, MAXV - 1)); return new THREE.Vector3(x, y + (i >= MAXV ? .08 : 0), z).add(tg.position); }, busy: false };
 })();
 const handTom = crate.makeTom(); scene.add(handTom); handTom.visible = false;
+addEventListener('onepct:data', () => { const n = pomoTotal(); if (crate.busy) return; if (n < crate.shown) { crate.reset(n); } else if (n > crate.shown) { for (let i = crate.shown; i < n; i++) crate.put(i); crate.shown = n; crate.drawCount(n); } });
 async function crateRun() {
   if (crate.busy) return; crate.busy = true;
   try {
@@ -2969,7 +2972,7 @@ async function crateRun() {
       try {
         sayI(['🍅 하나 넣고 올게요!', '뽀모도로 적립하러 가요 🍅', '토마토 배달~ 🍅'][i % 3], 1.6); await wait(.6);
         handTom.visible = true; heldI = handTom; intern.pose = 'can';
-        await walkI([INT_STAND, CRATE_STAND]); intern.yawT = Math.PI / 2; await wait(.45); intern.pose = 'can'; await wait(.3);
+        await walkI([INT_STAND, CRATE_STAND]); intern.yawT = -Math.PI / 2; await wait(.45); intern.pose = 'can'; await wait(.3);
         heldI = null; const from = handTom.position.clone(), to = crate.slotWorld(i);
         intern.pose = 'cheer'; await step(.6, u => { const h = u; handTom.position.set(lerp(from.x, to.x, h), lerp(from.y, to.y, u) + 4 * .45 * u * (1 - u), lerp(from.z, to.z, h)); handTom.rotation.x += .2; });
         crate.put(i); handTom.visible = false;
@@ -2985,7 +2988,7 @@ async function crateRun() {
 }
 /* ---------- 🐕 golden retriever: own bed, roams, runs, barks, scratches the vending machines, peeks into the tomato crate, begs at meals ----------
    solid against furniture (planner with a dog-sized pad) and against people (they are boxes in its plan, it waits/yields at runtime, and people plan around it) */
-const BED = [-1.6, 3.1];
+const BED = [-1.35, 3.2];
 const dog = (() => {
   const fur = M(0xd4953f, { roughness: .92 }), light = M(0xeac48a, { roughness: .95 }), darkF = M(0xb8772e, { roughness: .92 }), blk = M(0x111111, { roughness: .3 }), pink = M(0xe56b7a, { roughness: .6 });
   const root = new THREE.Group(); scene.add(root);
