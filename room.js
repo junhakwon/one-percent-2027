@@ -27,6 +27,7 @@ const RING = 2.35, HUB = [-.35, .66], SEAT = [0, .66], STATION = [1.45, -.3], RE
 const css = document.createElement('style');
 css.textContent = `
 #orbit #gl{width:100%;height:100%;display:block;touch-action:none}
+#orbit,#rlabels,.rm-top,.rm-bar,#oneBar,.tcap{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #rlabels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #rlabels>*{position:absolute;left:0;top:0;will-change:transform;transition:opacity .25s}
 .wl{pointer-events:auto;display:flex;align-items:center;gap:5px;padding:5px 10px;border-radius:99px;background:rgba(255,255,255,.94);color:#1d2333;font:700 12.5px/1 ${FONT};box-shadow:0 4px 14px rgba(0,0,0,.25);border:2px solid var(--gc);white-space:nowrap}
