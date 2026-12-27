@@ -921,6 +921,7 @@ function pick(x, y) {
   if (h) openWall(h.object.userData.wall); else if (wallOpen >= 0) closeWall();
 }
 addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('#menu').hidden) { $('#menu').hidden = true; return; }
   if (e.key === 'Escape') { const pv = $('.pomov'); if (pv) { closePomo(); return; } const td = $('.tdo .x'); if (td) { td.click(); return; } }
   if (!document.body.classList.contains('m3d') || document.body.classList.contains('holo') || ($('#sheet') && $('#sheet').classList.contains('on'))) return;
   if (!$('#scroll').hidden) { if (e.key === 'Escape') closeScroll(); else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) sendScroll(); else if (/^[1-8]$/.test(e.key) && e.altKey) pickGoal(+e.key - 1); return; }
@@ -929,6 +930,7 @@ addEventListener('keydown', e => {
   else if (e.key === 'p' || e.key === 'P') $('#bPomo').click();
   else if (e.key === 't' || e.key === 'T') { if (todos().length) openTodoList(); else panicScene(); }
   else if (e.key === 'd' || e.key === 'D') panicScene();
+  else if (e.key === 'o' || e.key === 'O') ONE.open();
   else if (e.key === 'r' || e.key === 'R') { closeWall(); resetCam(); }
   else if (/^[1-8]$/.test(e.key)) openWall(+e.key - 1);
   else if (e.key === 'Escape') closeWall();
@@ -1151,12 +1153,12 @@ const ONE = (() => {
   const bar = document.createElement('button'); bar.id = 'oneBar'; $('.rm-bar').parentElement.appendChild(bar);
   // each wall gets its own glow material so the chosen one can pulse gold
   walls.forEach(w => { const gl = w.ups[0]; gl.material = gl.material.clone(); });
-  const cur = () => { const o = A.S.one; return o && o.d === A.today() ? o : null; };
+  const cur = () => { const o = A.S.one; return o && o.d === A.today() && A.GOALS.some(g => g.id === o.g) ? o : null; };
   const kOf = o => o ? A.GOALS.findIndex(g => g.id === o.g) : -1;
   function draw() {
     const o = cur(), k = kOf(o);
     bar.className = o ? (o.done ? 'done' : 'set') : '';
-    bar.innerHTML = !o ? '🎯 <span>오늘의 한 가지 정하기</span>' : o.done ? `✅ <span>오늘의 한 가지 완료! · ${A.esc(o.t)}</span>` : `🎯 <span>${A.GOALS[k] ? A.GOALS[k].e + ' ' : ''}${A.esc(o.t)}</span>`;
+    bar.innerHTML = !o ? '🎯 <span>한 가지 정하기</span>' : o.done ? `✅ <span>오늘의 한 가지 완료! · ${A.esc(o.t)}</span>` : `🎯 <span>${A.GOALS[k] ? A.GOALS[k].e + ' ' : ''}${A.esc(o.t)}</span>`;
     bar.setAttribute('aria-label', !o ? '오늘의 한 가지 정하기' : `오늘의 한 가지: ${o.t}${o.done ? ' (완료)' : ''}`);
     document.querySelectorAll('.wl').forEach(b => b.classList.toggle('one', !!o && !o.done && +b.dataset.wall === k));
   }
@@ -1265,7 +1267,8 @@ function proj(v) { tmp2.copy(v).project(camera); if (tmp2.z > 1) return null; re
 let HUDR = [], hudN = 0;
 function hudRects() { if (hudN-- > 0) return HUDR; hudN = 30; HUDR = ['.rm-top .l', '#hIdx'].map(s => document.querySelector(s)).filter(Boolean).map(e => e.getBoundingClientRect()); return HUDR; }
 function placeEl(el, q, op, dy = 0) { if (!q || op <= 0) { el.style.opacity = 0; el.style.pointerEvents = 'none'; return; }
-  const hw = (el.offsetWidth || 0) / 2 + 6, x = hw * 2 < innerWidth ? clamp(q[0], hw, innerWidth - hw) : innerWidth / 2, y = Math.max((el.offsetHeight || 0) + 4, q[1] + dy);
+  const hw = (el.offsetWidth || 0) / 2 + 6, x = hw * 2 < innerWidth ? clamp(q[0], hw, innerWidth - hw) : innerWidth / 2; let y = Math.max((el.offsetHeight || 0) + 4, q[1] + dy);
+  if (el.classList.contains('bub')) { const h = el.offsetHeight || 0; for (const r of hudRects()) if (x + hw - 6 > r.left && x - hw + 6 < r.right && y - h < r.bottom + 4) y = r.bottom + h + 6; }
   if (el.classList.contains('wl')) { const h = el.offsetHeight || 0; for (const r of hudRects()) if (x + hw - 6 > r.left && x - hw + 6 < r.right && y - h < r.bottom + 4 && y > r.top) { op = Math.min(op, .12); break; } }
   const tf = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; el.style.setProperty('--tf', tf); el.style.transform = tf; el.style.opacity = op; el.style.pointerEvents = el.classList.contains('wl') && op > .3 ? 'auto' : 'none'; }
 
@@ -1919,12 +1922,13 @@ let pomoEnd = +localStorage.getItem('onepct.pomo') || 0, pomoHalf = pomoEnd > 0 
 .rm-bar .pomo.run{border-color:#ef4444;background:radial-gradient(closest-side,#fff 76%,transparent 79%),conic-gradient(#ef4444 calc(var(--p,0) * 360deg),#fecaca 0)}
 .rm-bar .pomo.run small{font-size:10.5px;color:#991b1b}
 @media (max-width:430px){.rm-bar{gap:7px;padding:0 10px}.rm-bar .sq{width:46px}.rm-bar .main{font-size:14px;gap:4px}}
+@media (max-width:345px){.rm-bar{gap:5px;padding:0 6px}.rm-bar .sq{width:42px}.rm-bar .main{font-size:12.5px;white-space:nowrap;letter-spacing:-.4px;padding-left:6px;padding-right:6px}}
 .pomov{position:fixed;inset:0;z-index:58;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 18px);background:radial-gradient(circle at 50% 42%,rgba(153,27,27,.6),rgba(8,10,18,.9));animation:pwIn .5s cubic-bezier(.2,1.25,.4,1)}
 @keyframes pwIn{from{transform:scale(.12);opacity:0}}
 .pomov.out{animation:pwOut .3s forwards}@keyframes pwOut{to{transform:translate(30vw,40vh) scale(.08);opacity:0}}
 .pomov svg{width:min(90vw,66vh);height:auto;filter:drop-shadow(0 22px 40px rgba(0,0,0,.55))}
 .pomov .pt{color:#fff;font:900 clamp(44px,13vw,64px)/1 ${FONT};font-variant-numeric:tabular-nums;letter-spacing:-.02em;margin-top:-6px;text-shadow:0 4px 18px rgba(0,0,0,.4)}
-.pomov .pl{color:#fff;font:850 16px/1.3 ${FONT};text-align:center;opacity:.92}
+.pomov .pl{color:#fff;font:850 16px/1.3 ${FONT};text-align:center;opacity:.92;max-width:100%;box-sizing:border-box;padding:0 18px;word-break:keep-all}
 .pomov .pb{display:flex;gap:10px;width:min(90vw,420px)}.pomov .pb button{flex:1;height:52px;border-radius:16px;font:850 15px/1 ${FONT}}
 .pomov .mini{background:rgba(255,255,255,.14);color:#fff;border:1.5px solid rgba(255,255,255,.35)}.pomov .stop{background:#fff;color:#b91c1c}
 .pomov.done .stop{background:#22c55e;color:#fff}`; document.head.appendChild(st); }
@@ -2096,7 +2100,7 @@ async function panicScene() {
 .tdo .add button{width:56px;border-radius:12px;background:#e11d48;color:#fff;font:900 22px/1 ${FONT}}
 .tdo .clr{margin:0 12px;padding:8px;border-radius:10px;background:transparent;color:#9f1239;font:750 13px/1 ${FONT}}
 .tdo .empty{padding:44px 10px;text-align:center;color:#a8916a;font:650 14.5px/1.7 ${FONT}}`; document.head.appendChild(st); }
-const todos = () => (A.S.todo = A.S.todo || []);
+const todos = () => { let L = A.S.todo || []; if (L.some(x => !x || !String(x.text || '').trim())) L = L.filter(x => x && String(x.text || '').trim()); return (A.S.todo = L); };
 const tid = () => 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const tcap = document.createElement('button'); tcap.className = 'tcap'; tcap.innerHTML = '<i class="sc"></i><i class="h1"></i><i class="h2"></i><b></b>'; root.appendChild(tcap);
 function drawCap(pop) {
@@ -2121,7 +2125,7 @@ function openTodoPad(cb) {
     if (n) A.save(); closeTdo(ov, () => { drawCap(n > 0); if (n) A.toast(`🧪 ${n}개를 캡슐에 넣었어요 (오른쪽 아래)`); cb && cb(n); }); };
   ov.querySelector('.ok').onclick = finish; ov.querySelector('.x').onclick = finish;
 }
-const mdT = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
+const mdT = t => { if (!t || t < 1e11) return ''; const d = new Date(t); return isNaN(d) ? '' : `${d.getMonth() + 1}/${d.getDate()}`; };
 function openTodoList() {
   tcap.classList.add('open'); sfx.pop();
   setTimeout(() => {
