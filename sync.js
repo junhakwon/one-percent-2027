@@ -19,7 +19,7 @@ C.label = label;
 const emit = () => dispatchEvent(new Event('onepct:cloud'));
 
 // the sample office never touches the cloud (it would upload, or merge into, the sample records)
-if (A.SAMPLE) C.toggle = () => A.toast('샘플 사무실에서는 동기화를 쓸 수 없어요');
+if (A.sample || A.SAMPLE) C.toggle = () => A.toast('샘플 사무실에서는 동기화를 쓸 수 없어요');
 else if (FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey) init().catch(e => { console.error('[cloud]', e); C.status = 'error'; emit(); });
 else C.toggle = () => A.toast('클라우드 동기화가 아직 설정되지 않았어요');
 
@@ -29,7 +29,7 @@ async function init() {
   let unsub = null, pushT = 0, applying = false;
   const ref = () => FS.doc(db, 'users', C.user.uid);
   // savings amounts never leave the device: the target (set.saveM) and per-record amounts (f.won)
-  const pack = (src = A.S) => { const o = JSON.parse(JSON.stringify(src)); if (o.set) o.set.saveM = null; (o.logs || []).forEach(l => { if (l.f && 'won' in l.f) delete l.f.won; }); return o; };
+  const pack = (src = A.S) => { const o = JSON.parse(JSON.stringify(src)); if (o.set) { o.set.saveM = null; delete o.set.lite; } (o.logs || []).forEach(l => { if (l.f && 'won' in l.f) delete l.f.won; }); return o; };
   const canon = v => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().filter(k => k !== 'upd').map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(v ?? null);
   // combine both copies: every record from either device (minus deleted ones), per-day notes / milestones / reviews unioned;
   // on a clash the newer copy wins. Local savings amounts are kept.
@@ -46,7 +46,7 @@ async function init() {
     o.todo = [...tb.values()].filter(x => !gone.has(x.id)).sort((a, b) => (a.t || 0) - (b.t || 0) || String(a.id).localeCompare(String(b.id)));
     for (const k of ['days', 'ms', 'rv']) o[k] = { ...(older[k] || {}), ...(newer[k] || {}) };
     { const pm = { ...(older.pomo || {}) }; for (const [d, n] of Object.entries(newer.pomo || {})) pm[d] = Math.max(+pm[d] || 0, +n || 0); o.pomo = pm; }
-    o.set = { ...(newer.set || {}), saveM: L.set ? L.set.saveM ?? null : null };
+    o.set = { ...(newer.set || {}), saveM: L.set ? L.set.saveM ?? null : null, lite: L.set ? L.set.lite || 0 : 0 };
     if (L.one && R.one && L.one.d === R.one.d && L.one.g === R.one.g && (L.one.done || R.one.done)) o.one = { ...o.one, done: true };
     o.upd = Math.max(lu, ru);
     return o;
@@ -95,7 +95,7 @@ async function init() {
     if (C.user) { if (Date.now() - (C.offArm || 0) < 4000) { C.offArm = 0; await AU.signOut(auth); A.toast('☁️ 동기화를 껐어요 (이 기기의 기록은 그대로)'); } else { C.offArm = Date.now(); A.toast('한 번 더 누르면 클라우드 동기화를 꺼요 (기록은 이 기기에 남아요)'); } return; }
     const pv = new AU.GoogleAuthProvider();
     try { await AU.signInWithPopup(auth, pv); A.toast('☁️ 동기화 시작! 이제 다른 기기에서도 같은 기록을 볼 수 있어요'); }
-    catch (e) { if (/popup/.test(e.code || '')) return AU.signInWithRedirect(auth, pv); console.error(e); A.toast('로그인하지 못했어요: ' + (e.code || e.message)); }
+    catch (e) { const c = e.code || ''; if (/popup-closed-by-user|cancelled-popup-request|user-cancelled/.test(c)) return; if (/popup-blocked|operation-not-supported/.test(c)) return AU.signInWithRedirect(auth, pv); console.error(e); A.toast('로그인하지 못했어요: ' + (e.code || e.message)); }
   };
   addEventListener('online', () => { if (C.user && C.status === 'error') { C.status = 'ok'; emit(); push(); } });
   C.push = push; C.ready = true; emit();
