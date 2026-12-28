@@ -992,8 +992,8 @@ $('#sMic').onclick = () => {
   try { r.start(); recOn = true; micUI(); A.haptic(10); } catch (err) { fail('음성 입력을 시작하지 못했어요'); return; }
   setTimeout(() => { if (rec === r && recOn && !started) { try { r.abort(); } catch (e) { } fail('마이크가 켜지지 않았어요 · 키보드 받아쓰기로 해 볼게요'); } }, 3000);
 };
-let scrTodo = null;
-function closeScroll(keep = true) { if (keep !== false) scrTodo = null; micStop(); if (keep !== false) { if (stext.value.trim()) localStorage.setItem('onepct.draft', stext.value); else localStorage.removeItem('onepct.draft'); } scrollEl.hidden = true; stext.blur(); if (scrRet && document.contains(scrRet) && scrRet !== document.body) try { scrRet.focus({ preventScroll: true }); } catch (e) { } scrRet = null; }
+let scrTodo = null, scrTodoT = '', scrDraft0 = null;
+function closeScroll(keep = true) { const d0 = scrDraft0; scrDraft0 = null; if (keep !== false) scrTodo = null; micStop(); if (keep !== false) { if (d0 && (!stext.value.trim() || stext.value.trim() === scrTodoT)) localStorage.setItem('onepct.draft', d0); else if (stext.value.trim()) localStorage.setItem('onepct.draft', stext.value); else localStorage.removeItem('onepct.draft'); } scrollEl.hidden = true; stext.blur(); if (scrRet && document.contains(scrRet) && scrRet !== document.body) try { scrRet.focus({ preventScroll: true }); } catch (e) { } scrRet = null; }
 async function sendScroll() {
   micStop(); if (sSend.disabled || sendScroll.on) return; sendScroll.on = true; sSend.disabled = true; setTimeout(() => { sendScroll.on = false; }, 1500); const g = A.GOALS[selG], text = stext.value.trim(); stext.blur();
   const e = A.addNote(g.id, text); delivered.add(e.id); pending.add(e.id); drawBoard(selG);
@@ -1008,7 +1008,7 @@ async function sendScroll() {
   const r = scr.getBoundingClientRect(); scrollEl.classList.add('go');
   scr.style.transform = `translate(${tx - (r.left + r.width / 2)}px,${ty - (r.top + 12)}px) scale(.12) rotate(-25deg)`; scr.style.opacity = '0';
   await new Promise(r => setTimeout(r, REDUCE ? 0 : 650));
-  closeScroll(false); localStorage.removeItem('onepct.draft'); localStorage.setItem('onepct.lastg', String(selG));
+  const d0 = scrDraft0; closeScroll(false); if (d0) localStorage.setItem('onepct.draft', d0); else localStorage.removeItem('onepct.draft'); localStorage.setItem('onepct.lastg', String(selG));
   delivered.delete(e.id); pending.delete(e.id); enqueue(e);
 }
 document.getElementById('gpick').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) { pickGoal(+b.dataset.g); stext.focus(); } });
@@ -1268,7 +1268,7 @@ $('#bScroll').onclick = () => openScroll();
 $('#bReset').onclick = () => { closeWall(); resetCam(); };
 $('#bPanic').onclick = () => panicScene();
 $('#bPomo').onclick = () => pomoEnd ? openPomo(false) : pomoBegin();
-$('#bFF').onclick = () => { SPEED = SPEED > 1 ? 1 : 3.5; $('#bFF').textContent = SPEED > 1 ? '▶ 보통 속도' : '⏩ 빨리 감기'; };
+$('#bFF').onclick = () => { SPEED = SPEED > 1 ? 1 : 3.5; $('#bFF').textContent = SPEED > 1 ? '▶ 보통 속도' : '⏩ 빨리 감기'; $('#bFF').setAttribute('aria-pressed', String(SPEED > 1)); };
 $('#hIdx').onclick = () => A.openHolo('capsule');
 $('#hTheme').onclick = () => A.toast(`${THEME[0]} · 매달 사무실이 새 테마로 바뀌어요 🗓️`);
 $('#hTheme').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#hTheme').click(); } };
@@ -1289,6 +1289,7 @@ function hud() {
   const t = A.today(), ser = A.series(), v = ser[ser.length - 1].v, a = A.areasOn(t), T = A.S.set.daily, pre = t < A.Y0;
   $('#hDate').textContent = A.fmtD(t); $('#hDay').textContent = pre ? '2027까지 D-' + A.diffD(t, A.Y0) : t > A.Y1 ? '2027 완주 🎉' : 'Day ' + (A.dayIdx(t) + 1) + ' / 365';
   $('#hIdxV').textContent = v.toFixed(2) + '×'; $('#hTheme').textContent = THEME[0]; const pm = (A.S.pomo || {})[t] || 0; $('#hToday').innerHTML = `<b>${a >= T ? '✓ ' : ''}${a}/${T}</b> 오늘 · 연속 ${A.streak()}일${pm ? ` · 🍅 ${pm}` : ''}`;
+  $('#hIdx').setAttribute('aria-label', `성장 지수 ${v.toFixed(2)}배, 오늘 ${a}/${T}개 영역, 연속 ${A.streak()}일. 타임캡슐 열기`);
 }
 function sync() { walls.forEach(w => drawBoard(w.k)); hud(); if (wallOpen >= 0) renderWall(wallOpen); }
 let hudDay = A.today(); setInterval(() => { if (A.today() !== hudDay) { hudDay = A.today(); sync(); try { word.reroll(); } catch (e) { } } }, 20e3);
@@ -2018,10 +2019,14 @@ function openPomo(start) {
   ov.querySelector('.mini').onclick = () => closePomo();
   ov.querySelector('.stop').onclick = () => { if (ov.classList.contains('done')) return closePomo(); const sb = ov.querySelector('.stop'); if (!sb.dataset.sure) { sb.dataset.sure = 1; sb.textContent = '정말 멈출까요? 한 번 더'; setTimeout(() => { if (sb.isConnected) { delete sb.dataset.sure; sb.textContent = '그만하기'; } }, 3000); return; } pomoEnd = 0; localStorage.removeItem('onepct.pomo'); pomoDraw(); closePomo(); if (calm()) say('괜찮아요, 다음에 다시 해요 🙂', 1.6); };
   if (!swRAF) swTick();
-  try { navigator.wakeLock && navigator.wakeLock.request('screen').then(l => { if (document.querySelector('.pomov')) pomoLock = l; else l.release(); }).catch(() => { }); } catch (e) { }
+  pomoWake();
+  setTimeout(() => { const b = ov.querySelector('.mini'); if (b && ov.isConnected && !matchMedia('(pointer:coarse)').matches) try { b.focus({ preventScroll: true }); } catch (e) { } }, 60);
 }
+function pomoWake() { if (pomoLock && !pomoLock.released) return; try { navigator.wakeLock && navigator.wakeLock.request('screen').then(l => { if (document.querySelector('.pomov:not(.done)') && pomoEnd && !document.hidden) pomoLock = l; else l.release(); }).catch(() => { }); } catch (e) { } }
+function pomoUnwake() { if (pomoLock) { try { pomoLock.release(); } catch (e) { } pomoLock = null; } }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && pomoEnd && $('.pomov:not(.done)')) pomoWake(); });
 let pomoLock = null;
-function closePomo() { if (pomoLock) { try { pomoLock.release(); } catch (e) { } pomoLock = null; } const ov = $('.pomov'); if (!ov) return; ov.classList.add('out'); setTimeout(() => ov.remove(), 280); }
+function closePomo() { pomoUnwake(); const ov = $('.pomov'); if (!ov) return; ov.classList.add('out'); setTimeout(() => ov.remove(), 280); }
 const internFree = () => intern.here && !intern.gone && !intern.out && intern.where === 'desk' && !intern.errand && !intern.meal && !inter.on && !night.leaving;
 async function pomoBegin() {
   if (pomoScene) return;
@@ -2053,8 +2058,8 @@ function pomoDone() {
   const d = A.today(); A.S.pomo = A.S.pomo || {}; const n = A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save();
   if (alarmOn()) [0, .18, .36, .6].forEach((t, i) => beep([1047, 1319, 1568, 2093][i], .2, .05, 'sine', t));
   A.toast(`🍅 5분 완료! 오늘 ${n}번째 뽀모도로 🎉`); A.haptic(30);
-  const ov = $('.pomov'); if (ov) { ov.classList.add('done'); ov.querySelector('#swT').textContent = '완료!'; ov.querySelector('#swH').setAttribute('transform', 'rotate(360 100 128)'); ov.querySelector('.pcap').textContent = `🎉 해냈어요! 오늘 ${n}번째 뽀모도로`; const pb = ov.querySelector('.pb'); pb.innerHTML = '<button class="mini again">🔁 5분 더</button><button class="mini log">📜 한 일 기록</button><button class="stop">닫기</button>';
-    pb.querySelector('.again').onclick = () => { ov.remove(); openPomo(true); }; pb.querySelector('.log').onclick = () => { closePomo(); setTimeout(() => openScroll(), 300); }; pb.querySelector('.stop').onclick = () => closePomo(); }
+  pomoUnwake(); const ov = $('.pomov'); if (ov) { ov.classList.add('done'); ov.querySelector('#swT').textContent = '완료!'; ov.querySelector('#swH').setAttribute('transform', 'rotate(360 100 128)'); ov.querySelector('.pcap').textContent = `🎉 해냈어요! 오늘 ${n}번째 뽀모도로`; const pb = ov.querySelector('.pb'); pb.innerHTML = '<button class="mini again">🔁 5분 더</button><button class="mini log">📜 한 일 기록</button><button class="stop">닫기</button>';
+    pb.querySelector('.again').onclick = () => { pomoUnwake(); ov.remove(); openPomo(true); }; pb.querySelector('.log').onclick = () => { closePomo(); setTimeout(() => openScroll(), 300); }; pb.querySelector('.stop').onclick = () => closePomo(); }
   hud(); setTimeout(crateRun, 2500);
   if (calm()) { say(n === 1 ? '5분 완료!! 시작이 반이에요 🎉' : `벌써 ${n}번째! 오늘 집중력 미쳤다 🔥`, 2.6);
     if (W.state === 'sit' || W.state === 'stand') { W.arms = 'cheer'; setTimeout(() => { if (W.arms === 'cheer') W.arms = null; }, 1800); } }
@@ -2188,7 +2193,7 @@ function openTodoList() {
       if (e.target.closest('.ck')) { x.done = x.done ? 0 : Date.now(); if (x.done) A.haptic && A.haptic(15); A.save(); draw(); }
       else if (e.target.closest('.dl')) { const keep = { ...x }; del([x.id]); A.save(); draw(); drawCap();
         A.toast('🗑 할 일을 지웠어요', () => { todos().push(keep); A.S.del = (A.S.del || []).filter(i => i !== keep.id); drawCap(); if (document.body.contains(ov)) draw(); }); }
-      else if (e.target.closest('.sc2')) { closeTdo(ov, () => { drawCap(); openScroll(); stext.value = x.text; scrTodo = x.done ? null : x.id; canSend(); stext.focus(); }); } };
+      else if (e.target.closest('.sc2')) { closeTdo(ov, () => { drawCap(); openScroll(); scrDraft0 = stext.value.trim() && stext.value.trim() !== x.text.trim() ? stext.value : null; stext.value = x.text; scrTodo = x.done ? null : x.id; scrTodoT = x.text.trim(); canSend(); stext.focus(); }); } };
     clr.onclick = () => { const gone = todos().filter(x => x.done).map(x => ({ ...x })); del(gone.map(x => x.id)); A.save(); draw();
       A.toast(`✔ 끝낸 일 ${gone.length}개를 지웠어요`, () => { const ids = new Set(gone.map(x => x.id)); todos().push(...gone); A.S.del = (A.S.del || []).filter(i => !ids.has(i)); drawCap(); if (document.body.contains(ov)) draw(); }); };
     ov.querySelector('.add').onsubmit = e => { e.preventDefault(); const t = inp.value.trim().slice(0, 200); if (!t) return; todos().push({ id: tid(), text: t, done: 0, t: Date.now() }); inp.value = ''; A.save(); draw(); const nl = ul.lastElementChild && [...ul.children].filter(li => !li.classList.contains('done')).pop(); if (nl) nl.scrollIntoView({ block: 'nearest' }); };

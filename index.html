@@ -713,9 +713,9 @@ function reviewCard(){const t=today();const wk=monday(t);const dow=pd(t).getDay(
  return `<section class="card rv"><div class="ttl">🔁 주간 회고 <small>${fmtS(key)} ~ ${fmtS(end)}</small></div>
  <div class="chips" style="margin-bottom:8px">${per.map(([g,n])=>`<span class="pill ${n>=g.lead.n?'good':n?'warn':''}">${esc(g.e)} ${n}/${g.lead.n}</span>`).join('')}</div>
  <p class="sub" style="font-size:13px;margin:0 0 10px">주간 선행지표 달성 ${hit}/${DAILY.length}. 주말엔 이번 주, 평일엔 지난주 회고예요.</p>
- <textarea data-rv="${key}:good" placeholder="👍 잘한 것 하나">${esc(r.good||'')}</textarea>
- <textarea data-rv="${key}:fix" placeholder="🔧 막힌 것, 바꿀 것 하나">${esc(r.fix||'')}</textarea>
- <textarea data-rv="${key}:next" placeholder="🎯 다음 주 가장 중요한 한 가지">${esc(r.next||'')}</textarea></section>`}
+ <textarea data-rv="${key}:good" aria-label="주간 회고: 잘한 것" placeholder="👍 잘한 것 하나">${esc(r.good||'')}</textarea>
+ <textarea data-rv="${key}:fix" aria-label="주간 회고: 바꿀 것" placeholder="🔧 막힌 것, 바꿀 것 하나">${esc(r.fix||'')}</textarea>
+ <textarea data-rv="${key}:next" aria-label="주간 회고: 다음 주 한 가지" placeholder="🎯 다음 주 가장 중요한 한 가지">${esc(r.next||'')}</textarea></section>`}
 function journal(){const ent=S.logs.filter(l=>l.note&&l.note.trim()).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:(b.t||0)-(a.t||0)).slice(0,10);
  if(!ent.length)return '<p class="muted" style="font-size:14px;margin:0">두루마리에 적은 한 줄들이 여기에 모여요.</p>';
  return ent.map(l=>{const g=G[l.g];return `<div class="it"><small>${fmtD(l.d)} · ${g?g.e+' '+esc(g.n):''}</small>${esc(l.note)}</div>`}).join('')}
@@ -759,10 +759,11 @@ document.addEventListener('click',e=>{
  if(d.del){const id=d.del;closeSheet();setTimeout(()=>delLog(id),300);return}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229&&SHK==='log'&&e.target.matches&&e.target.matches('#sheet input')){const b=document.querySelector('#sheet [data-save]');if(b){e.preventDefault();e.target.blur();b.click()}return}if(e.key==='Enter'&&e.target.id==='askv'){e.preventDefault();document.querySelector('[data-askok]').click()}});
+let saveT=0;const saveSoon=()=>{clearTimeout(saveT);saveT=setTimeout(()=>{saveT=0;save()},400)};const saveNow=()=>{if(saveT){clearTimeout(saveT);saveT=0;save()}};addEventListener('pagehide',saveNow);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});
 document.addEventListener('input',e=>{const t=e.target;
- if(t.id==='jn'){S.days[VIEW]=S.days[VIEW]||{};S.days[VIEW].note=t.value;save();return}
- if(t.id==='lt'){S.letter=S.letter||{};S.letter.text=t.value;save();const b=document.querySelector('[data-seal]');if(b){b.disabled=!t.value.trim();b.style.opacity=t.value.trim()?1:.5}return}
- if(t.dataset.rv){const[k,f]=t.dataset.rv.split(':');S.rv[k]=S.rv[k]||{};S.rv[k][f]=t.value;save();return}});
+ if(t.id==='jn'){S.days[VIEW]=S.days[VIEW]||{};S.days[VIEW].note=t.value;saveSoon();return}
+ if(t.id==='lt'){S.letter=S.letter||{};S.letter.text=t.value;saveSoon();const b=document.querySelector('[data-seal]');if(b){b.disabled=!t.value.trim();b.style.opacity=t.value.trim()?1:.5}return}
+ if(t.dataset.rv){const[k,f]=t.dataset.rv.split(':');S.rv[k]=S.rv[k]||{};S.rv[k][f]=t.value;saveSoon();return}});
 document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='dailySel'){S.set.daily=+t.value;save();render();return}
  if(t.id==='impf'&&t.files[0]){t.files[0].text().then(s=>{const o=JSON.parse(s);if(!o||!Array.isArray(o.logs))throw 0;if(!confirm('백업('+o.logs.length+'개 기록)으로 지금 기록을 바꿀까요?'))return;o.upd=Date.now();localStorage.setItem(KEY,JSON.stringify(o));toast('복원 완료 · 다시 불러오는 중…');setTimeout(()=>location.reload(),700)}).catch(()=>toast('백업 파일을 읽지 못했어요'));t.value=''}});
