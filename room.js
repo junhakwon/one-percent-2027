@@ -3064,8 +3064,8 @@ const dog = (() => {
   const spine = new THREE.Group(); hipG.add(spine);
   const cap = (r, l, mat, par, x, y, z, rx = 0) => { const m = mesh(new THREE.CapsuleGeometry(r, l, 6, 12), mat, par, x, y, z); m.rotation.x = rx; return m; };
   const torso = cap(.15, .36, fur, spine, 0, .05, .2, Math.PI / 2); torso.scale.x = .88; // torso
-  mesh(new THREE.SphereGeometry(.14, 16, 12), light, spine, 0, .02, .36).scale.set(.85, 1, .9); // chest fluff
-  cap(.06, .2, light, spine, 0, -.07, .18, Math.PI / 2).scale.x = .9;        // belly feathering
+  const chest = mesh(new THREE.SphereGeometry(.14, 16, 12), light, spine, 0, .02, .36); chest.scale.set(.85, 1, .9); // chest fluff
+  const belly = cap(.06, .2, light, spine, 0, -.07, .18, Math.PI / 2); belly.scale.x = .9;        // belly feathering
   cap(.085, .14, fur, spine, 0, .15, .43, -.75);                             // neck
   const head = new THREE.Group(); spine.add(head); head.position.set(0, .25, .5);
   mesh(new THREE.SphereGeometry(.115, 18, 14), fur, head, 0, 0, 0).scale.set(.95, 1, 1.05);
@@ -3093,8 +3093,8 @@ const dog = (() => {
   mesh(new THREE.CylinderGeometry(.015, .015, .14, 8), bm, bone, 0, 0, 0, false).rotation.z = Math.PI / 2; for (const sx of [-1, 1]) for (const sz of [-1, 1]) mesh(new THREE.SphereGeometry(.022, 8, 6), bm, bone, sx * .07, 0, sz * .016, false);
   const bowl = mesh(new THREE.CylinderGeometry(.11, .085, .06, 18, 1, true), M(0x94a3b8, { metalness: .8, roughness: .25, side: THREE.DoubleSide }), bedG, -.62, .03, -.2, false);
   mesh(new THREE.CircleGeometry(.1, 18), M(0x7dd3fc, { roughness: .1, transparent: true, opacity: .8 }), bedG, -.62, .045, -.2, false).rotation.x = -Math.PI / 2;
-  const S0 = { hipY: .42, pitch: 0, fl: 0, bl: 0, fk: 0, bk: 0, hp: 0, hy: 0, hz: 0, tailUp: -.35, tailY: 0, jaw: 0, roll: 0, rollY: 0 };
-  return { root, rollG, torso, sleepPose: 'flop', hipG, spine, head, jaw, tongue, eyes, ears, FL, BL, tail, bedG, bowl, cur: { ...S0 }, S0,
+  const S0 = { hipY: .42, pitch: 0, fl: 0, bl: 0, fk: 0, bk: 0, hp: 0, hy: 0, hz: 0, tailUp: -.35, tailY: 0, jaw: 0, roll: 0, rollY: 0, bend: 0, fs: 0, bs: 0, fks: 0, bks: 0, neck: 0, cx: 0, cz: 0 };
+  return { root, rollG, torso, chest, belly, sleepPose: 'flop', hipG, spine, head, jaw, tongue, eyes, ears, FL, BL, tail, bedG, bowl, cur: { ...S0 }, S0,
     x: BED[0], z: BED[1], yaw: .6, yawT: .6, pose: 'lie', path: null, speed: 1, run: false, ph: 0, moving: false, waitT: 0, wag: 1, scratch: false, bark: 0, sayT: 0, look: null, sleep: false, beg: null, mode: 'bed', y: 0, inBed: true };
 })();
 const bDog = document.createElement('div'); bDog.className = 'bub'; bDog.id = 'bDog'; bDog.setAttribute('aria-hidden', 'true'); bWork.parentNode.appendChild(bDog);
@@ -3230,9 +3230,9 @@ function dogTick(dt, t) {
   const walking = D.moving, P = { ...D.S0 }, run = D.run && walking;
   const pose = walking ? 'walk' : D.pose;
   if (pose === 'sit' || pose === 'beg') Object.assign(P, { hipY: .2, pitch: -.55, bl: -.9, bk: 1.9, fl: .55, hp: -.45, tailUp: .25 });
-  else if (pose === 'lie' && D.sleep && D.sleepPose === 'flop') Object.assign(P, { hipY: 0, rollY: .16, roll: 1.2, pitch: 0, fl: -1.1, fk: .25, bl: .8, bk: .25, hp: .3, hz: -.15, tailUp: .15, tailY: .2 });
-  else if (pose === 'lie' && D.sleep && D.sleepPose === 'belly') Object.assign(P, { hipY: 0, rollY: .2, roll: Math.PI - .32, pitch: 0, fl: -.55, fk: 1.35, bl: -.75, bk: 1.45, hp: -.3, hy: .35, hz: .2, tailUp: .25, tailY: .35 });
-  else if (pose === 'lie' && D.sleep && D.sleepPose === 'curl') Object.assign(P, { hipY: .14, rollY: 0, roll: .28, pitch: 0, fl: -1.35, fk: .35, bl: -1.4, bk: 2.4, hp: .5, hy: 1.0, hz: .25, tailUp: .5, tailY: 1.35 });
+  else if (pose === 'lie' && D.sleep && D.sleepPose === 'flop') Object.assign(P, { hipY: 0, rollY: .15, roll: 1.5, pitch: 0, fl: -.45, fk: .55, bl: -.25, bk: .7, fs: .2, bs: .18, hp: .05, hz: 0, hy: 0, tailUp: .05, tailY: .25 }); // flat on its side, legs loose and bent
+  else if (pose === 'lie' && D.sleep && D.sleepPose === 'belly') Object.assign(P, { hipY: 0, rollY: .22, roll: 2.55, pitch: 0, fl: -1.0, fk: 2.2, bl: -.35, bk: 1.6, fs: .2, bs: .35, fks: .2, bks: .25, hp: -.1, hy: .45, hz: .45, tailUp: .1, tailY: .4 }); // belly-up, paws folded over the chest, hind legs frogged
+  else if (pose === 'lie' && D.sleep && D.sleepPose === 'curl') Object.assign(P, { hipY: .12, rollY: 0, roll: .2, pitch: .1, bend: 1.6, neck: .17, cx: -.22, cz: .2, fl: -.7, fk: 1.1, bl: -1.3, bk: 2.4, hp: .55, hy: 1.3, hz: .4, tailUp: .5, tailY: 1.6 }); // curled into a crescent, nose by the tail
   else if (pose === 'lie') Object.assign(P, { hipY: .16, pitch: .02, fl: -1.2, fk: 0, bl: -1.3, bk: 2.4, hp: D.sleep ? .42 : .15, tailUp: .5 });
   else if (pose === 'rear') { const p = D.rearH > .55 ? -1.0 : -.6; Object.assign(P, { hipY: .4, pitch: p, bl: .12, bk: -.05, fl: D.rearH > .55 ? -.42 : -.6, fk: .15, hp: D.peek ? .75 : -.15, tailUp: -.5 }); }
   else if (pose === 'drink') Object.assign(P, { hp: .95, pitch: .12, fl: -.15, tailUp: -.2 });
@@ -3242,21 +3242,23 @@ function dogTick(dt, t) {
   const k = 1 - Math.exp(-dt * 7);
   for (const key in P) D.cur[key] = lerp(D.cur[key], P[key], k);
   const C = D.cur;
-  D.rollG.rotation.z = C.roll; D.rollG.position.y = C.rollY;
-  D.torso.scale.y = 1 + (D.sleep ? Math.sin(t * 1.7) * .035 : 0); // slow sleeping breaths
-  D.hipG.position.y = C.hipY + (walking ? Math.abs(Math.sin(D.ph)) * (run ? .05 : .015) : 0); D.spine.rotation.x = C.pitch + (run ? Math.sin(D.ph * 2) * .06 : 0);
+  D.rollG.rotation.z = C.roll; D.rollG.position.set(C.cx, C.rollY, C.cz); D.head.position.set(0, .25 - C.neck, .5 - C.neck * .35);
+  { const ph = t * (D.sleep ? 1.3 : walking ? 0 : 2.4), b = walking ? 0 : Math.pow(.5 - .5 * Math.cos(ph), 1.4) * (D.sleep ? 1 : .35); // 0..1, a little pause at the bottom of each breath
+    const g = 1 + b * .085; D.torso.scale.set(.88 * g, 1, g); D.chest.scale.set(.85 * (1 + b * .07), 1 + b * .06, .9 * (1 + b * .05)); D.belly.scale.set(.9 * (1 + b * .1), 1, 1 + b * .12); D.breath = b; }
+  D.hipG.position.y = C.hipY + (walking ? Math.abs(Math.sin(D.ph)) * (run ? .05 : .015) : 0); D.spine.rotation.x = C.pitch + (run ? Math.sin(D.ph * 2) * .06 : 0); D.spine.rotation.y = C.bend;
   // legs: diagonal trot while moving, scratching paws on the machine, a begging paw now and then
   const A1 = run ? .75 : .42, sw = walking ? Math.sin(D.ph) : 0;
   D.FL.forEach((L, i) => { const s = i ? -sw : sw; let a = C.fl - s * A1, kn = walking ? Math.max(0, s) * (run ? 1.0 : .6) : C.fk;
     if (D.scratch && D.pose === 'rear') { const sc = Math.sin(t * 13 + i * Math.PI); a += sc * .3; kn = .35 + Math.max(0, sc) * .6; }
     if (D.pose === 'beg' && !walking && i === 1 && D.paw > 0) { a = -.9; kn = .9; }
+    if (!walking) { a += (i ? -1 : 1) * C.fs; kn += (i ? -1 : 1) * C.fks; }
     L.g.rotation.x = a; L.k.rotation.x = kn; });
-  D.BL.forEach((L, i) => { const s = i ? sw : -sw; L.g.rotation.x = C.bl - s * A1; L.k.rotation.x = walking ? -Math.max(0, -s) * (run ? .9 : .5) + C.bk : C.bk; });
+  D.BL.forEach((L, i) => { const s = i ? sw : -sw, o = walking ? 0 : i ? -1 : 1; L.g.rotation.x = C.bl - s * A1 + o * C.bs; L.k.rotation.x = (walking ? -Math.max(0, -s) * (run ? .9 : .5) + C.bk : C.bk) + o * C.bks; });
   if (D.sleep && D.pose === 'lie' && D.sleepPose !== 'curl' && Math.sin(t * .23) > .93) { const tw = Math.sin(t * 9) * .12; D.FL.forEach((L, i) => L.g.rotation.x += i ? tw : -tw); D.BL.forEach((L, i) => L.g.rotation.x += i ? -tw : tw); }
   if (D.paw > 0) D.paw -= dt;
   // head: look at the diner while begging, ears flop with motion, panting tongue, bark jaw
   let hy = C.hy, hz = C.hz; if (D.look && D.pose === 'beg') { const px = D.look === 'W' ? W.x : intern.x, pz = D.look === 'W' ? W.z : intern.z; let a = Math.atan2(px - D.x, pz - D.z) - D.yaw; hy = clamp(Math.atan2(Math.sin(a), Math.cos(a)), -.9, .9); }
-  D.head.rotation.set(C.hp + (D.pose === 'beg' ? Math.sin(t * 1.3) * .06 : 0), hy, D.pose === 'beg' ? Math.sin(t * .9) * .18 : hz);
+  D.head.rotation.set(C.hp + (D.pose === 'beg' ? Math.sin(t * 1.3) * .06 : 0) - (D.sleep ? (D.breath || 0) * .03 : 0), hy, D.pose === 'beg' ? Math.sin(t * .9) * .18 : hz);
   D.ears.forEach((e, i) => { e.rotation.x = (walking ? Math.sin(D.ph * 2 + i) * (run ? .45 : .18) : 0) + (run ? .5 : 0); });
   if (D.bark > 0) D.bark -= dt;
   const pant = !D.sleep && (run || D.pose === 'beg' || D.wag > 1.2);
