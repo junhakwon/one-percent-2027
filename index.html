@@ -435,7 +435,7 @@ const DR={min:[0,180,5],km:[0,21,.5],reps:[0,100,1],max:[0,40,1],t25:[10,40,.1],
 const KEY='onepct27.v1';
 let S;
 function blank(){return{v:2,logs:[],days:{},ms:{},rv:{},letter:{},set:{saveM:null,daily:3,pullBase:null,jptBase:815,onb:0},made:Date.now()}}
-function load(){try{S=JSON.parse(localStorage.getItem(KEY))||blank()}catch(e){try{const raw=localStorage.getItem(KEY);if(raw)localStorage.setItem(KEY+'.corrupt-'+Date.now(),raw)}catch(_){}S=blank()}if(!S||typeof S!=='object'||Array.isArray(S))S=blank();if(!Array.isArray(S.logs))S.logs=[];const b=blank();S.set=Object.assign(b.set,S.set||{});for(const k of['logs','days','ms','rv','letter'])S[k]=S[k]||b[k]}
+function load(){try{S=JSON.parse(localStorage.getItem(KEY))||blank()}catch(e){try{const raw=localStorage.getItem(KEY);if(raw)localStorage.setItem(KEY+'.corrupt-'+Date.now(),raw)}catch(_){}S=blank()}if(!S||typeof S!=='object'||Array.isArray(S))S=blank();if(!Array.isArray(S.logs))S.logs=[];S.logs=S.logs.filter(l=>l&&typeof l==='object'&&typeof l.d==='string'&&/^\d{4}-\d\d-\d\d$/.test(l.d)&&l.g&&l.id);const b=blank();S.set=Object.assign(b.set,S.set||{});for(const k of['logs','days','ms','rv','letter'])S[k]=S[k]||b[k]}
 function save(){S.upd=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){if(!save.w||Date.now()-save.w>6e4){save.w=Date.now();toast('저장 공간이 부족해요. 백업 후 정리해 주세요')}}dispatchEvent(new Event('onepct:saved'))}
 load();
 
@@ -528,7 +528,7 @@ let SH=null,SHK=null;
 let SHTOK=0,SHF=null;function openSheet(html,gc){const sh=$('#sheet');if(!sh.classList.contains('on'))SHF=document.activeElement;sh.innerHTML='<div class="grab"></div>'+html;{const hb=sh.querySelector('.sh-h b,h2,h3');sh.setAttribute('aria-label',hb?hb.textContent.trim():'시트')}setTimeout(()=>{if(sh.classList.contains('on')&&!sh.contains(document.activeElement)){const x=sh.querySelector('[data-close]');x&&x.focus({preventScroll:true})}},320);sh.style.setProperty('--gc',gc||'#7dd3fc');$('#scrim').hidden=false;const tk=++SHTOK;requestAnimationFrame(()=>{if(tk!==SHTOK)return;$('#scrim').classList.add('on');sh.classList.add('on')});document.body.style.overflow='hidden'}
 function closeSheet(){const f=SHF;SHF=null;if(f&&f.focus&&document.contains(f))setTimeout(()=>{try{f.focus({preventScroll:true})}catch(e){}},0);SHTOK++;SH=null;SHK=null;$('#scrim').classList.remove('on');$('#sheet').classList.remove('on');document.body.style.overflow='';setTimeout(()=>{if(!SHK)$('#scrim').hidden=true},280)}
 $('#scrim').onclick=closeSheet;
-document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('#sheet').classList.contains('on'))closeSheet();else if(document.body.classList.contains('holo')&&M3D)closeHolo()});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('#a4wrap')){closePaper(false);return}if($('#sheet').classList.contains('on'))closeSheet();else if(document.body.classList.contains('holo')&&M3D)closeHolo()});
 (()=>{const sh=$('#sheet');let y0=null,dy=0;sh.addEventListener('touchstart',e=>{if(sh.scrollTop>0||e.target.closest('input,textarea,.dial'))return;y0=e.touches[0].clientY;dy=0},{passive:true});
  sh.addEventListener('touchmove',e=>{if(y0==null)return;dy=e.touches[0].clientY-y0;if(dy>0){sh.style.transition='none';sh.style.transform=`translateY(${dy}px)`}},{passive:true});
  sh.addEventListener('touchend',()=>{if(y0==null)return;sh.style.transition='';sh.style.transform='';if(dy>110)closeSheet();y0=null})})();
@@ -704,7 +704,7 @@ function curve(ser){const W=330,H=170,P=28;const n=Math.max(ser.length,30);const
  <path d="${line(i=>Math.pow(.99,i))}" fill="none" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="4 4" opacity=".6"/>
  <path d="${me}" fill="none" stroke="#7dd3fc" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" style="filter:drop-shadow(0 0 6px rgba(125,211,252,.6))"/>
  <circle cx="${lx}" cy="${Yv(last.v)}" r="5" fill="#7dd3fc" stroke="#070b18" stroke-width="2"/>
- <text x="${lx>W-70?lx-8:lx+8}" y="${Yv(last.v)-9}" text-anchor="${lx>W-70?'end':'start'}" font-size="12" font-weight="800" fill="#7dd3fc">${last.v.toFixed(2)}배</text>
+ <text x="${lx>W-70?lx-8:lx+8}" y="${Math.max(13,Yv(last.v)-9)}" text-anchor="${lx>W-70?'end':'start'}" font-size="12" font-weight="800" fill="#7dd3fc">${last.v.toFixed(2)}배</text>
  <text x="${P}" y="${H-3}" font-size="9.5" fill="#7a829a">${fmtS(ser[0].d)}</text><text x="${W-10}" y="${H-3}" text-anchor="end" font-size="9.5" fill="#7a829a">${n}일</text></svg>`}
 function balance(){const from=addD(today(),-29);return DAILY.map(g=>{const n=new Set(logsOf(g.id,from).map(l=>l.d)).size;return `<div class="bal"><span>${esc(g.e)} ${esc(g.n)}</span><span class="b"><i style="width:${n/30*100}%;background:${g.c}"></i></span><b class="num" style="width:36px;text-align:right">${n}일</b></div>`}).join('')+`<div class="bal"><span>${G.money.e} ${esc(G.money.n)}</span><span class="b"><i style="width:${savedIn(monthKey())?100:0}%;background:#facc15"></i></span><b style="width:36px;text-align:right;font-size:12px">${savedIn(monthKey())?'완료':'<span style="color:var(--mut,#a8916a)">아직</span>'}</b></div>`}
 function reviewCard(){const t=today();const wk=monday(t);const dow=pd(t).getDay();const key=(dow===0||dow===6)?wk:addD(wk,-7);
@@ -766,7 +766,7 @@ document.addEventListener('input',e=>{const t=e.target;
  if(t.dataset.rv){const[k,f]=t.dataset.rv.split(':');S.rv[k]=S.rv[k]||{};S.rv[k][f]=t.value;saveSoon();return}});
 document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='dailySel'){S.set.daily=+t.value;save();render();return}
- if(t.id==='impf'&&t.files[0]){t.files[0].text().then(s=>{const o=JSON.parse(s);if(!o||!Array.isArray(o.logs))throw 0;if(!confirm('백업('+o.logs.length+'개 기록)으로 지금 기록을 바꿀까요?'))return;o.upd=Date.now();localStorage.setItem(KEY,JSON.stringify(o));toast('복원 완료 · 다시 불러오는 중…');setTimeout(()=>location.reload(),700)}).catch(()=>toast('백업 파일을 읽지 못했어요'));t.value=''}});
+ if(t.id==='impf'&&t.files[0]){t.files[0].text().then(s=>{const o=JSON.parse(s);if(!o||!Array.isArray(o.logs)||(o.logs.length&&!o.logs.some(l=>l&&l.d&&l.g)))throw 0;if(!confirm('백업('+o.logs.length+'개 기록)으로 지금 기록을 바꿀까요?'))return;o.upd=Date.now();localStorage.setItem(KEY,JSON.stringify(o));toast('복원 완료 · 다시 불러오는 중…');setTimeout(()=>location.reload(),700)}).catch(()=>toast('백업 파일을 읽지 못했어요'));t.value=''}});
 let lastDay=today(),rsT;
 addEventListener('resize',()=>{clearTimeout(rsT);rsT=setTimeout(()=>{if(false)render()},200)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&today()!==lastDay){if(VIEW===lastDay)VIEW=today();lastDay=today();if(!SHK)render()}});
@@ -816,19 +816,21 @@ function beginNow(){const el=$('#intro');if(el)el.remove();S.set.intro=1;S.set.m
 /* A4 SMART sheet */
 let PAPER_CB=null;
 function openPaper(cb){PAPER_CB=cb||null;if($('#a4wrap'))return;const w=document.createElement('div');w.className='a4wrap';w.id='a4wrap';
- const cur=k=>S.goals&&S.goals[k]||(!S.set.mine?{e:DEFG[k].e,n:DEFG[k].n,S:DEFG[k].t,acts:DEFG[k].acts}:{});
+ let DR0=null;try{DR0=JSON.parse(localStorage.getItem('onepct.a4draft')||'null')}catch(e){}const has=c=>c&&Object.values(c).some(v=>Array.isArray(v)?v.some(Boolean):!!v);
+ const cur=k=>DR0&&has(DR0[k])?DR0[k]:S.goals&&S.goals[k]||(!S.set.mine?{e:DEFG[k].e,n:DEFG[k].n,S:DEFG[k].t,acts:DEFG[k].acts}:{});
  w.innerHTML=`<div class="a4" role="dialog" aria-modal="true" aria-labelledby="a4t"><header><b id="a4t">📄 꿈의 사무실 · 목표 작성지</b><span>벽 8개에 붙일 목표 8개를 SMART로 적어 주세요.<br><b style="display:inline;font-size:12.5px">S</b>구체적 · <b style="display:inline;font-size:12.5px">M</b>측정 가능 · <b style="display:inline;font-size:12.5px">A</b>달성 가능 · <b style="display:inline;font-size:12.5px">R</b>관련성 · <b style="display:inline;font-size:12.5px">T</b>기한</span></header>
  <div class="body">${GOALS.map((g,k)=>{const c=cur(k);return `<div class="gq${goalOk(c)?' ok':''}" data-gq="${k}" style="--gc:${g.c}"><h5><i></i>벽 ${k+1}<em>${goalOk(c)?'✓ 완성':'작성 중'}</em></h5>
-  <div class="nm"><input data-gf="e" maxlength="4" value="${esc(c.e||'')}" placeholder="🎯" aria-label="벽 ${k+1} 이모지"><input data-gf="n" maxlength="12" value="${esc(c.n||'')}" placeholder="목표 이름 (예: 풀업)" aria-label="벽 ${k+1} 목표 이름"></div>
+  <div class="nm"><input data-gf="e" maxlength="12" value="${esc(c.e||'')}" placeholder="🎯" aria-label="벽 ${k+1} 이모지"><input data-gf="n" maxlength="12" value="${esc(c.n||'')}" placeholder="목표 이름 (예: 풀업)" aria-label="벽 ${k+1} 목표 이름"></div>
   <div class="sm">${SMARTK.map(([K,l,ph])=>`<b title="${l}">${K}</b><input data-gf="${K}" maxlength="80" value="${esc(c[K]||'')}" placeholder="${l} ${ph}" aria-label="벽 ${k+1} ${K}: ${l}">`).join('')}</div>
   <details class="ma"><summary>🧩 만다라트 활동 8개 <small>(선택 · 이 층의 벽 8면이 돼요)</small></summary><div class="mag">${[...Array(8)].map((_,i)=>`<input data-ga="${i}" maxlength="30" value="${esc((c.acts||[])[i]||'')}" placeholder="활동 ${i+1}" aria-label="벽 ${k+1} 활동 ${i+1}">`).join('')}</div></details></div>`}).join('')}</div>
  <footer><button class="lat" data-a4="later">나중에</button><button class="sub2" data-a4="submit">제출하기 ✍️</button></footer><div class="pen" aria-hidden="true">🖊️</div></div>`;
  document.body.appendChild(w);setTimeout(()=>{const f=w.querySelector('[data-gf="n"]');if(f&&!f.value)f.focus({preventScroll:true})},700)}
-function readPaper(){const out=[];document.querySelectorAll('#a4wrap [data-gq]').forEach(q=>{const k=+q.dataset.gq,c={};q.querySelectorAll('[data-gf]').forEach(i=>c[i.dataset.gf]=i.value.trim());c.acts=[...q.querySelectorAll('[data-ga]')].map(i=>i.value.trim());out[k]=c});return out}
-function closePaper(submit){const w=$('#a4wrap');if(!w)return;let res=null;
+function readPaper(){const out=[];document.querySelectorAll('#a4wrap [data-gq]').forEach(q=>{const k=+q.dataset.gq,c={};q.querySelectorAll('[data-gf]').forEach(i=>c[i.dataset.gf]=i.value.trim());if(c.e){try{const s=window.Intl&&Intl.Segmenter?[...new Intl.Segmenter().segment(c.e)][0]:null;c.e=s?s.segment:[...c.e].slice(0,2).join('')}catch(e){}}c.acts=[...q.querySelectorAll('[data-ga]')].map(i=>i.value.trim());out[k]=c});return out}
+function closePaper(submit){const w=$('#a4wrap');if(!w)return;let res=null;try{if(submit)localStorage.removeItem('onepct.a4draft');else localStorage.setItem('onepct.a4draft',JSON.stringify(readPaper()))}catch(e){}
  if(submit){const before=GOALS.map(g=>g.n);S.goals=readPaper();S.set.mine=1;applyGoals();save();render();res={complete:goalsComplete(),changed:GOALS.map((g,k)=>g.n!==before[k]||true)}}
  w.querySelector('.a4').classList.add('out');setTimeout(()=>w.remove(),520);
  const cb=PAPER_CB;PAPER_CB=null;dispatchEvent(new CustomEvent('onepct:goals',{detail:res||{later:1}}));if(cb)cb(res);if(!M3D&&res)toast(res.complete?'목표 8개 완성! 🎯':'일부만 적었어요. 언제든 다시 채울 수 있어요')}
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing||e.keyCode===229||!e.target.closest||!e.target.closest('#a4wrap .a4'))return;const L=[...document.querySelectorAll('#a4wrap input')].filter(i=>i.offsetParent);const i=L.indexOf(e.target);if(i<0)return;e.preventDefault();const n=L[i+1];if(n)n.focus();else document.querySelector('#a4wrap [data-a4=submit]').focus()});
 document.addEventListener('input',e=>{const q=e.target.closest&&e.target.closest('#a4wrap [data-gq]');if(!q)return;const c={};q.querySelectorAll('[data-gf]').forEach(i=>c[i.dataset.gf]=i.value.trim());const ok=goalOk(c);q.classList.toggle('ok',ok);q.querySelector('em').textContent=ok?'✓ 완성':'작성 중'});
 /* ===== shop: every record = 10P, every 10th record = +100P bonus stamp; tiers unlock at 10, 20 … 100 records ===== */
 const SHOP=[

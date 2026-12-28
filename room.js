@@ -1028,7 +1028,7 @@ function renderWall(k) {
   let h = `<div class="wh"><div class="t"><span class="e">${A.esc(g.e)}</span><div><b>${A.esc(g.n)} 벽</b><span>${A.esc(g.t)}</span></div><button class="x" data-wx aria-label="닫기">✕</button></div>
    <div class="k"><b>📝 ${L.length}장</b><span>붙어 있어요 · 이번 달 ${L.filter(l => l.d.startsWith(A.today().slice(0, 7))).length}장</span></div>
    <div class="btns"><button data-wsend>📜 이 벽에 두루마리 보내기</button><button data-wgoal>목표 상세</button></div>
-   <div class="wtabs" role="tablist"><button role="tab" data-wtab="notes" class="${wallTab === 'notes' ? 'on' : ''}" aria-selected="${wallTab === 'notes'}">📝 메모 ${L.length}</button><button role="tab" data-wtab="ideas" class="sp ${wallTab === 'ideas' ? 'on' : ''}" aria-selected="${wallTab === 'ideas'}">✨ 목표 너머</button></div></div><div class="wlist">`;
+   <div class="wtabs" role="tablist"><button role="tab" aria-controls="wtp" data-wtab="notes" class="${wallTab === 'notes' ? 'on' : ''}" aria-selected="${wallTab === 'notes'}">📝 메모 ${L.length}</button><button role="tab" aria-controls="wtp" data-wtab="ideas" class="sp ${wallTab === 'ideas' ? 'on' : ''}" aria-selected="${wallTab === 'ideas'}">✨ 목표 너머</button></div></div><div class="wlist" id="wtp" role="tabpanel">`;
   if (wallTab === 'ideas') { wallp.innerHTML = h + ideasHTML(g) + '</div>'; return; }
   if (!L.length) h += `<div class="none">아직 이 벽은 비어 있어요.<br>첫 두루마리를 보내면 직원이 붙여 줄 거예요.</div>`;
   let day = '';
@@ -1044,7 +1044,7 @@ function renderWall(k) {
 // ---- ✨ 목표 너머: the goal's character + how it can grow past the finish line ----
 let wallTab = 'notes', ideaRoll = 0, wallIdeas = [];
 function ideasHTML(g) {
-  const I = ideasFor(g, A.GOALS, Math.floor(Date.now() / 864e5) + ideaRoll * 13), have = new Set(todos().map(t => t.text)); wallIdeas = [];
+  const I = ideasFor(g, A.GOALS, +A.today().replace(/-/g, '') + ideaRoll * 13), have = new Set(todos().map(t => t.text)); wallIdeas = [];
   const row = (x, w) => { const i = wallIdeas.push(x) - 1, got = have.has(`${g.e} ${x}`);
     return `<div class="idr"><p>${w ? `<i>${w.e}</i>` : ''}${A.esc(x)}</p><button data-idea="${i}" ${got ? 'disabled' : ''} aria-label="${got ? '할 일 캡슐에 담겨 있어요' : '할 일 캡슐에 담기'}">${got ? '✓ 담음' : '+ 할 일'}</button></div>`; };
   let h = `<div class="wid"><div class="pc"><small>이 목표의 성격</small><b>${A.esc(I.persona.name)}</b><p>${A.esc(I.persona.desc)}</p><div class="tg">${I.persona.tags.map(t => `<span>${A.esc(t)}</span>`).join('')}</div></div>`;
@@ -1056,6 +1056,7 @@ function openWall(k, tab) { if (k < 0 || k > 7) return; if (tab) wallTab = tab; 
   if (matchMedia('(hover:hover)').matches) setTimeout(() => { if (wallOpen === k && !wallp.contains(document.activeElement)) wallp.querySelector('[data-wx]')?.focus({ preventScroll: true }); }, 60); }
 let wallRet = null;
 function closeWall(keepCam) { if (wallOpen < 0) return; wallOpen = -1; const hadF = wallp.contains(document.activeElement); wallp.hidden = true; if (hadF && wallRet && document.contains(wallRet)) try { wallRet.focus({ preventScroll: true }); } catch (e) { } wallRet = null; if (!keepCam) resetCam(); else mode = 'over'; }
+wallp.addEventListener('keydown', e => { const t = e.target.closest && e.target.closest('[role=tab]'); if (!t || !/^Arrow(Left|Right)$/.test(e.key)) return; e.preventDefault(); const o = wallp.querySelector(`[data-wtab="${t.dataset.wtab === 'notes' ? 'ideas' : 'notes'}"]`); if (o) { o.click(); setTimeout(() => wallp.querySelector(`[data-wtab="${o.dataset.wtab}"]`)?.focus({ preventScroll: true }), 0); } });
 wallp.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const k = wallOpen;
   if (b.dataset.wx != null) closeWall();
