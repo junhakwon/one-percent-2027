@@ -142,20 +142,20 @@ document.head.appendChild(css);
 
 const root = $('#orbit');
 root.innerHTML = `
-<canvas id="gl" aria-label="8개의 목표 벽이 있는 팔각형 사무실"></canvas>
+<canvas id="gl" role="img" aria-label="8개의 목표 벽이 있는 팔각형 사무실"></canvas>
 <div id="rlabels">${A.GOALS.map((g, k) => `<button class="wl" data-wall="${k}" style="--gc:${g.c}" aria-label="${A.esc(g.n)} 벽 열기"><span>${A.esc(g.e)}</span>${A.esc(g.n)}<b>0</b></button>`).join('')}
- <div class="bub" id="bWork"></div><div class="bub alarm" id="bAlarm">🔔 띠링!</div><div class="bub phone" id="bPhone"></div></div>
+ <div class="bub" id="bWork" aria-hidden="true"></div><div class="bub alarm" id="bAlarm" aria-hidden="true">🔔 띠링!</div><div class="bub phone" id="bPhone" aria-hidden="true"></div></div>
 <div class="rm-top"><div class="l"><b id="hDate"></b><span id="hDay"></span><em id="hTheme" role="button" tabindex="0"></em></div>
  <button class="r" id="hIdx" aria-label="성장 지수 · 타임캡슐 열기"><span class="k">성장 지수</span><b id="hIdxV">1.00×</b><span id="hToday"></span></button></div>
 <div class="rm-bar">
- <button class="sq" id="bMenu" aria-label="메뉴" aria-haspopup="true" aria-expanded="false" aria-controls="menu">☰</button>
+ <button class="sq" id="bMenu" aria-label="메뉴" aria-expanded="false" aria-controls="menu">☰</button>
  <button class="main" id="bScroll">📜 두루마리 쓰기</button>
  <button class="sq panic" id="bPanic" aria-label="패닉 To-do 적기">😱<small>To-do</small><i class="bd" hidden></i></button>
  <button class="sq pomo" id="bPomo" aria-label="5분 뽀모도로 시작">🍅<small>5분</small></button>
  <button class="sq" id="bReset" aria-label="처음 시점으로 (R)">⟲</button>
  <button class="ff" id="bFF" hidden>⏩ 빨리 감기</button>
 </div>
-<div class="rm-menu" id="menu" hidden>
+<div class="rm-menu" id="menu" role="group" aria-label="메뉴" hidden>
  <button data-m="paper">📝 목표 작성지 (SMART)</button>
  <button data-m="shop">🛒 사무실 상점</button>
  <button data-m="capsule">💌 타임캡슐 · 설정 · 백업</button>
@@ -167,8 +167,8 @@ root.innerHTML = `
  <button data-m="calls" id="mCalls"></button><button data-m="alarm" id="mAlarm"></button><button data-m="holo" id="mHolo"></button><button data-m="dog" id="mDog"></button><button data-m="2d">▦ 2D 모드</button></div>
 <div class="rm-scroll" id="scroll" role="dialog" aria-modal="true" aria-label="오늘의 두루마리" hidden><div class="scr" id="scr"><div class="rod" id="rodT"></div>
  <div class="paper" id="paper"><h3>오늘의 두루마리</h3><p class="sd" id="sDate"></p>
-  <div class="gpick" id="gpick">${A.GOALS.map((g, k) => `<button data-g="${k}" style="--gc:${g.c}" aria-pressed="false"><span>${A.esc(g.e)}</span>${A.esc(g.n)}</button>`).join('')}</div>
-  <textarea id="stext" maxlength="500" placeholder="목표에 한 걸음 다가간 일을 적어요&#10;예) 아침 5km 달림"></textarea>
+  <div class="gpick" id="gpick" role="group" aria-label="어느 벽에 붙일까요">${A.GOALS.map((g, k) => `<button data-g="${k}" style="--gc:${g.c}" aria-pressed="false"><span>${A.esc(g.e)}</span>${A.esc(g.n)}</button>`).join('')}</div>
+  <textarea id="stext" maxlength="500" aria-label="두루마리에 적을 내용" placeholder="목표에 한 걸음 다가간 일을 적어요&#10;예) 아침 5km 달림"></textarea>
   <span class="cnt" id="sCnt"></span><div class="sacts"><button class="later" id="sLater">나중에</button><button class="num" id="sNum">숫자로 기록</button><button class="mic" id="sMic" aria-label="말로 적기" aria-pressed="false">🎤</button><button class="send" id="sSend" disabled>📨 보내기</button></div></div>
  <div class="rod" id="rodB"></div></div></div>
 <section class="rm-wall" id="wallp" role="dialog" aria-label="목표 벽" hidden></section>
@@ -320,7 +320,7 @@ function drawBoard(k) {
     });
   }
   W.tex.needsUpdate = true;
-  labelEls[k].querySelector('b').textContent = n;
+  labelEls[k].querySelector('b').textContent = n; labelEls[k].setAttribute('aria-label', `${A.GOALS[k].n} 벽 열기, 메모 ${n}장`);
 }
 function noteTexture(l, g) {
   const c = document.createElement('canvas'), s = slotRect(0); c.width = Math.round(s.w * 2.2); c.height = Math.round(s.h * 2.2 + 30);
@@ -1046,7 +1046,7 @@ let wallTab = 'notes', ideaRoll = 0, wallIdeas = [];
 function ideasHTML(g) {
   const I = ideasFor(g, A.GOALS, +A.today().replace(/-/g, '') + ideaRoll * 13), have = new Set(todos().map(t => t.text)); wallIdeas = [];
   const row = (x, w) => { const i = wallIdeas.push(x) - 1, got = have.has(`${g.e} ${x}`);
-    return `<div class="idr"><p>${w ? `<i>${w.e}</i>` : ''}${A.esc(x)}</p><button data-idea="${i}" ${got ? 'disabled' : ''} aria-label="${got ? '할 일 캡슐에 담겨 있어요' : '할 일 캡슐에 담기'}">${got ? '✓ 담음' : '+ 할 일'}</button></div>`; };
+    return `<div class="idr"><p>${w ? `<i>${A.esc(w.e)}</i>` : ''}${A.esc(x)}</p><button data-idea="${i}" ${got ? 'disabled' : ''} aria-label="${got ? '할 일 캡슐에 담겨 있어요' : '할 일 캡슐에 담기'}">${got ? '✓ 담음' : '+ 할 일'}</button></div>`; };
   let h = `<div class="wid"><div class="pc"><small>이 목표의 성격</small><b>${A.esc(I.persona.name)}</b><p>${A.esc(I.persona.desc)}</p><div class="tg">${I.persona.tags.map(t => `<span>${A.esc(t)}</span>`).join('')}</div></div>`;
   I.levels.forEach((L, i) => { h += `<h5>${LEVELS[i][0]} ${LEVELS[i][1]}<em>${LEVELS[i][2]}</em></h5>` + L.map(x => row(x)).join(''); });
   if (I.combos.length) h += `<h5>🔀 다른 벽과 섞으면<em>목표끼리 시너지</em></h5>` + I.combos.map(c => row(c.text, c.with)).join('');
@@ -1302,7 +1302,8 @@ addEventListener('onepct:logged', e => { const gid = e.detail && e.detail.g; con
 function proj(v) { tmp2.copy(v).project(camera); if (tmp2.z > 1) return null; return [(tmp2.x * .5 + .5) * innerWidth, (-tmp2.y * .5 + .5) * innerHeight]; }
 let HUDR = [], hudN = 0;
 function hudRects() { const now = performance.now(); if (now - hudN < 400) return HUDR; hudN = now; HUDR = ['.rm-top .l', '#hIdx', '.sbanner'].map(s => document.querySelector(s)).filter(Boolean).map(e => e.getBoundingClientRect()); return HUDR; }
-function placeEl(el, q, op, dy = 0) { if (!q || op <= 0) { if (el._op !== 0) { el._op = 0; el._tf = ''; el.style.opacity = 0; el.style.pointerEvents = 'none'; } return; }
+function placeEl(el, q, op, dy = 0) { if (!q || op <= 0) { if (el._op !== 0) { el._op = 0; el._tf = ''; el.style.opacity = 0; el.style.pointerEvents = 'none'; if (el.tagName === 'BUTTON') { el.tabIndex = -1; el.setAttribute('aria-hidden', 'true'); } } return; }
+  if (el._op === 0 && el.tagName === 'BUTTON') { el.tabIndex = 0; el.removeAttribute('aria-hidden'); }
   const hw = (el.offsetWidth || 0) / 2 + 6, x = hw * 2 < innerWidth ? clamp(q[0], hw, innerWidth - hw) : innerWidth / 2; let y = Math.max((el.offsetHeight || 0) + 4, q[1] + dy);
   if (el.classList.contains('bub')) { const h = el.offsetHeight || 0; for (const r of hudRects()) if (x + hw - 6 > r.left && x - hw + 6 < r.right && y - h < r.bottom + 4) y = r.bottom + h + 6;
     if (placeEl.ft !== t) { placeEl.ft = t; placeEl.B = []; }
@@ -1891,8 +1892,8 @@ mesh(new THREE.CylinderGeometry(.012, .012, .16, 10), M(0x1d4ed8, { roughness: .
 let introOn = false, armS = 1, holdA4 = false;
 function refreshGoalUI(k) {
   buildHolo(k);
-  const g = A.GOALS[k], lb = labelEls[k]; lb.innerHTML = `<span>${g.e}</span>${A.esc(g.n)}<b>${walls[k].n || 0}</b>`; lb.setAttribute('aria-label', `${g.n} 벽 열기`);
-  const gb = document.querySelector(`#gpick [data-g="${k}"]`); if (gb) gb.innerHTML = `<span>${g.e}</span>${A.esc(g.n)}`;
+  const g = A.GOALS[k], lb = labelEls[k]; lb.innerHTML = `<span>${A.esc(g.e)}</span>${A.esc(g.n)}<b>${walls[k].n || 0}</b>`; lb.setAttribute('aria-label', `${g.n} 벽 열기, 메모 ${walls[k].n || 0}장`);
+  const gb = document.querySelector(`#gpick [data-g="${k}"]`); if (gb) gb.innerHTML = `<span>${A.esc(g.e)}</span>${A.esc(g.n)}`;
   drawBoard(k); walls[k].flash = 1; lb.classList.remove('flash'); void lb.offsetWidth; lb.classList.add('flash');
 }
 function introTick() {
@@ -3079,7 +3080,7 @@ const dog = (() => {
   return { root, rollG, torso, sleepPose: 'flop', hipG, spine, head, jaw, tongue, eyes, ears, FL, BL, tail, bedG, bowl, cur: { ...S0 }, S0,
     x: BED[0], z: BED[1], yaw: .6, yawT: .6, pose: 'lie', path: null, speed: 1, run: false, ph: 0, moving: false, waitT: 0, wag: 1, scratch: false, bark: 0, sayT: 0, look: null, sleep: false, beg: null, mode: 'bed', y: 0, inBed: true };
 })();
-const bDog = document.createElement('div'); bDog.className = 'bub'; bDog.id = 'bDog'; bWork.parentNode.appendChild(bDog);
+const bDog = document.createElement('div'); bDog.className = 'bub'; bDog.id = 'bDog'; bDog.setAttribute('aria-hidden', 'true'); bWork.parentNode.appendChild(bDog);
 function sayD(t, d = 1.4) { dog.sayT = d; bDog.textContent = '🐕 ' + t; }
 function woof(delay = 0, big = 1) { if (!alarmOn()) return; const c = actx(); if (!c) return; const t = c.currentTime + delay, o = c.createOscillator(), o2 = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain();
   o.type = 'sawtooth'; o2.type = 'square'; o.frequency.setValueAtTime(560 * big, t); o.frequency.exponentialRampToValueAtTime(190, t + .14); o2.frequency.setValueAtTime(280 * big, t); o2.frequency.exponentialRampToValueAtTime(120, t + .14);
