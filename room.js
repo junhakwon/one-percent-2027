@@ -1368,7 +1368,7 @@ function frame(now) {
   renderer.render(scene, camera);
   // DOM layer: wall labels, speech bubbles
   walls.forEach(w => { const d = dirOf(w.k); tmp.set(d.x * (AP - .25), H + .35 - (w.cut * 3), d.z * (AP - .25)); const q = proj(tmp);
-    placeEl(labelEls[w.k], q, cine.mode || w.cut > .5 || (wallOpen >= 0 && wallOpen !== w.k) ? 0 : 1); });
+    placeEl(labelEls[w.k], q, cine.mode || follow || w.cut > .5 || (wallOpen >= 0 && wallOpen !== w.k) ? 0 : 1); });
   if (sayT > 0 && W.out) sayT = 0;
   if (sayT > 0) { sayT -= dt * SPEED; W.head.getWorldPosition(tmp); tmp.y += .55; const q = proj(tmp); bubW = sayT > 0 && q ? q : null; placeEl(bWork, q, Math.min(1, sayT * 3)); } else { placeEl(bWork, null, 0); bubW = null; }
   if (alarmT > 0) { alarmLamp.getWorldPosition(tmp); tmp.y += .3; placeEl(bAlarm, proj(tmp), 1); } else placeEl(bAlarm, null, 0);
