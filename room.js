@@ -2173,7 +2173,7 @@ function openTodoPad(cb) {
   ov.querySelector('.ok').onclick = finish; ov.querySelector('.x').onclick = finish;
   ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); finish(); } });
 }
-const mdT = t => { if (!t || t < 1e11) return ''; const d = new Date(t); return isNaN(d) ? '' : `${d.getMonth() + 1}/${d.getDate()}`; };
+const mdT = t => { if (!t || t < 1e11) return ''; const d = new Date(t); if (isNaN(d)) return ''; const n = new Date(); return d.toDateString() === n.toDateString() ? '오늘' : `${d.getMonth() + 1}/${d.getDate()}`; };
 function openTodoList() {
   if (openTodoList.on || $('.tdo')) return; openTodoList.on = true; setTimeout(() => { openTodoList.on = false; }, 700);
   tcap.classList.add('open'); sfx.pop();
@@ -3516,7 +3516,7 @@ function officeTick(dt, t) { nightTick(dt, t); mealTick(dt, t); internTick(dt, t
 let chairTurn = 0;
 addEventListener('onepct:intro', e => introScene(!!(e.detail && e.detail.again)));
 
-{ let day = A.today(); setInterval(() => { if (A.today() !== day) { day = A.today(); sync(); } }, 30e3); }
+
 /* ---------- boot ---------- */
 cam.r = 40; cam.tr = 26; cam.ph = .5;
 resize(); cam.tr = overR(); sync(); drawMenu();

@@ -8,6 +8,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="1% 2027">
 <meta name="theme-color" content="#1b2233">
+<meta name="description" content="2027년 목표 8개를 매일 1%씩 기록하는 꿈의 사무실">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
@@ -649,8 +651,8 @@ function goalChart(g){let pts=[],tg=null,unit='',bars=false;const A=logsOf(g.id)
  if(!bars&&!pts.length)return '';if(bars&&!pts.some(p=>p[1]))return '';
  const W=320,H=130,P=20;const vals=pts.map(p=>p[1]).concat(tg!=null?[tg]:[]);let mn=bars?0:Math.min(...vals),mx=Math.max(...vals,1);if(mn===mx){mn-=1;mx+=1}const pp=(mx-mn)*.12;mx+=pp;if(!bars)mn-=pp;
  const Yv=v=>H-P-(v-mn)/(mx-mn)*(H-P-10);let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(g.n)} 추이">`;
- if(tg!=null)s+=`<line x1="0" x2="${W}" y1="${Yv(tg)}" y2="${Yv(tg)}" stroke="#6b5536" stroke-dasharray="4 4" opacity=".45"/><text x="${W-2}" y="${Yv(tg)-4}" text-anchor="end" font-size="10" fill="#6b5536">목표 ${fmtN(tg)}${unit}</text>`;
- if(bars){const bw=W/pts.length;pts.forEach((p,i)=>{const y=Yv(p[1]);s+=`<rect x="${i*bw+8}" y="${y}" width="${bw-16}" height="${Math.max(0,H-P-y)}" rx="4" fill="${g.c}" opacity="${p[0]===monthKey()?1:.5}"/><text x="${i*bw+bw/2}" y="${H-5}" text-anchor="middle" font-size="10" fill="#7a829a">${+p[0].slice(5)}월</text>`;if(p[1])s+=`<text x="${i*bw+bw/2}" y="${y-4}" text-anchor="middle" font-size="10" font-weight="700" fill="#2b1d0c">${fmtN(Math.round(p[1]))}</text>`})}
+ if(tg!=null)s+=`<line x1="0" x2="${W}" y1="${Yv(tg)}" y2="${Yv(tg)}" stroke="#6b5536" stroke-dasharray="4 4" opacity=".45"/><text x="${W-2}" y="${Yv(tg)-4}" text-anchor="end" font-size="10" fill="#6b5536" stroke="#fffaf0" stroke-width="3" paint-order="stroke">목표 ${fmtN(tg)}${unit}</text>`;
+ if(bars){const bw=W/pts.length;pts.forEach((p,i)=>{const y=Yv(p[1]);s+=`<rect x="${i*bw+8}" y="${y}" width="${bw-16}" height="${Math.max(0,H-P-y)}" rx="4" fill="${g.c}" opacity="${p[0]===monthKey()?1:.5}"/><text x="${i*bw+bw/2}" y="${H-5}" text-anchor="middle" font-size="10" fill="#7a829a">${+p[0].slice(5)}월</text>`;if(p[1])s+=`<text x="${i*bw+bw/2}" y="${y-4}" text-anchor="middle" font-size="10" font-weight="700" fill="#2b1d0c" stroke="#fffaf0" stroke-width="3" paint-order="stroke">${fmtN(Math.round(p[1]))}</text>`})}
  else{const n=pts.length;const X=i=>n<2?W/2:14+i/(n-1)*(W-28);s+=`<path d="${pts.map((p,i)=>(i?'L':'M')+X(i)+' '+Yv(p[1])).join('')}" fill="none" stroke="${g.c}" stroke-width="2.5" stroke-linejoin="round"/>`;
   pts.forEach((p,i)=>{s+=`<circle cx="${X(i)}" cy="${Yv(p[1])}" r="3.5" fill="#fffaf0" stroke="${g.c}" stroke-width="2"/>`;if(i===n-1||i===0)s+=`<text x="${X(i)}" y="${Yv(p[1])-8}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#2b1d0c">${fmtN(p[1])}${unit}</text><text x="${X(i)}" y="${H-5}" text-anchor="middle" font-size="9.5" fill="#7a829a">${fmtS(p[0])}</text>`})}
  return s+'</svg>'}
