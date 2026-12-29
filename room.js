@@ -433,6 +433,7 @@ const chairM = M(0x2d3748, { roughness: .6 });
 mesh(new THREE.BoxGeometry(.52, .08, .5), chairM, chair, 0, .47, 0); mesh(new THREE.BoxGeometry(.5, .62, .07), chairM, chair, 0, .84, .25);
 mesh(new THREE.CylinderGeometry(.03, .03, .4, 8), metal, chair, 0, .24, 0);
 for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; const leg = mesh(new THREE.BoxGeometry(.04, .03, .3), metal, chair, Math.sin(a) * .15, .04, Math.cos(a) * .15); leg.rotation.y = a; }
+{ const old = chair.children.slice(); swapModel('models/wchair_top.glb', chair, old); swapModel('models/wchair_base.glb', chair, []); } // Blender task chair (seat+back / wheeled base)
 // ceiling lamp shade (floating)
 
 
@@ -2573,7 +2574,8 @@ const iChair = new THREE.Group(); scene.add(iChair); iChair.position.set(INT_SEA
 { const pm = M(0x7c3aed, { roughness: .6 }); const seat = new THREE.Group(); iChair.add(seat); iChair.userData.seat = seat;
   mesh(new THREE.BoxGeometry(.5, .08, .48), pm, seat, 0, .47, 0); mesh(new THREE.BoxGeometry(.48, .58, .07), pm, seat, 0, .82, .24);
   mesh(new THREE.CylinderGeometry(.03, .03, .4, 8), metal, iChair, 0, .24, 0);
-  for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; mesh(new THREE.BoxGeometry(.04, .03, .3), metal, iChair, Math.sin(a) * .15, .04, Math.cos(a) * .15).rotation.y = a; } }
+  for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; mesh(new THREE.BoxGeometry(.04, .03, .3), metal, iChair, Math.sin(a) * .15, .04, Math.cos(a) * .15).rotation.y = a; }
+  swapModel('models/ichair_top.glb', seat, seat.children.slice()); swapModel('models/wchair_base.glb', iChair, iChair.children.filter(o => o !== seat)); }
 // the intern's body (same build as the worker, younger: hoodie, messy hair, headphones)
 const I = { root: new THREE.Group() }; scene.add(I.root);
 { const hood = M(0xfbbf24, { roughness: .8 }), jeans = M(0x3b5b8a, { roughness: .8 }), hair2 = M(0x6b3f1d), sneak = M(0xf8fafc, { roughness: .5 }); I.mats = { hood, jeans };
