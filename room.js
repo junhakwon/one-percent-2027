@@ -345,6 +345,7 @@ const wood = M(0x9a7350, { roughness: .6 }), metal = M(0x4b5563, { roughness: .4
 mesh(new THREE.BoxGeometry(2.1, .07, 1.0), wood, desk, 0, .74, -.3);
 for (const [x, z] of [[-1, -.75], [1, -.75], [-1, .15], [1, .15]]) mesh(new THREE.BoxGeometry(.06, .72, .06), metal, desk, x, .36, z);
 mesh(new THREE.BoxGeometry(.5, .5, .9), M(0x7f8b99, { roughness: .5 }), desk, -.72, .46, -.3).scale.set(1, 1, 1);
+swapModel('models/desk_worker.glb', desk, desk.children.slice(0, 6)); // Blender desk: top, steel frames, pedestal (the sliding drawer stays)
 // monitor stand sits BEHIND the bezel (bezel back face is z -.685) so it never pokes through the screen
 mesh(new THREE.BoxGeometry(.22, .03, .16), metal, desk, 0, .79, -.72);
 mesh(new THREE.BoxGeometry(.05, .34, .04), metal, desk, 0, .95, -.705);
@@ -2559,6 +2560,7 @@ const intG = new THREE.Group(); scene.add(intG); intG.position.set(INT_DESK[0], 
 { const dw = M(0xd6c3a5, { roughness: .6 });
   mesh(new THREE.BoxGeometry(1.25, .05, .62), dw, intG, 0, .72, 0);
   for (const [x, z] of [[-.58, -.26], [.58, -.26], [-.58, .26], [.58, .26]]) mesh(new THREE.BoxGeometry(.04, .7, .04), metal, intG, x, .35, z);
+  swapModel('models/desk_intern.glb', intG, intG.children.slice(0, 5)); // Blender desk with hairpin legs
   mesh(new THREE.BoxGeometry(.36, .012, .25), M(0x9ca3af, { metalness: .6, roughness: .3 }), intG, 0, .752, .06);
   const lid = new THREE.Group(); intG.add(lid); lid.position.set(0, .755, -.065); lid.rotation.x = -.25;
   mesh(new THREE.BoxGeometry(.36, .24, .01), M(0x9ca3af, { metalness: .6, roughness: .3 }), lid, 0, .12, -.006);
