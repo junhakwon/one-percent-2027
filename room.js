@@ -3100,13 +3100,13 @@ const dog = (() => {
   const torso = cap(.15, .36, fur, spine, 0, .05, .2, Math.PI / 2); torso.scale.x = .88; // torso
   const chest = mesh(new THREE.SphereGeometry(.14, 16, 12), light, spine, 0, .02, .36); chest.scale.set(.85, 1, .9); // chest fluff
   const belly = cap(.06, .2, light, spine, 0, -.07, .18, Math.PI / 2); belly.scale.x = .9;        // belly feathering
-  cap(.085, .14, fur, spine, 0, .15, .43, -.75);                             // neck
+  const neck = cap(.085, .14, fur, spine, 0, .15, .43, -.75);               // neck
   const head = new THREE.Group(); spine.add(head); head.position.set(0, .25, .5);
-  mesh(new THREE.SphereGeometry(.115, 18, 14), fur, head, 0, 0, 0).scale.set(.95, 1, 1.05);
-  cap(.055, .08, light, head, 0, -.035, .12, Math.PI / 2);                   // muzzle
-  mesh(new THREE.SphereGeometry(.026, 10, 8), blk, head, 0, -.012, .205);    // nose
+  const skull = mesh(new THREE.SphereGeometry(.115, 18, 14), fur, head, 0, 0, 0); skull.scale.set(.95, 1, 1.05);
+  const muzzle = cap(.055, .08, light, head, 0, -.035, .12, Math.PI / 2);   // muzzle
+  const noseM = mesh(new THREE.SphereGeometry(.026, 10, 8), blk, head, 0, -.012, .205); // nose
   const jaw = new THREE.Group(); head.add(jaw); jaw.position.set(0, -.07, .06);
-  mesh(new THREE.BoxGeometry(.07, .022, .1), light, jaw, 0, 0, .05);
+  const jawM = mesh(new THREE.BoxGeometry(.07, .022, .1), light, jaw, 0, 0, .05);
   const tongue = mesh(new THREE.BoxGeometry(.04, .008, .07), pink, jaw, 0, .012, .07, false);
   const eyes = [-1, 1].map(s => mesh(new THREE.SphereGeometry(.017, 10, 8), blk, head, s * .05, .04, .088, false));
   const ears = [-1, 1].map(s => { const e = new THREE.Group(); head.add(e); e.position.set(s * .095, .06, -.005); const m = mesh(new THREE.SphereGeometry(.07, 12, 10), darkF, e, s * .018, -.075, 0); m.scale.set(.35, 1, .72); e.rotation.z = s * .22; return e; });
@@ -3116,7 +3116,17 @@ const dog = (() => {
   const FL = [leg(spine, -.085, 0, .4, .046), leg(spine, .085, 0, .4, .046)], BL = [leg(hipG, -.085, 0, 0, .062), leg(hipG, .085, 0, 0, .062)];
   const tail = []; { let par = hipG, pz = -.06; for (let i = 0; i < 4; i++) { const g = new THREE.Group(); par.add(g); g.position.set(0, i ? 0 : .07, pz); cap(.034 - i * .006, .09, i ? light : fur, g, 0, 0, -.06, Math.PI / 2); tail.push(g); par = g; pz = -.12; } }
   const collar = mesh(new THREE.TorusGeometry(.08, .014, 6, 18), M(0xdc2626, { roughness: .5 }), spine, 0, .13, .45, false); collar.rotation.x = Math.PI / 2 - .75;
-  mesh(new THREE.CylinderGeometry(.018, .018, .006, 10), M(0xfacc15, { metalness: .8, roughness: .3 }), spine, 0, .07, .5, false).rotation.x = Math.PI / 2 - .3;
+  const tag = mesh(new THREE.CylinderGeometry(.018, .018, .006, 10), M(0xfacc15, { metalness: .8, roughness: .3 }), spine, 0, .07, .5, false); tag.rotation.x = Math.PI / 2 - .3;
+  // sculpted golden retriever (tools/blender/dog.py): each part rides the same animated group as the primitive it replaces, so every pose still works
+  gltfL.load('models/dog.glb', g => { const S = g.scene;
+    const put = (n, par, olds) => { const src = S.getObjectByName(n); if (!src) return null; const m = src.clone(); m.traverse(o => { if (o.isMesh) { o.castShadow = !lite; o.receiveShadow = true; } }); par.add(m); for (const o of olds) o.visible = false; return m; };
+    const bm = put('dogBody', spine, [torso, chest, belly, neck]); if (bm) dog.bodyM = bm;
+    put('dogHead', head, [skull, muzzle]); put('dogNose', head, [noseM]); put('dogJaw', jaw, [jawM]);
+    collar.position.set(0, .15, .43); collar.rotation.x = -.9; collar.scale.setScalar(1.22); tag.position.set(0, .07, .53); tag.rotation.x = Math.PI / 2;
+    ears.forEach((e, i) => put(i ? 'dogEarR' : 'dogEarL', e, [e.children[0]]));
+    for (const [L, U, D] of [[FL, 'dogLegFU', 'dogLegFL'], [BL, 'dogLegBU', 'dogLegBL']]) for (const l of L) { put(U, l.g, [l.g.children[0]]); put(D, l.k, [l.k.children[0], l.k.children[1]]); }
+    tail.forEach((t, i) => put('dogTail' + i, t, [t.children[0]]));
+  }, undefined, e => console.warn('model dog', e));
   // bed: round cushion with a soft rim, a bone toy and a water bowl
   const bedG = new THREE.Group(); scene.add(bedG); bedG.position.set(BED[0], 0, BED[1]); bedG.userData.solid = true;
   const rim = mesh(new THREE.TorusGeometry(.56, .12, 10, 32), M(0x9a3412, { roughness: 1 }), bedG, 0, .1, 0); rim.rotation.x = Math.PI / 2; rim.scale.z = .9;
@@ -3281,7 +3291,7 @@ function dogTick(dt, t) {
   const C = D.cur;
   D.rollG.rotation.z = C.roll; D.rollG.position.set(C.cx, C.rollY, C.cz); D.head.position.set(0, .25 - C.neck, .5 - C.neck * .35);
   { const ph = t * (D.sleep ? 1.3 : walking ? 0 : 2.4), b = walking ? 0 : Math.pow(.5 - .5 * Math.cos(ph), 1.4) * (D.sleep ? 1 : .35); // 0..1, a little pause at the bottom of each breath
-    const g = 1 + b * .085; D.torso.scale.set(.88 * g, 1, g); D.chest.scale.set(.85 * (1 + b * .07), 1 + b * .06, .9 * (1 + b * .05)); D.belly.scale.set(.9 * (1 + b * .1), 1, 1 + b * .12); D.breath = b; }
+    const g = 1 + b * .085; D.torso.scale.set(.88 * g, 1, g); D.chest.scale.set(.85 * (1 + b * .07), 1 + b * .06, .9 * (1 + b * .05)); D.belly.scale.set(.9 * (1 + b * .1), 1, 1 + b * .12); if (D.bodyM) D.bodyM.scale.set(1 + b * .07, 1 + b * .08, 1); D.breath = b; }
   D.hipG.position.y = C.hipY + (walking ? Math.abs(Math.sin(D.ph)) * (run ? .05 : .015) : 0); D.spine.rotation.x = C.pitch + (run ? Math.sin(D.ph * 2) * .06 : 0); D.spine.rotation.y = C.bend;
   // legs: diagonal trot while moving, scratching paws on the machine, a begging paw now and then
   const A1 = run ? .75 : .42, sw = walking ? Math.sin(D.ph) : 0;

@@ -33,16 +33,16 @@ def finish(o, m=None, smooth=True, bevel=0, bseg=3, subd=0):
 
 def active(): return bpy.context.active_object
 
-def export(path):
+def export(path, **kw):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_apply=True, export_yup=True, export_cameras=False, export_lights=False,
         export_draco_mesh_compression_enable=os.environ.get('NO_DRACO') != '1', export_draco_mesh_compression_level=7,
-        export_draco_position_quantization=14, export_draco_normal_quantization=10, export_draco_texcoord_quantization=12)
+        export_draco_position_quantization=14, export_draco_normal_quantization=10, export_draco_texcoord_quantization=12, **kw)
     print('EXPORTED', path, os.path.getsize(path), 'bytes', sum(len(o.data.polygons) for o in bpy.data.objects if o.type == 'MESH'), 'faces (pre-modifier)')
 
-def preview(path, target=(0, 0, .1), dist=2.2, elev=35, az=30):
+def preview(path, target=(0, 0, .1), dist=2.2, elev=35, az=30, color='MATERIAL'):
     sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'
-    sc.display.shading.light = 'STUDIO'; sc.display.shading.color_type = 'MATERIAL'; sc.display.shading.show_cavity = True
+    sc.display.shading.light = 'STUDIO'; sc.display.shading.color_type = color; sc.display.shading.show_cavity = True
     sc.render.resolution_x = sc.render.resolution_y = 640; sc.render.film_transparent = False
     world = bpy.data.worlds.new('w'); sc.world = world
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera = cam

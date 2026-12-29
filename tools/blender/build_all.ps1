@@ -8,3 +8,4 @@ Run 'officechair.py' @((Join-Path $M 'ichair'), '-', '#7c3aed')
 Remove-Item (Join-Path $M 'ichair_base.glb') -ErrorAction SilentlyContinue   # the intern chair reuses wchair_base
 Run 'desk.py' @((Join-Path $M 'desk_worker.glb'), '-', 'worker')
 Run 'desk.py' @((Join-Path $M 'desk_intern.glb'), '-', 'intern')
+Run 'dog.py' @((Join-Path $M 'dog.glb'))
