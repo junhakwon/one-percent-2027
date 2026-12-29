@@ -247,6 +247,9 @@ const walls = A.GOALS.map((g, k) => {
 // corner pillars
 const pillars = Array.from({ length: N }, (_, i) => { const a = i * Math.PI / 4, r = RV + .12;
   const p = mesh(new THREE.CylinderGeometry(.17, .17, H, 10), M(0xe7e1d6), scene, Math.sin(a) * r, H / 2, Math.cos(a) * r); return p; });
+{ // turned pillars: plinth, softly stepped base, shaft, flared capital (was a 10-sided tube)
+  const pts = [[.001, 0], [.215, 0], [.215, .09], [.2, .11], [.19, .14], [.176, .17], [.168, .21], [.165, H - .32], [.17, H - .25], [.185, H - .2], [.2, H - .15], [.206, H - .1], [.206, H], [.001, H]].map(([r, y]) => new THREE.Vector2(r, y - H / 2)); // fallback; props.glb brings the Blender pillar with crisp steps
+  const pg = new THREE.LatheGeometry(pts, 40); pillars.forEach(p => p.geometry = pg); }
 
 // hidden LED strip behind each cork board: the frame stands off the wall and warm light spills out around its edges
 // (no fixtures in view — the "seamless" look). One wall-sized additive plane per wall, with a soft halo texture.
@@ -354,9 +357,10 @@ for (const [x, z] of [[-1, -.75], [1, -.75], [-1, .15], [1, .15]]) mesh(new THRE
 mesh(new THREE.BoxGeometry(.5, .5, .9), M(0x7f8b99, { roughness: .5 }), desk, -.72, .46, -.3).scale.set(1, 1, 1);
 swapModel('models/desk_worker.glb', desk, desk.children.slice(0, 6)); // Blender desk: top, steel frames, pedestal (the sliding drawer stays)
 // monitor stand sits BEHIND the bezel (bezel back face is z -.685) so it never pokes through the screen
-mesh(new THREE.BoxGeometry(.22, .03, .16), metal, desk, 0, .79, -.72);
-mesh(new THREE.BoxGeometry(.05, .34, .04), metal, desk, 0, .95, -.705);
-mesh(new THREE.BoxGeometry(1.0, .6, .05), M(0x111318, { roughness: .35 }), desk, 0, 1.16, -.66);
+const BP = {}; // primitives that tools/blender/props.py replaces once models/props.glb loads
+BP.monB = mesh(new THREE.BoxGeometry(.22, .03, .16), metal, desk, 0, .79, -.72);
+BP.monN = mesh(new THREE.BoxGeometry(.05, .34, .04), metal, desk, 0, .95, -.705);
+BP.monP = mesh(new THREE.BoxGeometry(1.0, .6, .05), M(0x111318, { roughness: .35 }), desk, 0, 1.16, -.66);
 const scrC = document.createElement('canvas'); scrC.width = 512; scrC.height = 300; const sx = scrC.getContext('2d');
 const scrTex = new THREE.CanvasTexture(scrC); scrTex.colorSpace = THREE.SRGBColorSpace;
 const screen = mesh(new THREE.PlaneGeometry(.92, .52), new THREE.MeshBasicMaterial({ map: scrTex, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), desk, 0, 1.16, -.625, false);
@@ -373,7 +377,7 @@ function drawScreen(f) {
 drawScreen(1);
 // keyboard: dark case, 4 rows of light keycaps + a bottom row with a spacebar; keys dip while he types
 const kb = { g: new THREE.Group(), keys: [], T: 0 }; desk.add(kb.g); kb.g.position.set(0, .775, .02);
-mesh(new THREE.BoxGeometry(.46, .014, .158), M(0x1f2430, { roughness: .45, metalness: .2 }), kb.g, 0, .007, 0);
+BP.kbCase = mesh(new THREE.BoxGeometry(.46, .014, .158), M(0x1f2430, { roughness: .45, metalness: .2 }), kb.g, 0, .007, 0);
 mesh(new THREE.BoxGeometry(.44, .004, .14), M(0x111318), kb.g, 0, .0145, 0, false);
 { const capM = M(0xe8eaee, { roughness: .5 }), modM = M(0xb8bfcb, { roughness: .5 }), escM = M(0xef4444, { roughness: .5 }), entM = M(0x60a5fa, { roughness: .5 });
   const key = (x, z, w, m) => { const k = mesh(new THREE.BoxGeometry(w, .008, .022), m, kb.g, x, .02, z, false); kb.keys.push(k); return k; };
@@ -1413,7 +1417,7 @@ function frame(now) {
   const pf = new THREE.Group(); desk.add(pf); pf.position.set(-.6, .775, -.6); pf.rotation.y = .3;
   const fw = .13, fh = fw * 497 / 320, wood2 = M(0x6b4423, { roughness: .5 });
   const tilt = new THREE.Group(); pf.add(tilt); tilt.rotation.x = -.16;
-  mesh(new THREE.BoxGeometry(fw + .03, fh + .03, .014), wood2, tilt, 0, (fh + .03) / 2, 0);
+  BP.pfTilt = tilt; BP.pfF = mesh(new THREE.BoxGeometry(fw + .03, fh + .03, .014), wood2, tilt, 0, (fh + .03) / 2, 0);
   const ptex = new THREE.TextureLoader().load('./frame.jpg', () => { /* loaded */ }); ptex.colorSpace = THREE.SRGBColorSpace; ptex.anisotropy = MAXANI;
   mesh(new THREE.PlaneGeometry(fw, fh), new THREE.MeshStandardMaterial({ map: ptex, roughness: .35, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), tilt, 0, (fh + .03) / 2, .009, false);
   const leg = mesh(new THREE.BoxGeometry(.03, fh * .8, .008), wood2, pf, 0, fh * .38, -.06, false); leg.rotation.x = .38; // easel stand behind
@@ -1423,18 +1427,31 @@ function frame(now) {
 const bPhone = $('#bPhone');
 const phone = new THREE.Group(); desk.add(phone); phone.position.set(-.72, .775, -.36); phone.rotation.y = Math.atan2(.72, 1.02); // keypad faces the worker's seat
 const phM = M(0x1f2937, { roughness: .35 });
-mesh(new THREE.BoxGeometry(.26, .045, .21), phM, phone, 0, .0225, 0);
+BP.phB = mesh(new THREE.BoxGeometry(.26, .045, .21), phM, phone, 0, .0225, 0);
 { const kp = new THREE.Group(); phone.add(kp); kp.position.set(.045, .055, .0); kp.rotation.x = .28; // keypad slopes toward the worker
-  mesh(new THREE.BoxGeometry(.15, .03, .19), phM, kp, 0, 0, 0);
+  BP.kp = kp; BP.phK = mesh(new THREE.BoxGeometry(.15, .03, .19), phM, kp, 0, 0, 0);
   mesh(new THREE.PlaneGeometry(.13, .17), new THREE.MeshBasicMaterial({ toneMapped: false, map: canvasTex(130, 170, (x, w, h) => { x.fillStyle = '#1f2937'; x.fillRect(0, 0, w, h); x.fillStyle = '#a7f3d0'; x.fillRect(12, 8, 106, 30); x.fillStyle = '#065f46'; x.font = '700 13px ui-monospace,monospace'; x.fillText('LINE 1  10:42', 18, 28);
     for (let i = 0; i < 12; i++) { const bx = 18 + (i % 3) * 34, by = 50 + Math.floor(i / 3) * 28; x.fillStyle = '#e5e7eb'; x.fillRect(bx, by, 26, 20); x.fillStyle = '#111827'; x.font = '800 13px sans-serif'; x.textAlign = 'center'; x.fillText('123456789*0#'[i], bx + 13, by + 15); x.textAlign = 'left'; } }) }), kp, 0, .0155, 0, false).rotation.x = -Math.PI / 2; }
-mesh(new THREE.BoxGeometry(.075, .03, .21), M(0x111827, { roughness: .35 }), phone, -.085, .055, 0); // cradle
+BP.phC = mesh(new THREE.BoxGeometry(.075, .03, .21), M(0x111827, { roughness: .35 }), phone, -.085, .055, 0); // cradle
 const phLed = mesh(new THREE.SphereGeometry(.011, 8, 6), new THREE.MeshStandardMaterial({ color: 0x14532d, emissive: 0x22c55e, emissiveIntensity: 0 }), phone, .1, .05, .1, false);
 const handset = new THREE.Group(); scene.add(handset);
 mesh(new THREE.BoxGeometry(.2, .035, .045), phM, handset, 0, 0, 0);
 for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(.055, .05, .06), phM, handset, s * .09, -.012, 0);
 const CN = 16, cord = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(CN * 3), 3)), new THREE.LineBasicMaterial({ color: 0x111827 }));
 cord.frustumCulled = false; scene.add(cord);
+// Blender props (tools/blender/props.py): monitor, keyboard case, mug, desk phone + handset, photo frame, tube station, wall frames + trims
+gltfL.load('models/props.glb', g => { const S = n => g.scene.getObjectByName(n);
+  const add = (n, par, hide) => { const s = S(n); if (!s || !par) return null; const m = s.clone(); m.traverse(o => { if (o.isMesh) { o.castShadow = !lite; o.receiveShadow = true; } }); par.add(m); for (const o of hide) if (o) o.visible = false; return m; };
+  add('monitor', desk, [BP.monB, BP.monN, BP.monP]); add('kbCase', kb.g, [BP.kbCase]);
+  if (add('mug', mug, mug.children.slice(0, 3))) mug.material.visible = false;
+  add('phoneBase', phone, [BP.phB]); add('phoneCradle', phone, [BP.phC]); add('phoneKeys', BP.kp, [BP.phK]); add('handset', handset, handset.children.slice(0, 3));
+  add('photoFrame', BP.pfTilt, [BP.pfF]);
+  add('laptopBase', intG, [BP.lapB]); add('laptopLid', BP.lid, [BP.lapL]); add('cactus', intG, [BP.pot, BP.cac]); add('thermos', intG, [BP.can]); if (BP.case) add('bookcase', bookStand, BP.case);
+  add('stationBody', station, [station.children[0]]); add('stationHatch', hatch, hatch.children.slice(0, 2));
+  const geo = n => { const s = S(n); let m = null; if (s) s.traverse(o => { if (o.isMesh && !m) m = o; }); return m && m.geometry; };
+  const fG = geo('wallFrame'), sG = geo('skirting'), cG = geo('crown'), pG = geo('pillar'); if (pG) pillars.forEach(p => p.geometry = pG);
+  walls.forEach(w => { const [, sk, cr] = w.grp.children; if (fG) w.frame.geometry = fG; if (sG) sk.geometry = sG; if (cG) cr.geometry = cG; });
+}, undefined, e => console.warn('model props', e));
 const cradle = new THREE.Vector3(), cradleQ = new THREE.Quaternion(), qEar = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
 const CALLS = [
   { who: '💕 자기', mood: 'love', lines: ['응 자기야~ 😊', '아니 아직 회사지 ㅠㅠ', '나도 보고 싶어 💕', '이따 저녁 뭐 먹을까?', '응응 끊어~ 사랑해 😘'] },
@@ -2577,14 +2594,14 @@ const intG = new THREE.Group(); scene.add(intG); intG.position.set(INT_DESK[0], 
   mesh(new THREE.BoxGeometry(1.25, .05, .62), dw, intG, 0, .72, 0);
   for (const [x, z] of [[-.58, -.26], [.58, -.26], [-.58, .26], [.58, .26]]) mesh(new THREE.BoxGeometry(.04, .7, .04), metal, intG, x, .35, z);
   swapModel('models/desk_intern.glb', intG, intG.children.slice(0, 5)); // Blender desk with hairpin legs
-  mesh(new THREE.BoxGeometry(.36, .012, .25), M(0x9ca3af, { metalness: .6, roughness: .3 }), intG, 0, .752, .06);
+  BP.lapB = mesh(new THREE.BoxGeometry(.36, .012, .25), M(0x9ca3af, { metalness: .6, roughness: .3 }), intG, 0, .752, .06);
   const lid = new THREE.Group(); intG.add(lid); lid.position.set(0, .755, -.065); lid.rotation.x = -.25;
-  mesh(new THREE.BoxGeometry(.36, .24, .01), M(0x9ca3af, { metalness: .6, roughness: .3 }), lid, 0, .12, -.006);
+  BP.lid = lid; BP.lapL = mesh(new THREE.BoxGeometry(.36, .24, .01), M(0x9ca3af, { metalness: .6, roughness: .3 }), lid, 0, .12, -.006);
   intern.scrTex = canvasTex(256, 168, () => { }); intern.scrCtx = intern.scrTex.image.getContext('2d');
   mesh(new THREE.PlaneGeometry(.33, .215), new THREE.MeshBasicMaterial({ map: intern.scrTex, toneMapped: false }), lid, 0, .12, .001, false);
   mesh(new THREE.BoxGeometry(.14, .2, .05), M(0xf97316, { roughness: .5 }), intG, .45, .845, .05).rotation.z = .2;
-  mesh(new THREE.CylinderGeometry(.03, .03, .13, 14), M(0x22c55e, { metalness: .5, roughness: .3 }), intG, -.42, .81, .12);
-  mesh(new THREE.CylinderGeometry(.045, .04, .07, 12), M(0xb45309), intG, -.45, .78, -.18); mesh(new THREE.CapsuleGeometry(.025, .06, 4, 8), M(0x15803d), intG, -.45, .86, -.18);
+  BP.can = mesh(new THREE.CylinderGeometry(.03, .03, .13, 14), M(0x22c55e, { metalness: .5, roughness: .3 }), intG, -.42, .81, .12);
+  BP.pot = mesh(new THREE.CylinderGeometry(.045, .04, .07, 12), M(0xb45309), intG, -.45, .78, -.18); BP.cac = mesh(new THREE.CapsuleGeometry(.025, .06, 4, 8), M(0x15803d), intG, -.45, .86, -.18);
   for (let i = 0; i < 3; i++) mesh(new THREE.BoxGeometry(.07, .003, .07), M([0xfde047, 0xf9a8d4, 0x93c5fd][i]), intG, .25 - i * .05, .748, .2 - i * .02, false).rotation.y = i * .4;
   mesh(new THREE.PlaneGeometry(.22, .06), new THREE.MeshBasicMaterial({ toneMapped: false, map: canvasTex(220, 60, (x, w, h) => { x.fillStyle = '#1f2937'; x.fillRect(0, 0, w, h); x.fillStyle = '#fde68a'; x.font = `800 30px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('인턴', w / 2, h / 2 + 2); }) }), intG, 0, .705, .312, false);
 }
@@ -3639,6 +3656,7 @@ const bookCover = (() => { const c = document.createElement('canvas'); c.width =
   mesh(new THREE.BoxGeometry(SW - 2 * T, SH - .06, .012), wd2, bookStand, 0, SH / 2, -SD / 2 + .006, false); // back panel
   const SHELF_Y = [.06, .43, .8];
   for (const y of SHELF_Y.slice(1)) mesh(new THREE.BoxGeometry(SW - 2 * T, .025, SD - .02), wd, bookStand, 0, y, .005);
+  BP.case = bookStand.children.slice(); // sides, top, plinth, back, shelves: Blender bookcase replaces them (props.glb)
   // spines on the two lower shelves (seeded so it looks the same every visit)
   let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   const COLS = [0x7f1d1d, 0x1e3a8a, 0x14532d, 0x78350f, 0x4c1d95, 0x334155, 0x9a3412, 0x0f766e, 0xa16207, 0x1f2937, 0xbe123c, 0x3f6212];
