@@ -702,6 +702,10 @@ const alarmOn = () => A.S.set.alarm !== 0;
 function actx() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); return ac; } catch (e) { return null; } }
 function beep(f, d, v = .06, type = 'sine', delay = 0) { const c = actx(); if (!c) return; const t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = f;
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(c.destination); o.start(t); o.stop(t + d + .05); }
+// a small bell: a bright partial over a soft fundamental, long gentle decay
+function ting() { if (!alarmOn()) return; const c = actx(); if (!c) return; const t = c.currentTime + .02;
+  for (const [f, v, d] of [[1975, .05, 1.8], [4950, .012, .7], [2963, .008, 1.1]]) { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .006); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(c.destination); o.start(t); o.stop(t + d + .05); } }
 function noise(d, f0, f1, v = .12, delay = 0) { const c = actx(); if (!c) return; const t = c.currentTime + delay, len = Math.ceil(c.sampleRate * d), b = c.createBuffer(1, len, c.sampleRate), ch = b.getChannelData(0);
   for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1; const s = c.createBufferSource(); s.buffer = b; const fl = c.createBiquadFilter(); fl.type = 'bandpass'; fl.Q.value = 1.2;
   fl.frequency.setValueAtTime(f0, t); fl.frequency.exponentialRampToValueAtTime(f1, t + d); const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + d * .3); g.gain.exponentialRampToValueAtTime(.0001, t + d);
@@ -2035,6 +2039,7 @@ function swTick() {
   swRAF = requestAnimationFrame(swTick);
 }
 function openPomo(start) {
+  actx();
   if (start) { pomoEnd = Date.now() + POMO_MS; pomoHalf = false; localStorage.setItem('onepct.pomo', pomoEnd); pomoDraw(); A.haptic(15); if (alarmOn()) beep(880, .12, .05, 'sine'), beep(1320, .16, .05, 'sine', .14); }
   if ($('.pomov')) return;
   const ov = document.createElement('div'); ov.className = 'pomov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', '5분 뽀모도로');
@@ -2054,6 +2059,7 @@ let pomoLock = null;
 function closePomo() { pomoUnwake(); document.body.classList.remove('pomo-on'); const ov = $('.pomov'); if (!ov) return; ov.classList.add('out'); setTimeout(() => ov.remove(), 280); }
 const internFree = () => intern.here && !intern.gone && !intern.out && intern.where === 'desk' && !intern.errand && !intern.meal && !inter.on && !night.leaving;
 async function pomoBegin() {
+  actx(); // unlock audio inside the tap, so the end-of-timer ting can play later (iOS keeps a context made outside a gesture silent)
   if (pomoScene) return;
   if (REDUCE || !internFree() || introOn || panicOn || cine.mode) { openPomo(true); if (calm()) say('5분 집중! 저도 같이 일할게요 💪', 2); return; }
   pomoScene = true; intern.where = 'away'; intern.act = 'listen'; intern.pose = null; drawLaptop('off'); menu.hidden = true; closeWall(true);
@@ -2083,7 +2089,7 @@ function pomoDone() {
   if (Date.now() - pomoEnd > 90e3) { pomoEnd = 0; localStorage.removeItem('onepct.pomo'); pomoDraw(); const d = A.today(); A.S.pomo = A.S.pomo || {}; A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save(); closePomo(); A.toast('🍅 지난번 뽀모도로도 완료로 세어 뒀어요'); crateRun(); return; }
   pomoEnd = 0; localStorage.removeItem('onepct.pomo'); pomoDraw();
   const d = A.today(); A.S.pomo = A.S.pomo || {}; const n = A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save();
-  if (alarmOn()) [0, .18, .36, .6].forEach((t, i) => beep([1047, 1319, 1568, 2093][i], .2, .05, 'sine', t));
+  ting();
   A.toast(`🍅 5분 완료! 오늘 ${n}번째 뽀모도로 🎉`); A.haptic(30);
   pomoUnwake(); const ov = $('.pomov'); if (ov) { ov.classList.add('done'); ov.querySelector('#swT').textContent = '완료!'; ov.querySelector('#swH').setAttribute('transform', 'rotate(360 100 128)'); ov.querySelector('.pcap').textContent = `🎉 해냈어요! 오늘 ${n}번째 뽀모도로`; const pb = ov.querySelector('.pb'); pb.innerHTML = '<button class="mini again">🔁 5분 더</button><button class="mini log">📜 한 일 기록</button><button class="stop">닫기</button>';
     pb.querySelector('.again').onclick = () => { pomoUnwake(); ov.remove(); document.body.classList.remove('pomo-on'); openPomo(true); }; pb.querySelector('.log').onclick = () => { closePomo(); setTimeout(() => openScroll(), 300); }; pb.querySelector('.stop').onclick = () => closePomo(); }
