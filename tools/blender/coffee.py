@@ -1,4 +1,4 @@
-# coffee station: wooden side table (rounded top, tapered legs, lower shelf) + a drip coffee maker body
+# coffee station: wooden side table (rounded top, apron with a drawer, tapered legs on glides, stretchers, lower shelf) + a drip coffee maker body
 # app frame (coffeeG local): top .78 x .04 x .48 at y .78; legs at (+-.35, +-.2); shelf at y .25
 # machine: base plate y .818, tower (z -.12..-.02, y .8..1.2), hood (y 1.2..1.28, z -.12..+.12), front = +z
 import bpy, math, sys, os
@@ -15,6 +15,13 @@ for sx in (-1, 1):
         bpy.ops.mesh.primitive_cone_add(vertices=12, radius1=.016, radius2=.024, depth=d.length, location=(top + bot) / 2)
         o = active(); o.rotation_euler = d.to_track_quat('Z', 'Y').to_euler(); finish(o, woodD)
 box((.7, .022, .4), (0, .25, 0), wood, bevel=.006)
+box((.7, .016, .012), (0, .268, -.2), woodD, bevel=.004)                       # back lip on the shelf
+box((.3, .036, .01), (0, .735, .213), wood, bevel=.004)                         # drawer front in the apron
+bpy.ops.mesh.primitive_uv_sphere_add(radius=.012, location=(0, -.222, .735)); finish(active(), trim)   # drawer knob
+for sx in (-1, 1): box((.02, .024, .37), (sx * .348, .1, 0), woodD, bevel=.005)  # side stretchers
+box((.68, .024, .02), (0, .1, -.2), woodD, bevel=.005)                          # back stretcher
+for sx in (-1, 1):
+    for sz in (-1, 1): cyl(.018, .01, (sx * .355, .005, sz * .205), trim, verts=12)   # metal glides
 # machine
 box((.27, .035, .25), (0, .818, 0), blk, bevel=.012)
 box((.26, .4, .1), (0, 1.0, -.07), blk, bevel=.02, bseg=4)
