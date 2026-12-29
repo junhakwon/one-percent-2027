@@ -3553,7 +3553,7 @@ cam.r = 40; cam.tr = 26; cam.ph = .5;
 resize(); cam.tr = overR(); sync(); drawMenu();
 requestAnimationFrame(frame);
 window.__orbitReady = true; document.body.classList.add('orbit-ready');
-/* ---------- 📖 book stand near the front edge of the rug (right of the dog bed from above): "40 Rules for Life" — tap it to read the list ---------- */
+/* ---------- 📚 bookshelf near the front edge of the rug (right of the dog bed from above): "40 Rules for Life" — tap it to read the list ---------- */
 const RULES = ["Tell the truth.","Do not do things that you hate.","Act so that you can tell the truth about how you act.","Pursue what is meaningful, not what is expedient.","If you have to choose, be the one who does things, instead of the one who is seen to do things.","Pay attention.","Assume that the person you are listening to might know something you need to know. Listen to them hard enough so that they will share it with you.","Plan and work diligently to maintain the romance in your relationships.","Be careful who you share good news with.","Be careful who you share bad news with.","Make at least one thing better every single place you go.","Imagine who you could be, and then aim single-mindedly at that.","Do not allow yourself to become arrogant or resentful.","Try to make one room in your house as beautiful as possible.","Compare yourself to who you were yesterday, not to who someone else is today.","Work as hard as you possibly can on at least one thing and see what happens.","If old memories still make you cry, write them down carefully and completely.","Maintain your connections with people.","Do not carelessly denigrate social institutions or artistic achievement.","Treat yourself as if you were someone that you are responsible for helping.","Ask someone to do you a small favour, so that he or she can ask you to do one in the future.","Make friends with people who want the best for you.","Do not try to rescue someone who does not want to be rescued, and be very careful about rescuing someone who does.","Nothing well done is insignificant.","Set your house in perfect order before you criticize the world.","Dress like the person you want to be.","Be precise in your speech.","Stand up straight with your shoulders back.","Don't avoid something frightening if it stands in your way -- and don't do unnecessarily dangerous things.","Do not let your children do anything that makes you dislike them.","Do not transform your wife into a maid.","Do not hide unwanted things in the fog.","Notice that opportunity lurks where responsibility has been abdicated.","Read something written by someone great.","Pet a cat when you encounter one on the street.","Do not bother children when they are skateboarding.","Don't let bullies get away with it.","Write a letter to the government if you see something that needs fixing -- and propose a solution.","Remember that what you do not yet know is more important than what you already know.","Be grateful in spite of your suffering."];
 const STAND_AT = [0, 4.3];
 const bookStand = new THREE.Group(); scene.add(bookStand); bookStand.position.set(STAND_AT[0], 0, STAND_AT[1]);
@@ -3569,14 +3569,31 @@ const bookCover = (() => { const c = document.createElement('canvas'); c.width =
     x.fillStyle = 'rgba(233,196,106,.7)'; x.fillRect(cx - 60, 540, 120, 4);
     tx.needsUpdate = true; };
   paint(); try { document.fonts.load('400 100px "Anton"').then(paint).catch(() => { }); } catch (e) { } return tx; })();
-{ const wd = M(0x6b4423, { roughness: .55 }), wd2 = M(0x5a381c, { roughness: .6 });
-  mesh(new THREE.BoxGeometry(.4, .035, .32), wd2, bookStand, 0, .018, 0);
-  mesh(new THREE.CylinderGeometry(.03, .04, .86, 12), wd, bookStand, 0, .46, -.02);
-  const top = new THREE.Group(); bookStand.add(top); top.position.set(0, .93, 0); top.rotation.x = .42;
-  mesh(new THREE.BoxGeometry(.46, .025, .34), wd, top, 0, 0, 0);
-  mesh(new THREE.BoxGeometry(.46, .035, .022), wd2, top, 0, .028, .17); // lip that keeps the book from sliding
-  const pages = M(0xf5ecd7, { roughness: .9 }), spine = M(0x121c33, { roughness: .6 }), cov = new THREE.MeshStandardMaterial({ map: bookCover, roughness: .55 });
-  const book = mesh(new THREE.BoxGeometry(.25, .045, .32), [pages, spine, cov, spine, pages, pages], top, 0, .035, -.005); bookStand.userData.book = book; }
+{ // a small bookcase, open side toward the viewer; the "40 Rules for Life" book stands face-out on the top shelf
+  const wd = M(0x6b4423, { roughness: .55 }), wd2 = M(0x4a2e16, { roughness: .7 }), SW = .9, SH = 1.15, SD = .3, T = .03;
+  for (const sx of [-1, 1]) mesh(new THREE.BoxGeometry(T, SH, SD), wd, bookStand, sx * (SW - T) / 2, SH / 2, 0);
+  mesh(new THREE.BoxGeometry(SW, T, SD), wd, bookStand, 0, SH - T / 2, 0);
+  mesh(new THREE.BoxGeometry(SW - 2 * T, .06, SD), wd2, bookStand, 0, .03, 0); // plinth
+  mesh(new THREE.BoxGeometry(SW - 2 * T, SH - .06, .012), wd2, bookStand, 0, SH / 2, -SD / 2 + .006, false); // back panel
+  const SHELF_Y = [.06, .43, .8];
+  for (const y of SHELF_Y.slice(1)) mesh(new THREE.BoxGeometry(SW - 2 * T, .025, SD - .02), wd, bookStand, 0, y, .005);
+  // spines on the two lower shelves (seeded so it looks the same every visit)
+  let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const COLS = [0x7f1d1d, 0x1e3a8a, 0x14532d, 0x78350f, 0x4c1d95, 0x334155, 0x9a3412, 0x0f766e, 0xa16207, 0x1f2937, 0xbe123c, 0x3f6212];
+  const pageM = M(0xf5ecd7, { roughness: .9 });
+  for (const y0 of SHELF_Y.slice(0, 2)) { let x = -SW / 2 + T + .015; const yb = y0 + (y0 < .1 ? .03 : .0125);
+    while (x < SW / 2 - T - .05) { const w = .025 + rnd() * .03, h = .2 + rnd() * .1, d = .17 + rnd() * .06, lean = rnd() < .12 && x > -.2 ? .18 : 0;
+      const c = M(COLS[Math.floor(rnd() * COLS.length)], { roughness: .7 }), b = mesh(new THREE.BoxGeometry(w, h, d), [c, c, pageM, c, c, c], bookStand, x + w / 2, yb + h / 2, .02 + (SD - d) / 2 - .02);
+      if (lean) { b.rotation.z = -lean; b.position.x += Math.sin(lean) * h / 2; x += .04; }
+      if (rnd() < .3) mesh(new THREE.BoxGeometry(w * .7, .012, .01), M(0xe9c46a, { roughness: .4, metalness: .3 }), b, 0, h * .3, d / 2 + .001, false);
+      x += w + .002; } }
+  // top shelf: the featured book, face-out and leaning back a touch, between two little stacks
+  const spine = M(0x121c33, { roughness: .6 }), cov = new THREE.MeshStandardMaterial({ map: bookCover, roughness: .55 });
+  const book = mesh(new THREE.BoxGeometry(.25, .32, .045), [pageM, spine, pageM, pageM, cov, spine], bookStand, 0, .8 + .0125 + .16, .04);
+  book.rotation.x = -.12; bookStand.userData.book = book;
+  for (const [x, n] of [[-.29, 3], [.29, 2]]) for (let i = 0; i < n; i++) { const c = M(COLS[(i * 5 + (x > 0 ? 3 : 0)) % COLS.length], { roughness: .7 });
+    mesh(new THREE.BoxGeometry(.2 - i * .02, .035, .16), [c, c, c, c, pageM, c], bookStand, x, .8 + .0125 + .0175 + i * .036, .02).rotation.y = (i % 2 ? .08 : -.06); }
+}
 const RULES_CSS = document.createElement('style'); RULES_CSS.textContent = `.rules{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(2,6,23,.6);backdrop-filter:blur(3px)}
 .rules .rbk{position:relative;width:min(94vw,560px);max-height:min(86vh,820px);display:flex;flex-direction:column;background:#fbf6ea;color:#1f2937;border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,.5);overflow:hidden}
 .rules header{padding:20px 22px 14px;background:linear-gradient(135deg,#1c2a4a,#0d1526);color:#e9c46a}
