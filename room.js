@@ -416,8 +416,10 @@ bookIn.addEventListener('change', () => { const f = bookIn.files && bookIn.files
   img.onerror = () => { URL.revokeObjectURL(url); A.toast('이미지를 열 수 없어요'); }; img.src = url; });
 const pickBook = (i = 0) => { bookSlot = i; bookIn.click(); };
 for (let i = 0; i < 5; i++) mesh(new THREE.BoxGeometry(.3, .012, .4), M(0xffffff, { roughness: .9 }), desk, .62 + (i % 2) * .01, .785 + i * .013, -.55).rotation.y = i * .06;
-mesh(new THREE.CylinderGeometry(.14, .11, .26, 12), M(0xb45309), scene, -1.55, .13, -1.2);
+const deskPot = mesh(new THREE.CylinderGeometry(.14, .11, .26, 12), M(0xb45309), scene, -1.55, .13, -1.2);
 const plant = mesh(new THREE.IcosahedronGeometry(.28, 0), M(0x3f8f4f, { flatShading: true }), scene, -1.55, .5, -1.2); plant.scale.y = 1.3;
+{ const pg = new THREE.Group(); scene.add(pg); pg.position.set(-1.55, 0, -1.2); pg.rotation.y = .6; // Blender rubber plant; the old blob stays as an invisible block so people still walk around it
+  swapModel('models/plant.glb', pg, [deskPot], () => { plant.material.visible = false; plant.castShadow = false; }); }
 // waste bin under the desk (with a few crumpled drafts)
 { const bin = new THREE.Group(); desk.add(bin); bin.position.set(.55, 0, -.42);
   mesh(new THREE.CylinderGeometry(.17, .13, .38, 22, 1, true), M(0x6b7280, { roughness: .5, metalness: .3, side: THREE.DoubleSide }), bin, 0, .19, 0); mesh(new THREE.CircleGeometry(.13, 22), M(0x4b5563), bin, 0, .005, 0).rotation.x = -Math.PI / 2;
