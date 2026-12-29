@@ -48,3 +48,23 @@ def preview(path, target=(0, 0, .1), dist=2.2, elev=35, az=30):
     cam.location = t + Vector((dist * math.cos(e) * math.sin(a), -dist * math.cos(e) * math.cos(a), dist * math.sin(e)))
     cam.rotation_euler = (t - cam.location).to_track_quat('-Z', 'Y').to_euler()
     sc.render.filepath = path; bpy.ops.render.render(write_still=True); print('PREVIEW', path)
+
+def lathe(name, prof, m, steps=48, z0=0.0):
+    """spin a (radius, height) profile around Z into a closed-ish solid of revolution"""
+    import bmesh
+    bm = bmesh.new(); vs = [bm.verts.new((r, 0, z + z0)) for r, z in prof]
+    for a, b in zip(vs, vs[1:]): bm.edges.new((a, b))
+    bmesh.ops.spin(bm, geom=bm.verts[:] + bm.edges[:], cent=(0, 0, 0), axis=(0, 0, 1), angle=math.tau, steps=steps, use_duplicate=False)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o)
+    bpy.context.view_layer.objects.active = o; return finish(o, m)
+
+def join_all(name):
+    bpy.ops.object.select_all(action='SELECT'); bpy.context.view_layer.objects.active = [o for o in bpy.data.objects if o.type == 'MESH'][0]
+    bpy.ops.object.convert(target='MESH'); bpy.ops.object.join(); active().name = name; return active()
+
+def crumple(loc, r, m, seed):
+    import random; rnd = random.Random(seed)
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=r, location=loc); o = active()
+    for v in o.data.vertices: v.co *= 1 + rnd.uniform(-.28, .18)
+    o.rotation_euler = (rnd.random() * 3, rnd.random() * 3, rnd.random() * 3); return finish(o, m, smooth=False)

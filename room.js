@@ -425,7 +425,8 @@ const plant = mesh(new THREE.IcosahedronGeometry(.28, 0), M(0x3f8f4f, { flatShad
   mesh(new THREE.CylinderGeometry(.17, .13, .38, 22, 1, true), M(0x6b7280, { roughness: .5, metalness: .3, side: THREE.DoubleSide }), bin, 0, .19, 0); mesh(new THREE.CircleGeometry(.13, 22), M(0x4b5563), bin, 0, .005, 0).rotation.x = -Math.PI / 2;
   mesh(new THREE.TorusGeometry(.17, .012, 6, 24), M(0x9ca3af, { metalness: .5 }), bin, 0, .38, 0).rotation.x = Math.PI / 2;
   [[0, .3, 0], [.06, .36, .05], [-.06, .34, -.04], [.02, .41, -.02]].forEach(([x, y, z]) => mesh(new THREE.IcosahedronGeometry(.06, 0), M(0xf8fafc, { flatShading: true }), bin, x, y, z));
-  mesh(new THREE.IcosahedronGeometry(.055, 0), M(0xf8fafc, { flatShading: true }), bin, .28, .05, .12); }
+  mesh(new THREE.IcosahedronGeometry(.055, 0), M(0xf8fafc, { flatShading: true }), bin, .28, .05, .12);
+  swapModel('models/bin.glb', bin, bin.children.slice()); }
 // chair
 const chair = new THREE.Group(); scene.add(chair); chair.position.set(0, 0, .78);
 const chairM = M(0x2d3748, { roughness: .6 });
@@ -3118,8 +3119,10 @@ const dog = (() => {
   swapModel('models/dogbed.glb', bedG, [rim, bedBase, bedCush]);
   const bone = new THREE.Group(); bedG.add(bone); bone.position.set(.8, .02, -.28); bone.rotation.y = .7; const bm = M(0xf5f5f4, { roughness: .6 });
   mesh(new THREE.CylinderGeometry(.015, .015, .14, 8), bm, bone, 0, 0, 0, false).rotation.z = Math.PI / 2; for (const sx of [-1, 1]) for (const sz of [-1, 1]) mesh(new THREE.SphereGeometry(.022, 8, 6), bm, bone, sx * .07, 0, sz * .016, false);
+  swapModel('models/bone.glb', bone, bone.children.slice(), m => m.position.y = -.02);
   const bowl = mesh(new THREE.CylinderGeometry(.11, .085, .06, 18, 1, true), M(0x94a3b8, { metalness: .8, roughness: .25, side: THREE.DoubleSide }), bedG, -.82, .03, -.24, false);
-  mesh(new THREE.CircleGeometry(.1, 18), M(0x7dd3fc, { roughness: .1, transparent: true, opacity: .8 }), bedG, -.82, .045, -.24, false).rotation.x = -Math.PI / 2;
+  mesh(new THREE.CircleGeometry(.094, 24), M(0x7dd3fc, { roughness: .1, transparent: true, opacity: .8 }), bedG, -.82, .045, -.24, false).rotation.x = -Math.PI / 2;
+  swapModel('models/bowl.glb', bedG, [bowl], m => m.position.set(-.82, 0, -.24));
   const S0 = { hipY: .42, pitch: 0, fl: 0, bl: 0, fk: 0, bk: 0, hp: 0, hy: 0, hz: 0, tailUp: -.35, tailY: 0, jaw: 0, roll: 0, rollY: 0, bend: 0, fs: 0, bs: 0, fks: 0, bks: 0, neck: 0, cx: 0, cz: 0 };
   return { root, rollG, torso, chest, belly, sleepPose: 'flop', hipG, spine, head, jaw, tongue, eyes, ears, FL, BL, tail, bedG, bowl, cur: { ...S0 }, S0,
     x: BED[0], z: BED[1], yaw: .6, yawT: .6, pose: 'lie', path: null, speed: 1, run: false, ph: 0, moving: false, waitT: 0, wag: 1, scratch: false, bark: 0, sayT: 0, look: null, sleep: false, beg: null, mode: 'bed', y: 0, inBed: true };
