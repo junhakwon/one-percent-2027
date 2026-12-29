@@ -3553,7 +3553,7 @@ cam.r = 40; cam.tr = 26; cam.ph = .5;
 resize(); cam.tr = overR(); sync(); drawMenu();
 requestAnimationFrame(frame);
 window.__orbitReady = true; document.body.classList.add('orbit-ready');
-/* ---------- 📖 book stand on the rug behind the worker: "42 Rules for Life" — tap it to read the list ---------- */
+/* ---------- 📖 book stand on the rug behind the worker: "40 Rules for Life" — tap it to read the list ---------- */
 const RULES = ["Tell the truth.","Do not do things that you hate.","Act so that you can tell the truth about how you act.","Pursue what is meaningful, not what is expedient.","If you have to choose, be the one who does things, instead of the one who is seen to do things.","Pay attention.","Assume that the person you are listening to might know something you need to know. Listen to them hard enough so that they will share it with you.","Plan and work diligently to maintain the romance in your relationships.","Be careful who you share good news with.","Be careful who you share bad news with.","Make at least one thing better every single place you go.","Imagine who you could be, and then aim single-mindedly at that.","Do not allow yourself to become arrogant or resentful.","Try to make one room in your house as beautiful as possible.","Compare yourself to who you were yesterday, not to who someone else is today.","Work as hard as you possibly can on at least one thing and see what happens.","If old memories still make you cry, write them down carefully and completely.","Maintain your connections with people.","Do not carelessly denigrate social institutions or artistic achievement.","Treat yourself as if you were someone that you are responsible for helping.","Ask someone to do you a small favour, so that he or she can ask you to do one in the future.","Make friends with people who want the best for you.","Do not try to rescue someone who does not want to be rescued, and be very careful about rescuing someone who does.","Nothing well done is insignificant.","Set your house in perfect order before you criticize the world.","Dress like the person you want to be.","Be precise in your speech.","Stand up straight with your shoulders back.","Don't avoid something frightening if it stands in your way -- and don't do unnecessarily dangerous things.","Do not let your children do anything that makes you dislike them.","Do not transform your wife into a maid.","Do not hide unwanted things in the fog.","Notice that opportunity lurks where responsibility has been abdicated.","Read something written by someone great.","Pet a cat when you encounter one on the street.","Do not bother children when they are skateboarding.","Don't let bullies get away with it.","Write a letter to the government if you see something that needs fixing -- and propose a solution.","Remember that what you do not yet know is more important than what you already know.","Be grateful in spite of your suffering."];
 const STAND_AT = [0, 1.82];
 const bookStand = new THREE.Group(); scene.add(bookStand); bookStand.position.set(STAND_AT[0], 0, STAND_AT[1]);
@@ -3563,7 +3563,7 @@ const bookCover = (() => { const c = document.createElement('canvas'); c.width =
     x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(0, 0, 34, h); // spine shadow
     x.strokeStyle = '#d4a94a'; x.lineWidth = 6; x.strokeRect(58, 34, w - 92, h - 68); x.lineWidth = 2; x.strokeRect(70, 46, w - 116, h - 92);
     x.fillStyle = '#e9c46a'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; const cx = (w + 34) / 2, F = '"Anton","Impact","Arial Narrow",sans-serif';
-    x.font = `400 210px ${F}`; x.fillText('42', cx, 300, w - 150);
+    x.font = `400 210px ${F}`; x.fillText('40', cx, 300, w - 150);
     x.font = `400 92px ${F}`; x.fillText('RULES', cx, 420, w - 150);
     x.font = `400 66px ${F}`; x.fillText('FOR LIFE', cx, 500, w - 150);
     x.fillStyle = 'rgba(233,196,106,.7)'; x.fillRect(cx - 60, 540, 120, 4);
@@ -3587,8 +3587,8 @@ const RULES_CSS = document.createElement('style'); RULES_CSS.textContent = `.rul
 .rules .rx{position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:18px;cursor:pointer}`; document.head.appendChild(RULES_CSS);
 function openRules() {
   if (document.querySelector('.rules')) return;
-  const ov = document.createElement('div'); ov.className = 'rules'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', '42 Rules for Life');
-  ov.innerHTML = '<div class="rbk"><header><small>JP\'s Answer</small><h3>42 Rules for Life</h3></header><button class="rx" aria-label="닫기">✕</button><ol>' + RULES.map(r => '<li>' + A.esc(r) + '</li>').join('') + '</ol></div>';
+  const ov = document.createElement('div'); ov.className = 'rules'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', '40 Rules for Life');
+  ov.innerHTML = '<div class="rbk"><header><small>JP\'s Answer</small><h3>40 Rules for Life</h3></header><button class="rx" aria-label="닫기">✕</button><ol>' + RULES.map(r => '<li>' + A.esc(r) + '</li>').join('') + '</ol></div>';
   document.body.appendChild(ov); sfx.pop(); A.haptic && A.haptic(12);
   const close = () => { removeEventListener('keydown', onKey, true); ov.remove(); };
   const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }; addEventListener('keydown', onKey, true);
