@@ -35,7 +35,9 @@ def active(): return bpy.context.active_object
 
 def export(path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_apply=True, export_yup=True, export_cameras=False, export_lights=False)
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_apply=True, export_yup=True, export_cameras=False, export_lights=False,
+        export_draco_mesh_compression_enable=os.environ.get('NO_DRACO') != '1', export_draco_mesh_compression_level=7,
+        export_draco_position_quantization=14, export_draco_normal_quantization=10, export_draco_texcoord_quantization=12)
     print('EXPORTED', path, os.path.getsize(path), 'bytes', sum(len(o.data.polygons) for o in bpy.data.objects if o.type == 'MESH'), 'faces (pre-modifier)')
 
 def preview(path, target=(0, 0, .1), dist=2.2, elev=35, az=30):

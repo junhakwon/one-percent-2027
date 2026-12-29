@@ -4,6 +4,7 @@
 // Tap a wall to read everything pinned there, by date and time. All data goes through window.APP (index.html).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { ideasFor, LEVELS, goalKind } from './ideas.js';
 import { makeHolo } from './holo.js';
 
@@ -204,7 +205,7 @@ const LTS = { k: 0 }; // office lights: 0 on … 1 off
 
 const M = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .8, metalness: 0 }, o));
 // Blender-made props (models/*.glb): the built-in primitive version stays until the file has loaded, then hands over
-const gltfL = new GLTFLoader();
+const gltfL = new GLTFLoader(); { const dl = new DRACOLoader(); dl.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/'); gltfL.setDRACOLoader(dl); } // the GLBs are Draco-compressed (~6x smaller)
 function swapModel(url, parent, olds, done) { gltfL.load(url, g => { const m = g.scene; m.traverse(o => { if (o.isMesh) { o.castShadow = !lite; o.receiveShadow = true; } }); parent.add(m); for (const o of olds) if (o) o.visible = false; done && done(m); }, undefined, e => console.warn('model', url, e)); }
 function mesh(geo, mat, parent, x = 0, y = 0, z = 0, shadow = true) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (shadow) { m.castShadow = true; m.receiveShadow = true; } (parent || scene).add(m); return m; }
 
