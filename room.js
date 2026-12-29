@@ -1096,7 +1096,7 @@ function buildHolo(k) {
 }
 for (let k = 0; k < 8; k++) buildHolo(k);
 /* ---------- word of the day: one word from the list, a 3D hologram slowly floating top-centre (different on every visit) ---------- */
-const WORDS = ['성장성', '확장성', '진화성', '도약력', '유망성', '저력', '역량', '자질', '재능', '소질', '기량', '능력', '내공', '잠재력', '바탕', '밑천', '원천', '원동력', '회복탄력성', '돌파력', '추진력', '강인함', '끈기', '집념', '지구력', '투지', '배짱', '반전', '뒷심', '실마리', '돌파구', '기사회생', '역설적 힘', '그럼에도', '그 와중에도', '악조건 속에서도', '기어코', '끝내'];
+const WORDS = ['Write Your Future'];
 const word = (() => {
   const pick = () => { let last = -1; try { last = +(localStorage.getItem('onepct.word') ?? -1); } catch (e) { }
     let i = Math.floor(Math.random() * WORDS.length); if (i === last) i = (i + 1 + Math.floor(Math.random() * (WORDS.length - 1))) % WORDS.length;
@@ -1105,7 +1105,7 @@ const word = (() => {
   // canvas text: a glowing face and a solid extrusion colour
   const W = 1024, Hc = sub ? 300 : 220; let big, F, FS, tw;
   const measure = document.createElement('canvas').getContext('2d');
-  const fonts = () => { big = main.length > 8 ? 84 : 112; F = `900 ${big}px "Pretendard","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif`; FS = `800 ${Math.round(big * .42)}px "Noto Sans KR","Malgun Gothic",sans-serif`; measure.font = F; tw = Math.min(W - 40, measure.measureText(main).width); };
+  const fonts = () => { big = /^[\x00-\x7f]+$/.test(main) ? 116 : main.length > 8 ? 84 : 112; F = `900 ${big}px "Pretendard","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif`; FS = `800 ${Math.round(big * .42)}px "Noto Sans KR","Malgun Gothic",sans-serif`; measure.font = F; tw = Math.min(W - 40, measure.measureText(main).width); };
   fonts();
   const draw = (face) => { const c = document.createElement('canvas'); c.width = W; c.height = Hc; const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle';
     const y0 = sub ? Hc * .42 : Hc / 2;
