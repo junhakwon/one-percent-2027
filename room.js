@@ -207,10 +207,11 @@ const M = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c
 // Blender-made props (models/*.glb): the built-in primitive version stays until the file has loaded, then hands over
 const gltfL = new GLTFLoader(); { const dl = new DRACOLoader(); dl.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/'); gltfL.setDRACOLoader(dl); } // the GLBs are Draco-compressed (~6x smaller)
 // sculpted people (tools/blender/people.py): node <group>__<mat>__n rides rig group G[group] (both sides for limbs) with the page's own material, so outfits/pyjamas still apply
-function dressRig(url, G, mats, hide, ud) { gltfL.load(url, g => { const ms = []; g.scene.traverse(o => { if (o.isMesh) ms.push(o); });
+function surfZ(m, x, y, z0 = 0) { const t = new THREE.Mesh(m.geometry); t.position.copy(m.position); t.updateMatrixWorld(true); const rc = new THREE.Raycaster(new THREE.Vector3(x, y, 1), new THREE.Vector3(0, 0, -1)); const h = rc.intersectObject(t)[0]; return h ? h.point.z : z0; }
+function dressRig(url, G, mats, hide, ud, done) { gltfL.load(url, g => { const ms = []; g.scene.traverse(o => { if (o.isMesh) ms.push(o); });
   for (const o of ms) { const [gk, mk] = o.name.split('__'); if (gk === 'tie' || gk === 'knot') { (gk === 'tie' ? W.tie : W.knot).geometry = o.geometry; continue; }
     for (const par of G[gk] || []) { const m = o.clone(); if (mats[mk]) m.material = mats[mk]; m.castShadow = !lite; m.receiveShadow = true; m.userData = { ...ud }; par.add(m); } }
-  for (const o of hide) if (o) o.visible = false; }, undefined, e => console.warn('model', url, e)); }
+  for (const o of hide) if (o) o.visible = false; done && done(ms); }, undefined, e => console.warn('model', url, e)); }
 function swapModel(url, parent, olds, done) { gltfL.load(url, g => { const m = g.scene; m.traverse(o => { if (o.isMesh) { o.castShadow = !lite; o.receiveShadow = true; } }); parent.add(m); for (const o of olds) if (o) o.visible = false; done && done(m); }, undefined, e => console.warn('model', url, e)); }
 function mesh(geo, mat, parent, x = 0, y = 0, z = 0, shadow = true) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (shadow) { m.castShadow = true; m.receiveShadow = true; } (parent || scene).add(m); return m; }
 
@@ -526,7 +527,8 @@ function leg(s) {
 W.L = arm(1); W.R = arm(-1); W.LL = leg(1); W.LR = leg(-1);
 W.root.traverse(o => { if (o.isMesh) o.userData.worker = 1; });
 dressRig('models/worker.glb', { pelvis: [W.pelvis], spine: [W.spine], head: [W.head], sh: [W.L.sh, W.R.sh], el: [W.L.el, W.R.el], hip: [W.LL.hip, W.LR.hip], kn: [W.LL.kn, W.LR.kn] }, { shirt, pants, skin, hair: hairM, shoe, dark },
-  [W.pelvis.children[0], W.pelvis.children[1], W.spine.children[0], hair, ...W.head.children.filter(c => c.material === skin), ...[W.L, W.R].map(a => [a.sh.children[0], a.el.children[0]]).flat(), ...[W.LL, W.LR].map(l => [l.hip.children[0], l.kn.children[0], l.kn.children[1]]).flat()], { worker: 1 });
+  [W.pelvis.children[0], W.pelvis.children[1], W.spine.children[0], hair, ...W.head.children.filter(c => c.material === skin), ...[W.L, W.R].map(a => [a.sh.children[0], a.el.children[0]]).flat(), ...[W.LL, W.LR].map(l => [l.hip.children[0], l.kn.children[0], l.kn.children[1]]).flat()], { worker: 1 },
+  ms => { const h = ms.find(o => o.name.startsWith('head__skin')); if (h) { W.mz = [surfZ(h, 0, .13, .148) + .006, surfZ(h, 0, .145, .148) + .006]; mouth.position.z = W.mz[0]; } }); // the frown/smile sits ON the sculpted face
 Object.assign(W, { x: SEAT[0], z: SEAT[1], yaw: Math.PI, yawT: Math.PI, state: 'sit', arms: null, carry: false, walking: false, ph: 0 });
 const cur = { py: .55, sp: .04, hx: 0, hy: 0, hz: 0, lx: -.6, ly: 0, lz: .05, lex: -.9, rx: -.6, rz: -.05, rex: -.9, hl: -1.5, hr: -1.5, kl: 1.5, kr: 1.5 };
 let idleVar = 'type', idleT = 0, idleN = 0;
@@ -642,7 +644,7 @@ function applyPose(dt, t) {
   W.LL.hip.rotation.x = cur.hl; W.LR.hip.rotation.x = cur.hr; W.LL.kn.rotation.x = cur.kl; W.LR.kn.rotation.x = cur.kr;
   let dy = W.yawT - W.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); W.yaw += dy * (REDUCE ? 1 : 1 - Math.exp(-dt * 9));
   W.root.position.set(W.x, 0, W.z); W.root.rotation.y = W.yaw; W.root.visible = !W.out;
-  mouth.rotation.z = W.state === 'sit' && idleVar !== 'stretch' && W.call !== 'love' ? 0 : Math.PI; mouth.position.y = mouth.rotation.z ? .145 : .13; // frown at desk, smile when moving
+  mouth.rotation.z = W.state === 'sit' && idleVar !== 'stretch' && W.call !== 'love' ? 0 : Math.PI; mouth.position.y = mouth.rotation.z ? .145 : .13; if (W.mz) mouth.position.z = W.mz[mouth.rotation.z ? 1 : 0]; // frown at desk, smile when moving
 }
 const handsMid = v => { W.L.hand.getWorldPosition(v); W.R.hand.getWorldPosition(tmp2); return v.add(tmp2).multiplyScalar(.5); };
 const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), tmp3 = new THREE.Vector3();
@@ -1545,6 +1547,7 @@ mesh(new THREE.BoxGeometry(.04, VH, .7), body, vendG, -.405, VY, 0);            
 mesh(new THREE.BoxGeometry(.24, VH, .7), trim, vendG, .305, VY, 0);               // control column
 mesh(new THREE.BoxGeometry(VW, VH, .03), M(0xf8fafc, { roughness: .8 }), vendG, VX, VY, -.335, false); // white interior back
 mesh(new THREE.BoxGeometry(VW - .02, .015, .02), E(0xffffff, .9), vendG, VX, 1.648, .3, false);         // LED strip
+swapModel('models/vend_snack.glb', vendG, vendG.children.slice(0, 4)); // Blender cabinet (tools/blender/vending.py); everything else stays
 const glass = mesh(new THREE.PlaneGeometry(VW, VH), new THREE.MeshPhysicalMaterial({ color: 0xdbeafe, transparent: true, opacity: .1, roughness: 0, clearcoat: 1, depthWrite: false }), vendG, VX, VY, .352, false);
 const SNACKS = [{ n: '🍫 초코바' }, { n: '🥔 감자칩' }, { n: '🍪 쿠키' }, { n: '🍬 젤리' }];
 // fake brands only (no real trademarks)
@@ -2311,7 +2314,7 @@ const SODA = [['FIZZ', '#dc2626'], ['LEMON', '#facc15'], ['GRAPE', '#7c3aed'], [
   mesh(new THREE.BoxGeometry(.13, .055, .02), M(0x0b0f19), sodaG, .27, .46, .356, false);
   mesh(new THREE.BoxGeometry(.5, .2, .02), M(0x0b0f19), sodaG, -.1, .3, .351, false);
   mesh(new THREE.BoxGeometry(.48, .16, .012), M(0x374151, { roughness: .3, metalness: .4 }), sodaG, -.1, .31, .362, false);
-  mesh(new THREE.BoxGeometry(.87, .12, .72), M(0xdc2626, { roughness: .35 }), sodaG, 0, 1.79, 0); }
+  const sCap = mesh(new THREE.BoxGeometry(.87, .12, .72), M(0xdc2626, { roughness: .35 }), sodaG, 0, 1.79, 0); swapModel('models/vend_soda.glb', sodaG, [sodaG.children[0], sCap]); }
 /* ---------- side / back advertisements: fake brands, "fast, quick energy" ---------- */
 function adTex(w, h, o) {
   return canvasTex(w, h, (x) => {
@@ -2610,7 +2613,7 @@ const I = { root: new THREE.Group() }; scene.add(I.root);
     const kn = new THREE.Group(); hip.add(kn); kn.position.y = -.44; mesh(cyl(.062, .055, .3), jeans, kn, 0, -.2, 0); mesh(new THREE.BoxGeometry(.11, .08, .23), sneak, kn, 0, -.43, .04); return { hip, kn }; };
   I.L = arm2(1); I.R = arm2(-1); I.LL = leg2(1); I.LR = leg2(-1);
   dressRig('models/intern.glb', { pelvis: [I.pelvis], spine: [I.spine], head: [I.head], sh: [I.L.sh, I.R.sh], el: [I.L.el, I.R.el], hip: [I.LL.hip, I.LR.hip], kn: [I.LL.kn, I.LR.kn] }, { shirt: hood, pants: jeans, skin, hair: hair2, sneak },
-    [I.pelvis.children[0], I.spine.children[0], I.spine.children.find(c => c.geometry && c.geometry.type === 'TorusGeometry'), I.head.children[2], ...I.head.children.filter(c => c.material === skin), ...[I.L, I.R].map(a => [a.sh.children[0], a.el.children[0]]).flat(), ...[I.LL, I.LR].map(l => [l.hip.children[0], l.kn.children[0], l.kn.children[1]]).flat()], {});
+    [I.pelvis.children[0], I.spine.children[0], I.spine.children.find(c => c.geometry && c.geometry.type === 'TorusGeometry'), I.head.children[2], ...I.head.children.filter(c => c.material === skin), ...[I.L, I.R].map(a => [a.sh.children[0], a.el.children[0]]).flat(), ...[I.LL, I.LR].map(l => [l.hip.children[0], l.kn.children[0], l.kn.children[1]]).flat()], {}, ms => { const h = ms.find(o => o.name.startsWith('head__skin')); if (h) I.mouth.position.z = surfZ(h, 0, .135, .146) + .006; });
 }
 const iCur = {};
 const zzz = Array.from({ length: 3 }, () => { const s = mesh(new THREE.PlaneGeometry(.12, .12), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, map: canvasTex(64, 64, (x, w, h) => { x.fillStyle = '#60a5fa'; x.font = `900 52px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('Z', w / 2, h / 2 + 3); }) }), scene, 0, 0, 0, false); s.visible = false; return s; });
@@ -3129,9 +3132,15 @@ const dog = (() => {
   // sculpted golden retriever (tools/blender/dog.py): each part rides the same animated group as the primitive it replaces, so every pose still works
   gltfL.load('models/dog.glb', g => { const S = g.scene;
     const put = (n, par, olds) => { const src = S.getObjectByName(n); if (!src) return null; const m = src.clone(); m.traverse(o => { if (o.isMesh) { o.castShadow = !lite; o.receiveShadow = true; } }); par.add(m); for (const o of olds) o.visible = false; return m; };
-    const bm = put('dogBody', spine, [torso, chest, belly, neck]); if (bm) dog.bodyM = bm;
-    put('dogHead', head, [skull, muzzle]); put('dogNose', head, [noseM]); put('dogJaw', jaw, [jawM]);
-    collar.position.set(0, .15, .43); collar.rotation.x = -.9; collar.scale.setScalar(1.22); tag.position.set(0, .07, .53); tag.rotation.x = Math.PI / 2;
+    const bm = put('dogBody', spine, [torso, chest, belly, neck]); if (bm) { dog.bodyM = bm;
+      const t = new THREE.Mesh(bm.geometry); t.position.copy(bm.position); t.updateMatrixWorld(true); const rc = new THREE.Raycaster(), pts = [];
+      const C = new THREE.Vector3(0, .15, .43), Ax = new THREE.Vector3(0, .78, .62).normalize(), U = new THREE.Vector3(1, 0, 0), V = new THREE.Vector3().crossVectors(Ax, U);
+      for (let i = 0; i < 32; i++) { const a = i / 32 * TAU, d = U.clone().multiplyScalar(Math.cos(a)).addScaledVector(V, Math.sin(a)); rc.set(C.clone().addScaledVector(d, .4), d.clone().negate()); const h = rc.intersectObject(t)[0]; pts.push(h ? h.point.addScaledVector(d, .009) : C.clone().addScaledVector(d, .1)); }
+      const off = bm.position.clone(), front = new THREE.Vector3().crossVectors(U, Ax); // forward-down, where the tag hangs
+      collar.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => p.clone().sub(off)), true), 64, .013, 6, true); collar.position.set(0, 0, 0); collar.rotation.set(0, 0, 0); collar.scale.setScalar(1); bm.add(collar);
+      const lo = pts.reduce((a, b) => b.dot(front) > a.dot(front) ? b : a); tag.position.copy(lo).sub(off).addScaledVector(front, .018); tag.rotation.set(Math.PI / 2, 0, 0); bm.add(tag); }
+    const hm = put('dogHead', head, [skull, muzzle]); if (hm) eyes.forEach(e => { e.position.z = surfZ(hm, e.position.x, e.position.y, .088) - .004; }); put('dogNose', head, [noseM]); put('dogJaw', jaw, [jawM]);
+    
     ears.forEach((e, i) => put(i ? 'dogEarR' : 'dogEarL', e, [e.children[0]]));
     for (const [L, U, D] of [[FL, 'dogLegFU', 'dogLegFL'], [BL, 'dogLegBU', 'dogLegBL']]) for (const l of L) { put(U, l.g, [l.g.children[0]]); put(D, l.k, [l.k.children[0], l.k.children[1]]); }
     tail.forEach((t, i) => put('dogTail' + i, t, [t.children[0]]));

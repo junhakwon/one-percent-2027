@@ -70,28 +70,30 @@ B.ell((0, .02, -.17), (.05, .06, .03))            # under-tail fluff
 body = B.build('dogBody', .0055, 3200, fur_body, pivot=(0, .04, .2))
 
 # ---- head (head group space, origin at the skull centre; eyes sit at (+-.05,.04,.088), nose tip ~ z .205)
-H = Part()
-H.ell((0, .012, -.008), (.1, .094, .104))         # skull
-H.ell((0, .072, -.05), (.05, .035, .05))          # occiput
-for sx in (-1, 1): H.ell((sx * .035, .045, .045), (.04, .035, .04))   # brows
-for sx in (-1, 1): H.ell((sx * .042, -.03, .055), (.045, .045, .055))    # cheeks
-H.ell((0, -.028, .125), (.054, .045, .085))       # muzzle
-H.ell((0, -.05, .14), (.045, .028, .06))          # upper lips / flews
+H = Part()   # golden retriever: broad flat skull, clear stop, deep square muzzle about as long as the skull, heavy lips
+H.ell((0, .02, -.015), (.105, .088, .105))        # skull, broad and a little flat on top
+H.ell((0, .05, -.06), (.07, .045, .06))           # back of the skull
+for sx in (-1, 1): H.ell((sx * .036, .05, .05), (.042, .032, .04))   # brow ridges (the stop sits between them)
+for sx in (-1, 1): H.ell((sx * .05, -.02, .045), (.05, .05, .055))    # cheeks
+H.ell((0, -.012, .12), (.058, .04, .085))         # muzzle bridge, flat and straight
+H.ell((0, -.04, .13), (.06, .045, .075))          # deep muzzle
+for sx in (-1, 1): H.ell((sx * .033, -.065, .14), (.032, .03, .058))  # flews (upper lips) hanging square
+H.ell((0, -.02, .182), (.05, .038, .03))          # front of the muzzle under the nose
 def fur_head(co):
     x, y, z = co
-    return mix(FUR, LIGHT, ss(.07, .14, z) * .85 + ss(-.04, -.08, y) * .4)
-head = H.build('dogHead', .0035, 2200, fur_head)
-N = Part(); N.ell((0, -.006, .2), (.028, .021, .02)); N.ell((0, -.022, .198), (.012, .012, .012))
-J = Part(); J.ell((0, -.002, .055), (.036, .015, .058)); J.ell((0, -.006, .012), (.04, .018, .03))   # lower jaw (jaw group space: hinge at (0,-.07,.06) in the head)
-jaw = J.build('dogJaw', .002, 500, lambda c: mix(LIGHT, FUR, ss(.06, .0, c[2]) * .4))
-nose = N.build('dogNose', .002, 300, lambda c: lin('151515'), smooth=3, mat_name='dognose')
+    return mix(mix(FUR, LIGHT, ss(.1, .2, z) * .35 + ss(-.05, -.09, y) * .3), DARK, ss(.05, .1, y) * .25)
+head = H.build('dogHead', .0032, 2600, fur_head)
+N = Part(); N.ell((0, -.004, .203), (.027, .02, .019)); N.ell((0, -.018, .199), (.011, .011, .011))   # big black nose
+J = Part(); J.ell((0, -.004, .06), (.04, .016, .06)); J.ell((0, -.008, .015), (.044, .02, .03))   # lower jaw (jaw group space: hinge at (0,-.07,.06) in the head)
+jaw = J.build('dogJaw', .002, 500, lambda c: mix(LIGHT, FUR, ss(.07, .0, c[2]) * .5))
+nose = N.build('dogNose', .002, 300, lambda c: lin('151515'), mat_name='dognose')
 
 # ---- ears (ear group space; right ear s=1 hangs at +x)
 def ear(s, name):
     E = Part()
-    E.ell((s * .012, -.012, 0), (.022, .03, .04), rz=s * .1)
-    E.ell((s * .02, -.07, .006), (.016, .062, .052), rz=s * .08)
-    E.ell((s * .022, -.118, .01), (.014, .025, .035))
+    E.ell((s * .008, -.005, .005), (.02, .03, .05), rz=s * .1)        # set high, level with the eyes
+    E.ell((s * .02, -.065, .018), (.017, .07, .062), rz=s * .06)      # wide soft flap hugging the cheek
+    E.ell((s * .024, -.128, .022), (.015, .03, .045))                 # rounded tip at jaw level
     return E.build(name, .0025, 700, lambda c: mix(DARK, FUR, ss(-.02, -.13, c[1]) * .5))
 ear(-1, 'dogEarL'); ear(1, 'dogEarR')
 
