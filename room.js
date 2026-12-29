@@ -3106,7 +3106,7 @@ async function crateRun() {
 }
 /* ---------- 🐕 golden retriever: own bed, roams, runs, barks, scratches the vending machines, peeks into the tomato crate, begs at meals ----------
    solid against furniture (planner with a dog-sized pad) and against people (they are boxes in its plan, it waits/yields at runtime, and people plan around it) */
-const BED = [-1.35, 3.2];
+const BED = [-1.35, 3.2], _ny = new THREE.Vector3(0, 1, 0), _nv = new THREE.Vector3();
 const dog = (() => {
   const fur = M(0xd4953f, { roughness: .92 }), light = M(0xeac48a, { roughness: .95 }), darkF = M(0xb8772e, { roughness: .92 }), blk = M(0x111111, { roughness: .3 }), pink = M(0xe56b7a, { roughness: .6 });
   const root = new THREE.Group(); scene.add(root);
@@ -3138,12 +3138,12 @@ const dog = (() => {
   gltfL.load('models/dog.glb', g => { const S = g.scene;
     const put = (n, par, olds) => { const src = S.getObjectByName(n); if (!src) return null; const m = src.clone(); m.traverse(o => { if (o.isMesh) { o.castShadow = !lite; o.receiveShadow = true; } }); par.add(m); for (const o of olds) o.visible = false; return m; };
     const bm = put('dogBody', spine, [torso, chest, belly, neck]); if (bm) { dog.bodyM = bm;
-      const t = new THREE.Mesh(bm.geometry); t.position.copy(bm.position); t.updateMatrixWorld(true); const rc = new THREE.Raycaster(), pts = [];
-      const C = new THREE.Vector3(0, .15, .43), Ax = new THREE.Vector3(0, .78, .62).normalize(), U = new THREE.Vector3(1, 0, 0), V = new THREE.Vector3().crossVectors(Ax, U);
-      for (let i = 0; i < 32; i++) { const a = i / 32 * TAU, d = U.clone().multiplyScalar(Math.cos(a)).addScaledVector(V, Math.sin(a)); rc.set(C.clone().addScaledVector(d, .4), d.clone().negate()); const h = rc.intersectObject(t)[0]; pts.push(h ? h.point.addScaledVector(d, .009) : C.clone().addScaledVector(d, .1)); }
-      const off = bm.position.clone(), front = new THREE.Vector3().crossVectors(U, Ax); // forward-down, where the tag hangs
-      collar.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => p.clone().sub(off)), true), 64, .013, 6, true); collar.position.set(0, 0, 0); collar.rotation.set(0, 0, 0); collar.scale.setScalar(1); bm.add(collar);
-      const lo = pts.reduce((a, b) => b.dot(front) > a.dot(front) ? b : a); tag.position.copy(lo).sub(off).addScaledVector(front, .018); tag.rotation.set(Math.PI / 2, 0, 0); bm.add(tag); }
+      // neck = its own piece from the shoulders to the head, re-aimed every frame (dogTick), so a lowered or turned head never leaves it poking out
+      const nk = new THREE.Group(); spine.add(nk); nk.position.set(0, .12, .39); const L0 = .17, ng = new THREE.CapsuleGeometry(.07, L0, 6, 16); ng.translate(0, L0 / 2, 0);
+      const nm = new THREE.Mesh(ng, M(0xd4953f, { roughness: .92 })); nm.castShadow = !lite; nm.receiveShadow = true; nk.add(nm);
+      collar.geometry = new THREE.TorusGeometry(.079, .012, 8, 28); collar.rotation.set(Math.PI / 2, 0, 0); collar.position.set(0, .1, 0); collar.scale.setScalar(1); nk.add(collar);
+      tag.position.set(0, .084, .09); tag.rotation.set(Math.PI / 2, 0, 0); nk.add(tag);
+      Object.assign(dog, { neckG: nk, neckL0: L0, collarM: collar, tagM: tag }); }
     const hm = put('dogHead', head, [skull, muzzle]); if (hm) eyes.forEach(e => { e.position.z = surfZ(hm, e.position.x, e.position.y, .088) - .004; }); put('dogNose', head, [noseM]); put('dogJaw', jaw, [jawM]);
     
     ears.forEach((e, i) => put(i ? 'dogEarR' : 'dogEarL', e, [e.children[0]]));
@@ -3313,6 +3313,7 @@ function dogTick(dt, t) {
   for (const key in P) D.cur[key] = lerp(D.cur[key], P[key], k);
   const C = D.cur;
   D.rollG.rotation.z = C.roll; D.rollG.position.set(C.cx, C.rollY, C.cz); D.head.position.set(0, .25 - C.neck, .5 - C.neck * .35);
+  if (D.neckG) { const n = D.neckG, hp = D.head.position; _nv.subVectors(hp, n.position); const l = _nv.length() || 1; n.quaternion.setFromUnitVectors(_ny, _nv.divideScalar(l)); n.scale.set(1, l / D.neckL0, 1); D.collarM.visible = D.tagM.visible = l > .12; } // collar tucks away when the chin is down
   { const ph = t * (D.sleep ? 1.3 : walking ? 0 : 2.4), b = walking ? 0 : Math.pow(.5 - .5 * Math.cos(ph), 1.4) * (D.sleep ? 1 : .35); // 0..1, a little pause at the bottom of each breath
     const g = 1 + b * .085; D.torso.scale.set(.88 * g, 1, g); D.chest.scale.set(.85 * (1 + b * .07), 1 + b * .06, .9 * (1 + b * .05)); D.belly.scale.set(.9 * (1 + b * .1), 1, 1 + b * .12); if (D.bodyM) D.bodyM.scale.set(1 + b * .07, 1 + b * .08, 1); D.breath = b; }
   D.hipG.position.y = C.hipY + (walking ? Math.abs(Math.sin(D.ph)) * (run ? .05 : .015) : 0); D.spine.rotation.x = C.pitch + (run ? Math.sin(D.ph * 2) * .06 : 0); D.spine.rotation.y = C.bend;
@@ -3543,6 +3544,8 @@ const bagG = new THREE.Group(); scene.add(bagG); bagG.position.set(-3.08, 0, 1.3
 const bagRoll = mesh(new THREE.CylinderGeometry(.15, .15, .78, 18), M(0x166534, { roughness: .85 }), scene, -2.93, .15, 1.35); bagRoll.rotation.x = Math.PI / 2;
 mesh(new THREE.TorusGeometry(.152, .012, 6, 20), M(0x111827), bagRoll, 0, .2, 0, false).rotation.x = Math.PI / 2;
 mesh(new THREE.TorusGeometry(.152, .012, 6, 20), M(0x111827), bagRoll, 0, -.2, 0, false).rotation.x = Math.PI / 2;
+swapModel('models/sleepbag.glb', bagG, bagG.children.slice()); // soft quilted bag (tools/blender/sleepbag.py)
+swapModel('models/bagroll.glb', bagRoll, [], () => { bagRoll.material.visible = false; }); // rolled: spiral ends, pinched under the straps
 function setBag(k) { night.bag = k; bagG.visible = k > .02; bagG.scale.set(Math.max(.02, k), 1, 1); bagRoll.visible = k < .2; bagRoll.scale.setScalar(1 - k * 2); }
 setBag(0);
 const phoneGlow = new THREE.PointLight(0x93c5fd, 0, 1.6, 2); scene.add(phoneGlow);

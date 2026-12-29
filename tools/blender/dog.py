@@ -63,7 +63,7 @@ B.ell((0, .045, .29), (.128, .158, .15))          # deep ribcage
 B.ell((0, .04, .41), (.1, .13, .085))             # prosternum
 for sx in (-1, 1): B.ell((sx * .06, .08, .35), (.06, .1, .09))   # shoulders
 for sx in (-1, 1): B.ell((sx * .06, .04, -.03), (.065, .11, .11))     # haunches
-B.seg((0, .1, .39), (0, .2, .47), .088, .074)    # neck
+B.ell((0, .1, .39), (.085, .07, .07))          # neck base only: the neck itself is a stretchy piece the page aims at the head
 B.ell((0, -.03, .43), (.085, .11, .065))          # chest ruff
 B.ell((0, -.075, .22), (.07, .045, .14))          # belly feathering
 B.ell((0, .02, -.17), (.05, .06, .03))            # under-tail fluff
