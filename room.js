@@ -3096,14 +3096,14 @@ const dog = (() => {
   mesh(new THREE.CylinderGeometry(.018, .018, .006, 10), M(0xfacc15, { metalness: .8, roughness: .3 }), spine, 0, .07, .5, false).rotation.x = Math.PI / 2 - .3;
   // bed: round cushion with a soft rim, a bone toy and a water bowl
   const bedG = new THREE.Group(); scene.add(bedG); bedG.position.set(BED[0], 0, BED[1]); bedG.userData.solid = true;
-  const rim = mesh(new THREE.TorusGeometry(.44, .11, 10, 28), M(0x9a3412, { roughness: 1 }), bedG, 0, .1, 0); rim.rotation.x = Math.PI / 2; rim.scale.z = .9;
-  mesh(new THREE.CylinderGeometry(.47, .49, .07, 28), M(0x7c2d12, { roughness: 1 }), bedG, 0, .035, 0);
-  mesh(new THREE.CylinderGeometry(.38, .38, .05, 28), new THREE.MeshStandardMaterial({ roughness: 1, map: canvasTex(128, 128, (x, w, h) => { x.fillStyle = '#fde68a'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(180,83,9,.35)';
+  const rim = mesh(new THREE.TorusGeometry(.56, .12, 10, 32), M(0x9a3412, { roughness: 1 }), bedG, 0, .1, 0); rim.rotation.x = Math.PI / 2; rim.scale.z = .9;
+  mesh(new THREE.CylinderGeometry(.6, .62, .07, 32), M(0x7c2d12, { roughness: 1 }), bedG, 0, .035, 0);
+  mesh(new THREE.CylinderGeometry(.5, .5, .05, 32), new THREE.MeshStandardMaterial({ roughness: 1, map: canvasTex(128, 128, (x, w, h) => { x.fillStyle = '#fde68a'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(180,83,9,.35)';
     for (const [px, py] of [[40, 40], [86, 70], [46, 92]]) { x.beginPath(); x.arc(px, py, 9, 0, Math.PI * 2); x.fill(); for (let i = 0; i < 4; i++) { x.beginPath(); x.arc(px - 10 + i * 7, py - 12 - (i % 3 ? 2 : 0), 3.5, 0, Math.PI * 2); x.fill(); } } }) }), bedG, 0, .075, 0);
-  const bone = new THREE.Group(); bedG.add(bone); bone.position.set(.62, .02, -.25); bone.rotation.y = .7; const bm = M(0xf5f5f4, { roughness: .6 });
+  const bone = new THREE.Group(); bedG.add(bone); bone.position.set(.8, .02, -.28); bone.rotation.y = .7; const bm = M(0xf5f5f4, { roughness: .6 });
   mesh(new THREE.CylinderGeometry(.015, .015, .14, 8), bm, bone, 0, 0, 0, false).rotation.z = Math.PI / 2; for (const sx of [-1, 1]) for (const sz of [-1, 1]) mesh(new THREE.SphereGeometry(.022, 8, 6), bm, bone, sx * .07, 0, sz * .016, false);
-  const bowl = mesh(new THREE.CylinderGeometry(.11, .085, .06, 18, 1, true), M(0x94a3b8, { metalness: .8, roughness: .25, side: THREE.DoubleSide }), bedG, -.62, .03, -.2, false);
-  mesh(new THREE.CircleGeometry(.1, 18), M(0x7dd3fc, { roughness: .1, transparent: true, opacity: .8 }), bedG, -.62, .045, -.2, false).rotation.x = -Math.PI / 2;
+  const bowl = mesh(new THREE.CylinderGeometry(.11, .085, .06, 18, 1, true), M(0x94a3b8, { metalness: .8, roughness: .25, side: THREE.DoubleSide }), bedG, -.82, .03, -.24, false);
+  mesh(new THREE.CircleGeometry(.1, 18), M(0x7dd3fc, { roughness: .1, transparent: true, opacity: .8 }), bedG, -.82, .045, -.24, false).rotation.x = -Math.PI / 2;
   const S0 = { hipY: .42, pitch: 0, fl: 0, bl: 0, fk: 0, bk: 0, hp: 0, hy: 0, hz: 0, tailUp: -.35, tailY: 0, jaw: 0, roll: 0, rollY: 0, bend: 0, fs: 0, bs: 0, fks: 0, bks: 0, neck: 0, cx: 0, cz: 0 };
   return { root, rollG, torso, chest, belly, sleepPose: 'flop', hipG, spine, head, jaw, tongue, eyes, ears, FL, BL, tail, bedG, bowl, cur: { ...S0 }, S0,
     x: BED[0], z: BED[1], yaw: .6, yawT: .6, pose: 'lie', path: null, speed: 1, run: false, ph: 0, moving: false, waitT: 0, wag: 1, scratch: false, bark: 0, sayT: 0, look: null, sleep: false, beg: null, mode: 'bed', y: 0, inBed: true };
@@ -3145,7 +3145,7 @@ async function dogBed(minS, maxS) {
   if (Math.hypot(dog.x - BED[0], dog.z - BED[1]) > .15) await dogGo(BED);
   dog.inBed = true; dog.yawT = .6 + Math.random() * .6; dog.pose = 'lie'; dog.wag = .2;
   const bossAsleep = () => nightPhase() === 'sleep' || W.state === 'lie';
-  const fallAsleep = () => { if (dog.sleep) return; dog.sleepPose = ['flop', 'belly', 'curl'][Math.floor(Math.random() * 3)]; dog.sleep = true; sayD(['Zzz… 💤', '(쿨쿨) 💤', '(꿈나라) 🌙'][Math.floor(Math.random() * 3)], 1.6); };
+  const fallAsleep = () => { if (dog.sleep) return; dog.sleepPose = ['flop', 'belly', 'paws'][Math.floor(Math.random() * 3)]; dog.sleep = true; sayD(['Zzz… 💤', '(쿨쿨) 💤', '(꿈나라) 🌙'][Math.floor(Math.random() * 3)], 1.6); };
   const napT = bossAsleep() ? .8 : Math.random() < .65 ? 3 + Math.random() * 5 : 1e9;
   const dur = minS + Math.random() * (maxS - minS); let t0 = 0;
   while (t0 < dur || dogStop()) { await wait(bossAsleep() && !dog.sleep ? .4 : 1); t0 += 1; if (t0 >= napT || bossAsleep()) fallAsleep(); if (dog.sleep && Math.random() < .04) sayD('Zzz… 💤', 1.4);
@@ -3243,8 +3243,8 @@ function dogTick(dt, t) {
   if (pose === 'sit' || pose === 'beg') Object.assign(P, { hipY: .2, pitch: -.55, bl: -.9, bk: 1.9, fl: .55, hp: -.45, tailUp: .25 });
   else if (pose === 'lie' && D.sleep && D.sleepPose === 'flop') Object.assign(P, { hipY: 0, rollY: .15, roll: 1.5, pitch: 0, fl: -.45, fk: .55, bl: -.25, bk: .7, fs: .2, bs: .18, hp: .05, hz: 0, hy: 0, tailUp: .05, tailY: .25 }); // flat on its side, legs loose and bent
   else if (pose === 'lie' && D.sleep && D.sleepPose === 'belly') Object.assign(P, { hipY: 0, rollY: .22, roll: 2.55, pitch: 0, fl: -1.0, fk: 2.2, bl: -.35, bk: 1.6, fs: .2, bs: .35, fks: .2, bks: .25, hp: -.1, hy: .45, hz: .45, tailUp: .1, tailY: .4 }); // belly-up, paws folded over the chest, hind legs frogged
-  else if (pose === 'lie' && D.sleep && D.sleepPose === 'curl') Object.assign(P, { hipY: .12, rollY: 0, roll: .2, pitch: .1, bend: 1.6, neck: .17, cx: -.22, cz: .2, fl: -.7, fk: 1.1, bl: -1.3, bk: 2.4, hp: .55, hy: 1.3, hz: .4, tailUp: .5, tailY: 1.6 }); // curled into a crescent, nose by the tail
-  else if (pose === 'lie') Object.assign(P, { hipY: .16, pitch: .02, fl: -1.2, fk: 0, bl: -1.3, bk: 2.4, hp: D.sleep ? .42 : .15, tailUp: .5 });
+  else if (pose === 'lie' && D.sleep && D.sleepPose === 'paws') Object.assign(P, { hipY: .12, pitch: .04, fl: -1.4, fk: 0, fs: .08, bl: -1.3, bk: 2.4, bs: .2, bks: .2, hp: .05, neck: .19, hy: .2, hz: .1, tailUp: -.05, tailY: 1.4 }); // flat on its tummy, chin resting on its front paws
+  else if (pose === 'lie') Object.assign(P, { hipY: .16, pitch: .02, fl: -1.05, fk: .1, bl: -1.3, bk: 2.4, hp: D.sleep ? .42 : .15, tailUp: .5 });
   else if (pose === 'rear') { const p = D.rearH > .55 ? -1.0 : -.6; Object.assign(P, { hipY: .4, pitch: p, bl: .12, bk: -.05, fl: D.rearH > .55 ? -.42 : -.6, fk: .15, hp: D.peek ? .75 : -.15, tailUp: -.5 }); }
   else if (pose === 'drink') Object.assign(P, { hp: .95, pitch: .12, fl: -.15, tailUp: -.2 });
   else if (pose === 'stretch') Object.assign(P, { hipY: .42, pitch: .42, fl: 1.05, fk: 0, hp: -.3, tailUp: -.8 });
@@ -3265,7 +3265,7 @@ function dogTick(dt, t) {
     if (!walking) { a += (i ? -1 : 1) * C.fs; kn += (i ? -1 : 1) * C.fks; }
     L.g.rotation.x = a; L.k.rotation.x = kn; });
   D.BL.forEach((L, i) => { const s = i ? sw : -sw, o = walking ? 0 : i ? -1 : 1; L.g.rotation.x = C.bl - s * A1 + o * C.bs; L.k.rotation.x = (walking ? -Math.max(0, -s) * (run ? .9 : .5) + C.bk : C.bk) + o * C.bks; });
-  if (D.sleep && D.pose === 'lie' && D.sleepPose !== 'curl' && Math.sin(t * .23) > .93) { const tw = Math.sin(t * 9) * .12; D.FL.forEach((L, i) => L.g.rotation.x += i ? tw : -tw); D.BL.forEach((L, i) => L.g.rotation.x += i ? -tw : tw); }
+  if (D.sleep && D.pose === 'lie' && Math.sin(t * .23) > .93) { const tw = Math.sin(t * 9) * .12; D.FL.forEach((L, i) => L.g.rotation.x += i ? tw : -tw); D.BL.forEach((L, i) => L.g.rotation.x += i ? -tw : tw); }
   if (D.paw > 0) D.paw -= dt;
   // head: look at the diner while begging, ears flop with motion, panting tongue, bark jaw
   let hy = C.hy, hz = C.hz; if (D.look && D.pose === 'beg') { const px = D.look === 'W' ? W.x : intern.x, pz = D.look === 'W' ? W.z : intern.z; let a = Math.atan2(px - D.x, pz - D.z) - D.yaw; hy = clamp(Math.atan2(Math.sin(a), Math.cos(a)), -.9, .9); }
