@@ -2275,9 +2275,11 @@ const tableG = new THREE.Group(); scene.add(tableG); tableG.position.set(TABLE[0
 { const tw = M(0xe7d3b0, { roughness: .5 });
   mesh(new THREE.CylinderGeometry(.44, .44, .04, 32), tw, tableG, 0, .74, 0); mesh(new THREE.CylinderGeometry(.04, .05, .72, 12), metal, tableG, 0, .37, 0); mesh(new THREE.CylinderGeometry(.24, .26, .03, 24), metal, tableG, 0, .015, 0);
   mesh(new THREE.BoxGeometry(.09, .07, .05), M(0xffffff, { roughness: 1 }), tableG, .25, .795, -.12); mesh(new THREE.CylinderGeometry(.03, .03, .1, 10), M(0xdc2626), tableG, -.28, .81, -.15); }
+swapModel('models/table.glb', tableG, tableG.children.slice(0, 3)); // Blender café table (top, column, foot); the napkins and can stay
 const dChair = new THREE.Group(); scene.add(dChair); dChair.position.set(TABLE_SEAT[0], 0, TABLE_SEAT[1] + .12);
 { const cm = M(0x0f766e, { roughness: .6 }); mesh(new THREE.BoxGeometry(.46, .05, .44), cm, dChair, 0, .47, 0); mesh(new THREE.BoxGeometry(.44, .45, .05), cm, dChair, 0, .75, .21);
   for (const [x, z] of [[-.19, -.18], [.19, -.18], [-.19, .18], [.19, .18]]) mesh(new THREE.CylinderGeometry(.018, .018, .46, 8), metal, dChair, x, .23, z); }
+swapModel('models/chair.glb', dChair, dChair.children.slice());
 // soft-drink machine next to the snack machine
 const sodaG = new THREE.Group(); scene.add(sodaG); sodaG.position.set(-3.55, 0, 1.68); sodaG.rotation.y = Math.PI / 2;
 const SODA = [['FIZZ', '#dc2626'], ['LEMON', '#facc15'], ['GRAPE', '#7c3aed'], ['SODA', '#0ea5e9'], ['ORANGE', '#f97316'], ['ZERO', '#111827']];
@@ -2884,6 +2886,7 @@ const I_TSEAT = [-.36, -2.7];
 const dChair2 = new THREE.Group(); scene.add(dChair2); dChair2.position.set(I_TSEAT[0] + .12, 0, I_TSEAT[1]); dChair2.rotation.y = Math.PI / 2;
 { const cm = M(0x0f766e, { roughness: .6 }); mesh(new THREE.BoxGeometry(.46, .05, .44), cm, dChair2, 0, .47, 0); mesh(new THREE.BoxGeometry(.44, .45, .05), cm, dChair2, 0, .75, .21);
   for (const [x, z] of [[-.19, -.18], [.19, -.18], [-.19, .18], [.19, .18]]) mesh(new THREE.CylinderGeometry(.018, .018, .46, 8), metal, dChair2, x, .23, z); }
+swapModel('models/chair.glb', dChair2, dChair2.children.slice());
 async function walkI(pts) { intern.state = 'stand'; intern.walking = true; refreshObst(); DYN = [workerBox(), dogBox()].filter(Boolean); try { pts = planAll([intern.x, intern.z], pts); } finally { DYN = []; }
   for (const [x, z] of pts) { const x0 = intern.x, z0 = intern.z, d = Math.hypot(x - x0, z - z0); if (d < .02) continue; intern.yawT = Math.atan2(x - x0, z - z0);
     await step(d / (intern.run ? 3.3 : 1.6), (k, dt) => { intern.x = lerp(x0, x, k); intern.z = lerp(z0, z, k); intern.ph += (dt || .016) * (intern.run ? 16 : 9) * SPEED; }); }
