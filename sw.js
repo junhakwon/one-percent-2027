@@ -1,5 +1,5 @@
 ﻿// network-first: fresh files online, cache offline. Bump VERSION on every change.
-const VERSION='onepct-83';
+const VERSION='onepct-84';
 const CDN=['https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js'];
 const FILES=['./','index.html','manifest.json','icon-180.png','icon-512.png','room.js','sync.js','ideas.js','holo.js','frame.jpg','book.jpg','book2.jpg','book3.jpg'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(VERSION).then(c=>Promise.all(FILES.map(f=>fetch(f,{cache:'reload'}).then(r=>r.ok&&c.put(f,r)).catch(()=>{})).concat(CDN.map(u=>caches.match(u).then(h=>h?c.put(u,h):fetch(u,{mode:'cors'}).then(r=>r.ok&&c.put(u,r))).catch(()=>{}))))));self.skipWaiting()});

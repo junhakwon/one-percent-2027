@@ -1096,7 +1096,7 @@ function buildHolo(k) {
 }
 for (let k = 0; k < 8; k++) buildHolo(k);
 /* ---------- word of the day: one word from the list, a 3D hologram slowly floating top-centre (different on every visit) ---------- */
-const WORDS = ['Write Your Future'];
+const WORDS = ['WRITE YOUR FUTURE'];
 const word = (() => {
   const pick = () => { let last = -1; try { last = +(localStorage.getItem('onepct.word') ?? -1); } catch (e) { }
     let i = Math.floor(Math.random() * WORDS.length); if (i === last) i = (i + 1 + Math.floor(Math.random() * (WORDS.length - 1))) % WORDS.length;
