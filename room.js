@@ -244,10 +244,11 @@ const GLOW_TEX = (() => { const w = 512, h = Math.round(512 * GLOW_H / SIDE), c 
       const dx = Math.max(0, Math.abs(xx) - FW / 2), dy = Math.max(0, Math.abs(y) - FH / 2), d = Math.hypot(dx, dy);
       // behind the frame: hidden anyway; outside: a hot edge right at the frame + a long soft falloff (stronger above, like an upward cove)
       const up = y > 0 && dx === 0 ? 1.15 : 1;
-      const a = d === 0 ? 0 : clamp((Math.exp(-d / .03) * .6 + Math.exp(-d / .3) * .85) * up, 0, 1);
+      const a = d === 0 ? 0 : clamp((Math.exp(-d / .03) * .75 + Math.exp(-d / .34) * 1.0) * up, 0, 1);
       const i = (py * w + px) * 4; im.data[i] = 255; im.data[i + 1] = 178 + 22 * Math.exp(-d / .05); im.data[i + 2] = 96 + 34 * Math.exp(-d / .05); im.data[i + 3] = Math.round(a * 255); } }
   x.putImageData(im, 0, 0); const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx; })();
-const glowM = new THREE.MeshBasicMaterial({ map: GLOW_TEX, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+const GLOW_K = 1.45; // LED cove brightness (colour > 1 = brighter additive light)
+const glowM = new THREE.MeshBasicMaterial({ color: new THREE.Color(GLOW_K, GLOW_K, GLOW_K), map: GLOW_TEX, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
 const glowGeo = new THREE.PlaneGeometry(SIDE, GLOW_H);
 // the strip itself peeks out as a thin bright line along the frame's back edge
 const stripM = new THREE.MeshBasicMaterial({ color: 0xffd9a0 });
@@ -1247,7 +1248,7 @@ body.ndim .wl{filter:brightness(.62) saturate(.8)}body.ndim .bub{filter:brightne
   let glance = 0, nextG = 12 + Math.random() * 15, nagT = 90 + Math.random() * 90;
   function tick(dt, t) {
     const o = cur(), k = o && !o.done ? kOf(o) : -1;
-    if (k >= 0 || tick.k0 !== k) walls.forEach((w, i) => { const m = w.ups[0].material; if (i === k) { const p = .5 + .5 * Math.sin(t * 2.2), nf = 1 - .45 * night.dim; m.color.setRGB((1.5 + .9 * p) * nf, (1.15 + .55 * p) * nf, (.35 + .2 * p) * nf); } else m.color.setRGB(1, 1, 1); });
+    if (k >= 0 || tick.k0 !== k) walls.forEach((w, i) => { const m = w.ups[0].material; if (i === k) { const p = .5 + .5 * Math.sin(t * 2.2), nf = 1 - .45 * night.dim; m.color.setRGB((1.5 + .9 * p) * nf, (1.15 + .55 * p) * nf, (.35 + .2 * p) * nf); } else m.color.setRGB(GLOW_K, GLOW_K, GLOW_K); });
     tick.k0 = k; if (glance > 0) glance -= dt;
     if (k >= 0 && W.state === 'sit' && calm()) { nextG -= dt; nagT -= dt;
       if (nextG <= 0) { glance = 1.8; nextG = 18 + Math.random() * 20; }
