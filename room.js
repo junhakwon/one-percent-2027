@@ -59,7 +59,7 @@ css.textContent = `
 .rm-menu{position:absolute;left:14px;bottom:calc(var(--sa-b) + 72px);background:#fff;border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.35);padding:6px;min-width:210px;max-height:calc(100% - var(--sa-b) - var(--sa-t) - 96px);overflow:auto;overscroll-behavior:contain;z-index:5}
 .rm-menu[hidden]{display:none}
 .rm-menu button{display:flex;width:100%;gap:10px;align-items:center;padding:12px;border-radius:11px;color:#1d2333;font:650 14.5px/1 ${FONT};text-align:left}
-.rm-menu button:active{background:#eef2f8}
+.rm-menu button:active{background:#eef2f8}.rm-menu button[hidden]{display:none}
 .rm-scroll{position:absolute;inset:0;z-index:8;display:flex;justify-content:center;align-items:flex-start;padding:calc(var(--sa-t) + 54px) 16px 0;background:rgba(10,14,26,.35);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);transition:background .4s}
 .rm-scroll[hidden]{display:none}
 .rm-scroll.go{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;pointer-events:none}
@@ -165,6 +165,8 @@ root.innerHTML = `
  <button data-m="book0">📚 가운데 책 표지 바꾸기</button>
  <button data-m="book1">📚 왼쪽 책 표지 바꾸기</button>
  <button data-m="book2">📚 오른쪽 책 표지 바꾸기</button>
+ <button data-m="word">✏️ 가운데 문구 바꾸기</button>
+ <button data-m="keys" id="mKeys">⌨️ 단축키 보기</button>
  <button data-m="lights" id="mLights"></button><button data-m="calls" id="mCalls"></button><button data-m="alarm" id="mAlarm"></button><button data-m="holo" id="mHolo"></button><button data-m="dog" id="mDog"></button><button data-m="2d">▦ 2D 모드</button></div>
 <div class="rm-scroll" id="scroll" role="dialog" aria-modal="true" aria-label="오늘의 두루마리" hidden><div class="scr" id="scr"><div class="rod" id="rodT"></div>
  <div class="paper" id="paper"><h3>오늘의 두루마리</h3><p class="sd" id="sDate"></p>
@@ -251,7 +253,7 @@ const GLOW_K = 1.45; // LED cove brightness (colour > 1 = brighter additive ligh
 const glowM = new THREE.MeshBasicMaterial({ color: new THREE.Color(GLOW_K, GLOW_K, GLOW_K), map: GLOW_TEX, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
 const glowGeo = new THREE.PlaneGeometry(SIDE, GLOW_H);
 // the strip itself peeks out as a thin bright line along the frame's back edge
-const stripM = new THREE.MeshBasicMaterial({ color: 0xffd9a0 });
+const stripM = new THREE.MeshBasicMaterial({ color: 0xffd9a0 }), STRIP0 = stripM.color.clone();
 walls.forEach(w => { w.ups = [];
   const glow = new THREE.Mesh(glowGeo, glowM); glow.rotation.y = Math.PI; glow.position.set(0, GLOW_Y0 + GLOW_H / 2, -.123); glow.renderOrder = 2; w.grp.add(glow); w.ups.push(glow);
   for (const [sx, sy, gw, gh] of [[0, FH / 2, FW, .008], [0, -FH / 2, FW, .008], [FW / 2, 0, .008, FH], [-FW / 2, 0, .008, FH]]) {
@@ -950,7 +952,7 @@ addEventListener('keydown', e => {
   else if (e.key === 't' || e.key === 'T') { if (todos().length) openTodoList(); else panicScene(); }
   else if (e.key === 'd' || e.key === 'D') panicScene();
   else if (e.key === 'o' || e.key === 'O') ONE.open();
-  else if (e.key === '?') A.toast('⌨️ N 두루마리 · O 한 가지 · P 뽀모도로 · T 할 일 · D 패닉 · 1–8 벽 · R 시점 · ←→ 회전');
+  else if (e.key === '?') showKeys();
   else if (e.key === 'r' || e.key === 'R') { closeWall(); resetCam(); }
   else if (/^[1-8]$/.test(e.key)) openWall(+e.key - 1);
   else if (e.key === 'Escape') closeWall();
@@ -1096,12 +1098,10 @@ function buildHolo(k) {
 }
 for (let k = 0; k < 8; k++) buildHolo(k);
 /* ---------- word of the day: one word from the list, a 3D hologram slowly floating top-centre (different on every visit) ---------- */
-const WORDS = ['WRITE YOUR FUTURE'];
+const WORD0 = 'WRITE YOUR FUTURE', wordOf = () => String((A.S.set && A.S.set.word) || WORD0).trim().slice(0, 24) || WORD0;
 const word = (() => {
-  const pick = () => { let last = -1; try { last = +(localStorage.getItem('onepct.word') ?? -1); } catch (e) { }
-    let i = Math.floor(Math.random() * WORDS.length); if (i === last) i = (i + 1 + Math.floor(Math.random() * (WORDS.length - 1))) % WORDS.length;
-    try { localStorage.setItem('onepct.word', i); } catch (e) { } return WORDS[i]; };
-  let raw = pick(); const m = raw.match(/^(.*?)\s*\((.+)\)$/); let main = m ? m[1] : raw; const sub = m ? '(' + m[2] + ')' : '';
+  try { localStorage.removeItem('onepct.word'); } catch (e) { }
+  let raw = wordOf(), main = raw; const sub = '';
   // canvas text: a glowing face and a solid extrusion colour
   const W = 1024, Hc = sub ? 300 : 220; let big, F, FS, tw;
   const measure = document.createElement('canvas').getContext('2d');
@@ -1137,7 +1137,7 @@ const word = (() => {
   let show = 0, born = 0;
   function tick(dt, t) {
     born += dt; U.t.value = t;
-    const want = (mode === 'over' && !cine.mode && !introOn && wallOpen < 0 && (scrollEl ? scrollEl.hidden : true) ? 1 : 0) * (1 - .6 * night.dim);
+    const want = (mode === 'over' && !cine.mode && !introOn && wallOpen < 0 && (scrollEl ? scrollEl.hidden : true) ? 1 : 0) * (1 - .6 * night.dim) * (1 - .4 * LTS.k);
     show = lerp(show, want, 1 - Math.exp(-dt * 3)); grpW.visible = show > .02;
     if (!grpW.visible) return;
     U.a.value = show; U.rev.value = Math.min(1.05, born / 2.2);
@@ -1153,10 +1153,10 @@ const word = (() => {
     for (let i = 0; i < N; i++) { const s = ps[i]; s[1] = (s[1] + (REDUCE ? 0 : dt) * s[2] * .25) % 1; pp[i * 3] = s[0] * aspect * .55; pp[i * 3 + 1] = (s[1] - .5) * 1.3; pp[i * 3 + 2] = Math.sin(t + i) * .1; }
     pg.attributes.position.needsUpdate = true;
   }
-  function reroll() { let r = pick(), t = 0; while (/\(/.test(r) !== !!sub && t++ < 20) r = pick(); raw = r; const mm = r.match(/^(.*?)\s*\((.+)\)$/); main = mm ? mm[1] : r; fonts();
+  function setText(r) { if (!r || r === raw) return; raw = main = r; fonts();
     const f2 = draw(true), s2 = draw(false); face.uniforms.map.value.dispose(); face.uniforms.map.value = f2; inner.children.forEach(l => { if (l.material && l.material.map && l !== front && l.material !== pm) { if (l.material.map !== s2) l.material.map = s2; l.material.needsUpdate = true; } }); sideT.dispose(); sideT = s2; born = 0; }
-  let hidAt = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) hidAt = Date.now(); else if (hidAt && Date.now() - hidAt > 5 * 60e3) reroll(); });
-  return { tick, reroll, get text() { return raw; } };
+  addEventListener('onepct:data', () => setText(wordOf()));
+  return { tick, set: setText, get text() { return raw; } };
 })();
 /* ---------- 🎯 One Thing Today: pick one action each morning; its wall glows, the worker keeps glancing at it, logging that goal completes it ---------- */
 const ONE = (() => {
@@ -1248,7 +1248,8 @@ body.ndim .wl{filter:brightness(.62) saturate(.8)}body.ndim .bub{filter:brightne
   let glance = 0, nextG = 12 + Math.random() * 15, nagT = 90 + Math.random() * 90;
   function tick(dt, t) {
     const o = cur(), k = o && !o.done ? kOf(o) : -1;
-    if (k >= 0 || tick.k0 !== k) walls.forEach((w, i) => { const m = w.ups[0].material; if (i === k) { const p = .5 + .5 * Math.sin(t * 2.2), nf = 1 - .45 * night.dim; m.color.setRGB((1.5 + .9 * p) * nf, (1.15 + .55 * p) * nf, (.35 + .2 * p) * nf); } else m.color.setRGB(GLOW_K, GLOW_K, GLOW_K); });
+    const gf = (1 - .5 * night.dim) * (1 - .62 * LTS.k), gk = GLOW_K * gf; stripM.color.copy(STRIP0).multiplyScalar(.35 + .65 * gf);
+    if (k >= 0 || tick.k0 !== k || Math.abs(gk - (tick.gk || 0)) > .004) { tick.gk = gk; walls.forEach((w, i) => { const m = w.ups[0].material; if (i === k) { const p = .5 + .5 * Math.sin(t * 2.2), nf = (1 - .45 * night.dim) * (1 - .5 * LTS.k); m.color.setRGB((1.5 + .9 * p) * nf, (1.15 + .55 * p) * nf, (.35 + .2 * p) * nf); } else m.color.setRGB(gk, gk, gk); }); }
     tick.k0 = k; if (glance > 0) glance -= dt;
     if (k >= 0 && W.state === 'sit' && calm()) { nextG -= dt; nagT -= dt;
       if (nextG <= 0) { glance = 1.8; nextG = 18 + Math.random() * 20; }
@@ -1265,10 +1266,10 @@ body.ndim .wl{filter:brightness(.62) saturate(.8)}body.ndim .bub{filter:brightne
     if (busyUI) { askT = setTimeout(ask, 4000); return; }
     localStorage.setItem('onepct.oneAsk', A.today()); open();
   }
-  setTimeout(ask, 4500);
+  { let k0 = false; const kick = () => { if (k0) return; k0 = true; setTimeout(ask, 7000); }; addEventListener('pointerdown', kick, { once: true }); setTimeout(kick, 15000); }
   addEventListener('onepct:data', () => { draw(); check(); });
   let dayK = A.today(); setInterval(() => { if (A.today() !== dayK) { dayK = A.today(); draw(); } }, 15e3);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { draw(); setTimeout(ask, 2500); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { draw(); setTimeout(ask, 8000); } });
   draw();
   return { tick, open, draw, complete, look: -1, cur };
 })();
@@ -1289,13 +1290,16 @@ $('#hIdx').onclick = () => A.openHolo('capsule');
 $('#hTheme').onclick = () => A.toast(`${THEME[0]} · 매달 사무실이 새 테마로 바뀌어요 🗓️`);
 $('#hTheme').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#hTheme').click(); } };
 const menu = $('#menu');
-function drawMenu() { $('#mLights').textContent = A.S.set.lights === 0 ? '💡 사무실 불 켜기' : '🌑 사무실 불 끄기'; $('#mHolo').textContent = A.S.set.holo === 0 ? '✨ 홀로그램 다시 켜기' : '✨ 홀로그램 끄기'; $('#mDog').textContent = A.S.set.dog === 0 ? '🐕 강아지 데려오기' : '🐕 강아지 잠깐 집에 보내기'; $('#mCalls').textContent = A.S.set.calls === 0 ? '📞 전화 다시 받기' : '📵 걸려 오는 전화 끄기'; $('#mAlarm').textContent = alarmOn() ? '🔕 알람 소리 끄기' : '🔔 알람 소리 켜기'; $('#mCloud').textContent = window.CLOUD && window.CLOUD.label ? window.CLOUD.label() : '☁️ 클라우드 동기화'; }
+const tg = (id, on, txt) => { const b = $(id); b.textContent = txt; const s = document.createElement('span'); s.className = 'srh'; s.textContent = on ? ' (지금 켜짐)' : ' (지금 꺼짐)'; b.appendChild(s); };
+function drawMenu() { tg('#mLights', A.S.set.lights !== 0, A.S.set.lights === 0 ? '💡 사무실 불 켜기' : '🌑 사무실 불 끄기'); tg('#mHolo', A.S.set.holo !== 0, A.S.set.holo === 0 ? '✨ 홀로그램 다시 켜기' : '✨ 홀로그램 끄기'); tg('#mDog', A.S.set.dog !== 0, A.S.set.dog === 0 ? '🐕 강아지 데려오기' : '🐕 강아지 잠깐 집에 보내기'); tg('#mCalls', A.S.set.calls !== 0, A.S.set.calls === 0 ? '📞 전화 다시 받기' : '📵 걸려 오는 전화 끄기'); tg('#mAlarm', alarmOn(), alarmOn() ? '🔕 알람 소리 끄기' : '🔔 알람 소리 켜기'); $('#mKeys').hidden = !matchMedia('(hover: hover) and (pointer: fine)').matches; $('#mCloud').textContent = window.CLOUD && window.CLOUD.label ? window.CLOUD.label() : '☁️ 클라우드 동기화'; }
 addEventListener('onepct:cloud', () => { if (!menu.hidden) drawMenu(); });
 $('#bMenu').onclick = () => { drawMenu(); menu.hidden = !menu.hidden; };
 new MutationObserver(() => $('#bMenu').setAttribute('aria-expanded', String(!menu.hidden))).observe(menu, { attributes: true, attributeFilter: ['hidden'] });
 addEventListener('pointerdown', e => { if (!menu.hidden && !e.target.closest('#menu,#bMenu')) menu.hidden = true; }, true);
 menu.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; const m = b.dataset.m; menu.hidden = !(m === 'cloud' && window.CLOUD && window.CLOUD.user && !window.CLOUD.offArm);
   if (m === 'lights') lightsToggle();
+  else if (m === 'word') editWord();
+  else if (m === 'keys') showKeys();
   else if (m === 'holo') { A.S.set.holo = A.S.set.holo === 0 ? 1 : 0; A.save(); A.toast(A.S.set.holo === 0 ? '✨ 홀로그램을 껐어요' : '✨ 홀로그램이 다시 떠요'); }
   else if (m === 'dog') { A.S.set.dog = A.S.set.dog === 0 ? 1 : 0; A.save(); A.toast(A.S.set.dog === 0 ? '🐕 강아지는 집에서 쉬어요' : '🐕 강아지가 출근했어요! 멍!'); if (A.S.set.dog !== 0) { dogArrive(); dog.x = BED[0]; dog.z = BED[1]; dog.pose = 'stand'; } }
   else if (m === 'calls') { A.S.set.calls = A.S.set.calls === 0 ? 1 : 0; A.save(); A.toast(A.S.set.calls === 0 ? '📵 이제 전화가 걸려 오지 않아요' : '📞 다시 전화를 받아요'); }
@@ -1309,7 +1313,7 @@ function hud() {
   $('#hIdx').setAttribute('aria-label', `성장 지수 ${v.toFixed(2)}배, 오늘 ${a}/${T}개 영역, 연속 ${A.streak()}일. 타임캡슐 열기`);
 }
 function sync() { walls.forEach(w => drawBoard(w.k)); hud(); if (wallOpen >= 0) renderWall(wallOpen); }
-let hudDay = A.today(); setInterval(() => { if (A.today() !== hudDay) { hudDay = A.today(); sync(); try { word.reroll(); } catch (e) { } } }, 20e3);
+let hudDay = A.today(); setInterval(() => { if (A.today() !== hudDay) { hudDay = A.today(); sync(); } }, 20e3);
 addEventListener('onepct:data', sync);
 // detail-sheet / quick logs also travel through the tube
 addEventListener('onepct:logged', e => { const gid = e.detail && e.detail.g; const l = A.S.logs.filter(x => x.g === gid && !delivered.has(x.id)).sort((a, b) => (b.t || 0) - (a.t || 0))[0]; if (l) enqueue(l); });
@@ -3523,7 +3527,7 @@ function gameScr(x, w, h, t) { // a falling-block puzzle
 function nightTick(dt, t) {
   const ph = nightPhase();
   if (!!ph !== night.pj && !night.swapping && !introOn) swapPJ(!!ph);
-  night.dim = lerp(night.dim, ph === 'sleep' ? 1 : 0, 1 - Math.exp(-dt * .7)); { const nd = night.dim > .5; if (nd !== night.cls) { night.cls = nd; document.body.classList.toggle('ndim', nd); } }
+  night.dim = lerp(night.dim, ph === 'sleep' ? 1 : 0, 1 - Math.exp(-dt * .7)); { const nd = night.dim > .5 || LTS.k > .5; if (nd !== night.cls) { night.cls = nd; document.body.classList.toggle('ndim', nd); } }
   const lk = LTS.k; hemi.intensity = 1.15 * (1 - .72 * night.dim) * (1 - .78 * lk); sun.intensity = 1.9 * (1 - .86 * night.dim) * (1 - .93 * lk); lamp.intensity = 6 * (1 - .8 * night.dim) * (1 - .97 * lk);
   if (ph === 'sleep' && !night.running && !introOn) nightRun();
   if (ph === 'sleep' && intern.here && !intern.gone && !night.leaving && intern.where === 'desk' && !inter.on && !intern.meal) internLeave();
@@ -3557,19 +3561,19 @@ const drw = new THREE.Group(); desk.add(drw); drw.position.set(-.72, .6, -.3);
 const DRW_Z = drw.position.z;
 const openDrw = (o, d = .4) => step(d, u => drw.position.z = DRW_Z + .28 * (o ? ease(u) : 1 - ease(u)));
 function makeLamp(s, post, col) {
-  const g = new THREE.Group(); scene.add(g); g.visible = false;
+  const g = new THREE.Group(); scene.add(g); g.visible = false; const inn = new THREE.Group(); g.add(inn);
   const mt = M(col, { roughness: .35, metalness: .5 });
-  mesh(new THREE.CylinderGeometry(.06 * s, .07 * s, .022 * s, 20), mt, g, 0, .011 * s, 0);
-  mesh(new THREE.CylinderGeometry(.009 * s, .009 * s, post * s, 8), mt, g, 0, post * s / 2, 0);
-  mesh(new THREE.SphereGeometry(.016 * s, 10, 8), mt, g, 0, post * s, 0, false);
-  const ax = .2 * s, ay = .04 * s, arm = mesh(new THREE.CylinderGeometry(.008 * s, .008 * s, Math.hypot(ax, ay), 8), mt, g, ax / 2, post * s + ay / 2, 0);
+  mesh(new THREE.CylinderGeometry(.06 * s, .07 * s, .022 * s, 20), mt, inn, 0, .011 * s, 0);
+  mesh(new THREE.CylinderGeometry(.009 * s, .009 * s, post * s, 8), mt, inn, 0, post * s / 2, 0);
+  mesh(new THREE.SphereGeometry(.016 * s, 10, 8), mt, inn, 0, post * s, 0, false);
+  const ax = .2 * s, ay = .04 * s, arm = mesh(new THREE.CylinderGeometry(.008 * s, .008 * s, Math.hypot(ax, ay), 8), mt, inn, ax / 2, post * s + ay / 2, 0);
   arm.rotation.z = -Math.atan2(ax, ay);
-  const head = new THREE.Group(); g.add(head); head.position.set(ax, post * s + ay, 0); head.rotation.z = .75;
+  const head = new THREE.Group(); inn.add(head); head.position.set(ax, post * s + ay, 0); head.rotation.z = .75;
   mesh(new THREE.CylinderGeometry(.022 * s, .07 * s, .09 * s, 18, 1, true), new THREE.MeshStandardMaterial({ color: col, roughness: .35, metalness: .5, side: THREE.DoubleSide }), head, 0, -.04 * s, 0);
   const bm = new THREE.MeshStandardMaterial({ color: 0xfff7e0, emissive: 0xffd27a, emissiveIntensity: .05, roughness: .3 });
   mesh(new THREE.SphereGeometry(.026 * s, 12, 10), bm, head, 0, -.06 * s, 0, false);
-  const spot = new THREE.SpotLight(0xffd9a0, 0, 2.4, .8, .7, 1.6); scene.add(spot); scene.add(spot.target);
-  return { g, head, bm, spot, lv: 0, on: false };
+  const spot = new THREE.SpotLight(0xffd9a0, 0, 2.4, .8, .7, 1.6); spot.visible = false; scene.add(spot); scene.add(spot.target);
+  return { g, inn, hold: -post * s * .55, head, bm, spot, lv: 0, on: false };
 }
 const LW = makeLamp(1, .3, 0x1f2937), LI = makeLamp(.8, .42, 0x2dd4bf);
 const LW_AT = [-.86, .775, -.62], LW_YAW = -.46, LI_AT = [2.85, .745, .1], LI_YAW = -.9;
@@ -3594,8 +3598,9 @@ function setCord(end) { // end: 'hand' | 'sock' | null
 }
 const LT = { off: A.S.set.lights === 0, wRun: false, iRun: false, cordHand: false };
 const lclick = () => { if (alarmOn()) { beep(2200, .02, .05, 'square'); beep(900, .03, .04, 'square', .05); } };
-function lseat(l, at, yaw) { l.g.position.set(...at); l.g.rotation.set(0, yaw, 0); l.g.visible = true; }
-async function larc(l, at, yaw, d = .55) { const f = l.g.position.clone(), y0 = l.g.rotation.y;
+const lHold = (l, b) => { l.inn.position.y = b ? l.hold : 0; };
+function lseat(l, at, yaw) { lHold(l, false); l.g.position.set(...at); l.g.rotation.set(0, yaw, 0); l.g.visible = true; }
+async function larc(l, at, yaw, d = .55) { const f = l.g.position.clone(), y0 = l.g.rotation.y; f.y += l.inn.position.y; lHold(l, false); l.g.position.copy(f);
   await step(d, u => { const e = ease(u); l.g.position.set(lerp(f.x, at[0], e), lerp(f.y, at[1], e) + .18 * Math.sin(Math.PI * u), lerp(f.z, at[2], e)); l.g.rotation.set(0, lerp(y0, yaw, e), 0); }); lseat(l, at, yaw); }
 const wReady = () => !(away || busy || calling || pomoScene || panicOn || introOn || W.out || night.inBag || W.state !== 'sit' || nightPhase() === 'sleep');
 async function until(ok, n = 40) { for (let k = 0; k < n; k++) { if (ok()) return true; await wait(1.5); } return false; }
@@ -3603,26 +3608,27 @@ async function wLamp(on) {
   LT.wRun = true;
   try {
     if (!on) { if (LW.on) { LW.on = false; lclick(); } if (!LW.g.visible) return; }
-    if (!(await until(wReady)) || on !== LT.off) { if (on === LT.off) { if (on) { lseat(LW, LW_AT, LW_YAW); LW.on = true; } else LW.g.visible = false; } return; }
+    await until(() => wReady() || W.out || on !== LT.off, 1e9); if (on !== LT.off) return;
+    if (W.out) { if (on) { lseat(LW, LW_AT, LW_YAW); LW.on = true; } else { LW.on = false; LW.g.visible = false; } return; } // nobody here to see it
     busy = true;
     try {
       say(on ? '어두워졌네… 스탠드 꺼내야지 💡' : '스탠드 정리해야지 🧹', 1.5); W.state = 'stand'; await wait(.55);
       await walk([[-.66, .52]]); W.yawT = Math.PI; await wait(.3);
       if (on) {
         W.arms = 'stoop'; if (alarmOn()) noise(.3, 500, 200, .06); await openDrw(true); await wait(.25);
-        LW.g.visible = true; heldR = LW.g; W.arms = 'mug'; await wait(.35); W.arms = 'stoop'; await openDrw(false); W.arms = 'mug'; await wait(.2);
+        LW.g.visible = true; lHold(LW, true); heldR = LW.g; W.arms = 'mug'; await wait(.35); W.arms = 'stoop'; await openDrw(false); W.arms = 'mug'; await wait(.2);
         W.yawT = Math.atan2(LW_AT[0] - W.x, LW_AT[2] - W.z); await wait(.3);
         heldR = null; W.arms = 'offer'; await larc(LW, LW_AT, LW_YAW); sfx.pop(); await wait(.3);
         say('고양이 사진 옆에 딱 🐱', 1.1); await wait(.6); W.arms = 'reach'; await wait(.35); lclick(); LW.on = true; say('딸깍 💡', 1); await wait(.6);
       } else {
         W.yawT = Math.atan2(LW_AT[0] - W.x, LW_AT[2] - W.z); await wait(.3); W.arms = 'offer'; await wait(.35);
-        heldR = LW.g; W.arms = 'mug'; W.yawT = Math.PI; await wait(.4);
+        lHold(LW, true); heldR = LW.g; W.arms = 'mug'; W.yawT = Math.PI; await wait(.4);
         W.arms = 'stoop'; await openDrw(true); heldR = null; LW.g.visible = false; await wait(.2); await openDrw(false); sfx.thunk();
       }
       W.arms = null; await walk([SEAT]); W.yawT = Math.PI; await wait(.2); W.state = 'sit'; idleVar = 'type'; idleT = 0;
     } catch (e) { console.error(e); if (heldR === LW.g) heldR = null; if (on) { lseat(LW, LW_AT, LW_YAW); LW.on = true; } else LW.g.visible = false; drw.position.z = DRW_Z; }
     finally { W.arms = null; busy = false; if (queue.length) nextDelivery(); }
-  } finally { LT.wRun = false; }
+  } finally { LT.wRun = false; setTimeout(lampSync, 400); }
 }
 const iReady = () => internFree() && !pomoEnd && !LT.wRun && !introOn && nightPhase() !== 'sleep';
 const I_SOCK = [2.02, -.42], I_LAMP = [2.86, .95], I_DRW = [-.66, .55];
@@ -3632,14 +3638,16 @@ async function iLamp(on) {
   try {
     if (!on) { if (LI.on) { LI.on = false; await wait(.3); sayI('저도 끌게요~', 1); lclick(); } if (!LI.g.visible) return; }
     await wait(on ? 1 : 2.5);
-    if (!(await until(iReady)) || on !== LT.off) { if (on === LT.off) iSnap(on); return; }
+    const iAway = () => !intern.here || intern.gone || intern.out;
+    await until(() => iReady() || iAway() || on !== LT.off, 1e9); if (on !== LT.off) return;
+    if (!iReady()) { iSnap(on); return; } // she's not in: nobody to see it
     intern.errand = 'lamp'; intern.where = 'away'; intern.pose = null; intern.act = 'listen';
     try {
       if (on) {
         sayI('선배님, 저도 스탠드 하나만 빌릴게요! 💡', 1.8); await wait(.7);
         await walkI([INT_STAND, [.55, 1.3], I_DRW]); intern.yawT = Math.PI; await wait(.35);
         intern.pose = 'stoop'; if (alarmOn()) noise(.3, 500, 200, .06); await openDrw(true); await wait(.25);
-        LI.g.visible = true; heldI = LI.g; intern.pose = 'can'; sayI('작은 거 득템 ✨', 1.2); await wait(.35);
+        LI.g.visible = true; lHold(LI, true); heldI = LI.g; intern.pose = 'can'; sayI('작은 거 득템 ✨', 1.2); await wait(.35);
         intern.pose = 'stoop'; await openDrw(false); intern.pose = 'can';
         await walkI([[.55, 1.3], INT_STAND, I_LAMP]); intern.yawT = Math.atan2(LI_AT[0] - intern.x, LI_AT[2] - intern.z); await wait(.35);
         heldI = null; intern.pose = 'take'; await larc(LI, LI_AT, LI_YAW); sfx.pop(); await wait(.3);
@@ -3659,7 +3667,7 @@ async function iLamp(on) {
         heldI = plug; LT.cordHand = true; intern.pose = 'can'; await wait(.3);
         await walkI([INT_STAND, I_LAMP]); intern.yawT = Math.atan2(LI_AT[0] - intern.x, LI_AT[2] - intern.z); await wait(.35);
         heldI = null; LT.cordHand = false; setCord(null); plug.visible = false; intern.pose = 'take'; await wait(.35);
-        heldI = LI.g; intern.pose = 'can'; await wait(.3);
+        lHold(LI, true); heldI = LI.g; intern.pose = 'can'; await wait(.3);
         await until(() => !LT.wRun, 20);
         await walkI([INT_STAND, [.55, 1.3], I_DRW]); intern.yawT = Math.PI; await wait(.35);
         intern.pose = 'stoop'; await openDrw(true); heldI = null; LI.g.visible = false; await wait(.2); await openDrw(false); sfx.thunk();
@@ -3670,19 +3678,53 @@ async function iLamp(on) {
     heldI = null; LT.cordHand = false;
     Object.assign(intern, { errand: null, pose: null, state: 'sit', where: 'desk', yawT: Math.PI, act: 'nap', actT: 0 });
     if (Math.hypot(intern.x - INT_SEAT[0], intern.z - INT_SEAT[1]) > .05) { intern.x = INT_SEAT[0]; intern.z = INT_SEAT[1]; }
-  } finally { LT.iRun = false; }
+  } finally { LT.iRun = false; setTimeout(lampSync, 400); }
+}
+// start whichever trip is needed to match the switch; a trip already under way finishes first, then this runs again
+function lampSync() {
+  if (!LT.wRun && (LW.g.visible !== LT.off || LW.on !== LT.off)) wLamp(LT.off);
+  if (!LT.iRun && (LI.g.visible !== LT.off || LI.on !== LT.off)) iLamp(LT.off);
 }
 function lightsToggle() {
-  if (LT.wRun || LT.iRun) { A.toast('💡 잠깐만요, 스탠드 옮기는 중이에요'); return; }
+  const mid = LT.wRun || LT.iRun;
   LT.off = !LT.off; A.S.set.lights = LT.off ? 0 : 1; A.save(); lclick();
-  A.toast(LT.off ? '🌑 사무실 불을 껐어요 · 스탠드를 꺼낼게요' : '💡 사무실 불을 켰어요');
-  wLamp(LT.off); iLamp(LT.off);
+  A.toast(mid ? (LT.off ? '🌑 불을 껐어요 · 하던 것 마치고 스탠드를 다시 꺼낼게요' : '💡 불을 켰어요 · 하던 것 마치고 바로 정리할게요') : LT.off ? '🌑 사무실 불을 껐어요 · 스탠드를 꺼낼게요' : '💡 사무실 불을 켰어요');
+  lampSync();
 }
+// 10: a switch flipped on another device shows up here without a reload
+const lightsFromData = () => { const off = A.S.set.lights === 0; if (off !== LT.off) { LT.off = off; lampSync(); } };
+addEventListener('onepct:data', lightsFromData); addEventListener('onepct:cloud', lightsFromData);
+// 12: edit the floating phrase
+function editWord() {
+  if (document.querySelector('.wedit')) return;
+  const ov = document.createElement('div'); ov.className = 'wedit'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', '가운데 문구 바꾸기');
+  ov.innerHTML = '<form class="wbox"><h3>✏️ 가운데 문구</h3><p>방 한가운데 떠 있는 문구예요. 24자까지.</p><input maxlength="24" autocomplete="off" spellcheck="false" aria-label="문구"><div class="wbt"><button type="button" class="w0">기본값</button><button type="button" class="wx">취소</button><button type="submit" class="wok">저장</button></div></form>';
+  document.body.appendChild(ov); const inp = ov.querySelector('input'); inp.value = word.text;
+  const close = () => { removeEventListener('keydown', onKey, true); ov.remove(); $('#bMenu').focus(); };
+  const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }; addEventListener('keydown', onKey, true);
+  const put = v => { v = v.trim().slice(0, 24); if (!v || v === WORD0) delete A.S.set.word; else A.S.set.word = v; A.save(); word.set(wordOf()); close(); A.toast('✏️ 가운데 문구를 바꿨어요'); };
+  ov.querySelector('form').onsubmit = e => { e.preventDefault(); put(inp.value); };
+  ov.querySelector('.w0').onclick = () => put(WORD0); ov.querySelector('.wx').onclick = close;
+  ov.addEventListener('pointerdown', e => { if (e.target === ov) close(); });
+  setTimeout(() => { inp.focus(); inp.select(); }, 30);
+}
+const KEYS_TXT = '⌨️ N 두루마리 · O 한 가지 · P 뽀모도로 · L 불 · T 할 일 · D 패닉 · 1–8 벽 · R 시점 · ←→ 회전 · ? 도움말';
+function showKeys() { A.toast(KEYS_TXT); }
+{ const st = document.createElement('style'); st.textContent = `.srh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.wedit{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(2,6,23,.55);backdrop-filter:blur(3px)}
+.wedit .wbox{width:min(92vw,380px);background:#0f172a;color:#e2e8f0;border:1px solid #1e293b;border-radius:18px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.45);font-family:inherit}
+.wedit h3{margin:0 0 4px;font-size:17px;color:#fde68a}.wedit p{margin:0 0 12px;font-size:13px;color:#94a3b8}
+.wedit input{width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid #334155;background:#020617;color:#ecfeff;font:800 17px inherit;letter-spacing:.02em}
+.wedit .wbt{display:flex;gap:8px;margin-top:12px}.wedit .wbt button{flex:1;padding:11px;border-radius:12px;border:0;font:700 14px inherit;background:#1e293b;color:#e2e8f0;cursor:pointer}
+.wedit .wbt .wok{background:#facc15;color:#0b0f19}`; document.head.appendChild(st); }
 if (LT.off) { LTS.k = 1; lseat(LW, LW_AT, LW_YAW); LW.on = true; iSnap(true); }
+const cordAt = new THREE.Vector3(1e9, 0, 0);
 function lampTick(dt) {
   LTS.k = lerp(LTS.k, LT.off ? 1 : 0, REDUCE ? 1 : 1 - Math.exp(-dt * 2.5));
-  for (const l of [LW, LI]) { l.lv = lerp(l.lv, l.on && l.g.visible ? 1 : 0, 1 - Math.exp(-dt * 14)); l.spot.intensity = l.lv * l.I; l.bm.emissiveIntensity = .05 + l.lv * 3;
-    if (l.lv > .002) l.head.getWorldPosition(l.spot.position); }
-  if (LT.cordHand) setCord('hand');
+  const sl = nightPhase() === 'sleep'; if (sl !== LT.sl) { if (LT.sl !== undefined && (LW.on || LI.on)) lclick(); LT.sl = sl; } // lamps off while everyone sleeps, back on in the morning
+  for (const l of [LW, LI]) { const want = l.on && l.g.visible && !sl ? 1 : 0; l.lv = lerp(l.lv, want, 1 - Math.exp(-dt * 14)); if (!want && l.lv < .002) l.lv = 0;
+    l.spot.visible = l.lv > 0; l.spot.intensity = l.lv * l.I; l.bm.emissiveIntensity = .05 + l.lv * 3;
+    if (l.lv > 0) l.head.getWorldPosition(l.spot.position); }
+  if (LT.cordHand) { if (plug.position.distanceToSquared(cordAt) > .0004) { cordAt.copy(plug.position); setCord('hand'); } } else cordAt.x = 1e9;
 }
-window.ROOM = { lights: () => ({ off: LT.off, k: LTS.k, w: LW.on, i: LI.on, wRun: LT.wRun, iRun: LT.iRun, cord: !!lcord }), lightsToggle, follow: w => w ? lockOn(w) : unFollow(), following: () => follow, iAct: () => intern.act, dog: () => dog, dogDo: async k => { const f = ({ beg: dogBeg, vend: dogVend, crate: dogCrate, roam: dogRoam, zoom: dogZoom, bark: dogBark, drink: dogDrink })[k]; if (!f) return; const h0 = dog.hold; dog.hold = true; try { await f(); } finally { dog.hold = h0; } }, obst: () => (refreshObst(), OBST), one: () => ONE, tomato() { const d = A.today(); A.S.pomo = A.S.pomo || {}; A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save(); crateRun(); return crate.shown; }, get crate() { return [crate.shown, pomoTotal(), crate.busy, intern.errand]; }, errand, get word() { return word.text; }, holo(k) { holos.forEach((h, i) => (k == null || i === k) && h && h.perform()); }, get ikdbg() { const m = new THREE.Vector3(), h = new THREE.Vector3(), top = new THREE.Vector3(0, iIK.h, 0); I.mouth.getWorldPosition(m); I.R.hand.getWorldPosition(h); if (iIK.item) iIK.item.localToWorld(top); return { k: +iIK.k.toFixed(2), mode: iIK.mode, rimToMouth: +top.distanceTo(m).toFixed(3), handToTarget: +h.distanceTo(iIK.target).toFixed(3), sol: iIK.sol.map(v => +v.toFixed(2)), mouth: m.toArray().map(v => +v.toFixed(2)), hand: h.toArray().map(v => +v.toFixed(2)) }; }, idrink(table) { if (table) { iCup.visible = true; iCup.position.set(INT_SEAT[0] + .17, .745 + .0375, .52); iCup.rotation.set(0, 0, 0); return iDrink(iCup, .0375, true); } heldI = can2; can2.visible = true; intern.pose = 'can'; return iDrink(can2, .06, false); }, get iobj() { return intern; }, get dq() { return { q: queue.length, busy, tubeBusy, wDel, iDel, pumping, away, calling, pomoScene, introOn, panicOn, inBag: night.inBag, iw: intern.where, ihere: intern.here, W: W.state }; }, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), set pomoLeft(ms) { pomoEnd = Date.now() + ms; pomoHalf = true; }, snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
+window.ROOM = { editWord, showKeys, lights: () => ({ off: LT.off, k: LTS.k, w: LW.on, i: LI.on, wRun: LT.wRun, iRun: LT.iRun, cord: !!lcord }), lightsToggle, follow: w => w ? lockOn(w) : unFollow(), following: () => follow, iAct: () => intern.act, dog: () => dog, dogDo: async k => { const f = ({ beg: dogBeg, vend: dogVend, crate: dogCrate, roam: dogRoam, zoom: dogZoom, bark: dogBark, drink: dogDrink })[k]; if (!f) return; const h0 = dog.hold; dog.hold = true; try { await f(); } finally { dog.hold = h0; } }, obst: () => (refreshObst(), OBST), one: () => ONE, tomato() { const d = A.today(); A.S.pomo = A.S.pomo || {}; A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save(); crateRun(); return crate.shown; }, get crate() { return [crate.shown, pomoTotal(), crate.busy, intern.errand]; }, errand, get word() { return word.text; }, holo(k) { holos.forEach((h, i) => (k == null || i === k) && h && h.perform()); }, get ikdbg() { const m = new THREE.Vector3(), h = new THREE.Vector3(), top = new THREE.Vector3(0, iIK.h, 0); I.mouth.getWorldPosition(m); I.R.hand.getWorldPosition(h); if (iIK.item) iIK.item.localToWorld(top); return { k: +iIK.k.toFixed(2), mode: iIK.mode, rimToMouth: +top.distanceTo(m).toFixed(3), handToTarget: +h.distanceTo(iIK.target).toFixed(3), sol: iIK.sol.map(v => +v.toFixed(2)), mouth: m.toArray().map(v => +v.toFixed(2)), hand: h.toArray().map(v => +v.toFixed(2)) }; }, idrink(table) { if (table) { iCup.visible = true; iCup.position.set(INT_SEAT[0] + .17, .745 + .0375, .52); iCup.rotation.set(0, 0, 0); return iDrink(iCup, .0375, true); } heldI = can2; can2.visible = true; intern.pose = 'can'; return iDrink(can2, .06, false); }, get iobj() { return intern; }, get dq() { return { q: queue.length, busy, tubeBusy, wDel, iDel, pumping, away, calling, pomoScene, introOn, panicOn, inBag: night.inBag, iw: intern.where, ihere: intern.here, W: W.state }; }, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), set pomoLeft(ms) { pomoEnd = Date.now() + ms; pomoHalf = true; }, snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
