@@ -9,3 +9,5 @@ Remove-Item (Join-Path $M 'ichair_base.glb') -ErrorAction SilentlyContinue   # t
 Run 'desk.py' @((Join-Path $M 'desk_worker.glb'), '-', 'worker')
 Run 'desk.py' @((Join-Path $M 'desk_intern.glb'), '-', 'intern')
 Run 'dog.py' @((Join-Path $M 'dog.glb'))
+Run 'people.py' @((Join-Path $M 'worker.glb'), '-', 'worker')
+Run 'people.py' @((Join-Path $M 'intern.glb'), '-', 'intern')

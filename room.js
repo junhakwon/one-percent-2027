@@ -206,6 +206,11 @@ const LTS = { k: 0 }; // office lights: 0 on … 1 off
 const M = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .8, metalness: 0 }, o));
 // Blender-made props (models/*.glb): the built-in primitive version stays until the file has loaded, then hands over
 const gltfL = new GLTFLoader(); { const dl = new DRACOLoader(); dl.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/'); gltfL.setDRACOLoader(dl); } // the GLBs are Draco-compressed (~6x smaller)
+// sculpted people (tools/blender/people.py): node <group>__<mat>__n rides rig group G[group] (both sides for limbs) with the page's own material, so outfits/pyjamas still apply
+function dressRig(url, G, mats, hide, ud) { gltfL.load(url, g => { const ms = []; g.scene.traverse(o => { if (o.isMesh) ms.push(o); });
+  for (const o of ms) { const [gk, mk] = o.name.split('__'); if (gk === 'tie' || gk === 'knot') { (gk === 'tie' ? W.tie : W.knot).geometry = o.geometry; continue; }
+    for (const par of G[gk] || []) { const m = o.clone(); if (mats[mk]) m.material = mats[mk]; m.castShadow = !lite; m.receiveShadow = true; m.userData = { ...ud }; par.add(m); } }
+  for (const o of hide) if (o) o.visible = false; }, undefined, e => console.warn('model', url, e)); }
 function swapModel(url, parent, olds, done) { gltfL.load(url, g => { const m = g.scene; m.traverse(o => { if (o.isMesh) { o.castShadow = !lite; o.receiveShadow = true; } }); parent.add(m); for (const o of olds) if (o) o.visible = false; done && done(m); }, undefined, e => console.warn('model', url, e)); }
 function mesh(geo, mat, parent, x = 0, y = 0, z = 0, shadow = true) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (shadow) { m.castShadow = true; m.receiveShadow = true; } (parent || scene).add(m); return m; }
 
@@ -520,6 +525,8 @@ function leg(s) {
 }
 W.L = arm(1); W.R = arm(-1); W.LL = leg(1); W.LR = leg(-1);
 W.root.traverse(o => { if (o.isMesh) o.userData.worker = 1; });
+dressRig('models/worker.glb', { pelvis: [W.pelvis], spine: [W.spine], head: [W.head], sh: [W.L.sh, W.R.sh], el: [W.L.el, W.R.el], hip: [W.LL.hip, W.LR.hip], kn: [W.LL.kn, W.LR.kn] }, { shirt, pants, skin, hair: hairM, shoe, dark },
+  [W.pelvis.children[0], W.pelvis.children[1], W.spine.children[0], hair, ...W.head.children.filter(c => c.material === skin), ...[W.L, W.R].map(a => [a.sh.children[0], a.el.children[0]]).flat(), ...[W.LL, W.LR].map(l => [l.hip.children[0], l.kn.children[0], l.kn.children[1]]).flat()], { worker: 1 });
 Object.assign(W, { x: SEAT[0], z: SEAT[1], yaw: Math.PI, yawT: Math.PI, state: 'sit', arms: null, carry: false, walking: false, ph: 0 });
 const cur = { py: .55, sp: .04, hx: 0, hy: 0, hz: 0, lx: -.6, ly: 0, lz: .05, lex: -.9, rx: -.6, rz: -.05, rex: -.9, hl: -1.5, hr: -1.5, kl: 1.5, kr: 1.5 };
 let idleVar = 'type', idleT = 0, idleN = 0;
@@ -2602,6 +2609,8 @@ const I = { root: new THREE.Group() }; scene.add(I.root);
   const leg2 = s => { const hip = new THREE.Group(); I.pelvis.add(hip); hip.position.set(s * .1, -.04, 0); mesh(cyl(.072, .066, .32), jeans, hip, 0, -.22, 0);
     const kn = new THREE.Group(); hip.add(kn); kn.position.y = -.44; mesh(cyl(.062, .055, .3), jeans, kn, 0, -.2, 0); mesh(new THREE.BoxGeometry(.11, .08, .23), sneak, kn, 0, -.43, .04); return { hip, kn }; };
   I.L = arm2(1); I.R = arm2(-1); I.LL = leg2(1); I.LR = leg2(-1);
+  dressRig('models/intern.glb', { pelvis: [I.pelvis], spine: [I.spine], head: [I.head], sh: [I.L.sh, I.R.sh], el: [I.L.el, I.R.el], hip: [I.LL.hip, I.LR.hip], kn: [I.LL.kn, I.LR.kn] }, { shirt: hood, pants: jeans, skin, hair: hair2, sneak },
+    [I.pelvis.children[0], I.spine.children[0], I.spine.children.find(c => c.geometry && c.geometry.type === 'TorusGeometry'), I.head.children[2], ...I.head.children.filter(c => c.material === skin), ...[I.L, I.R].map(a => [a.sh.children[0], a.el.children[0]]).flat(), ...[I.LL, I.LR].map(l => [l.hip.children[0], l.kn.children[0], l.kn.children[1]]).flat()], {});
 }
 const iCur = {};
 const zzz = Array.from({ length: 3 }, () => { const s = mesh(new THREE.PlaneGeometry(.12, .12), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, map: canvasTex(64, 64, (x, w, h) => { x.fillStyle = '#60a5fa'; x.font = `900 52px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('Z', w / 2, h / 2 + 3); }) }), scene, 0, 0, 0, false); s.visible = false; return s; });
