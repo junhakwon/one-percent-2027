@@ -3,6 +3,7 @@
 // the worker opens it, reads it on his desk, scratches his head, walks to that goal's wall and pins it up.
 // Tap a wall to read everything pinned there, by date and time. All data goes through window.APP (index.html).
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ideasFor, LEVELS, goalKind } from './ideas.js';
 import { makeHolo } from './holo.js';
 
@@ -202,6 +203,9 @@ const lamp = new THREE.PointLight(0xffe2b0, 6, 9, 2); lamp.position.set(0, 3.1, 
 const LTS = { k: 0 }; // office lights: 0 on … 1 off
 
 const M = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .8, metalness: 0 }, o));
+// Blender-made props (models/*.glb): the built-in primitive version stays until the file has loaded, then hands over
+const gltfL = new GLTFLoader();
+function swapModel(url, parent, olds, done) { gltfL.load(url, g => { const m = g.scene; m.traverse(o => { if (o.isMesh) { o.castShadow = !lite; o.receiveShadow = true; } }); parent.add(m); for (const o of olds) if (o) o.visible = false; done && done(m); }, undefined, e => console.warn('model', url, e)); }
 function mesh(geo, mat, parent, x = 0, y = 0, z = 0, shadow = true) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (shadow) { m.castShadow = true; m.receiveShadow = true; } (parent || scene).add(m); return m; }
 
 /* ---------- floor ---------- */
@@ -3103,9 +3107,10 @@ const dog = (() => {
   // bed: round cushion with a soft rim, a bone toy and a water bowl
   const bedG = new THREE.Group(); scene.add(bedG); bedG.position.set(BED[0], 0, BED[1]); bedG.userData.solid = true;
   const rim = mesh(new THREE.TorusGeometry(.56, .12, 10, 32), M(0x9a3412, { roughness: 1 }), bedG, 0, .1, 0); rim.rotation.x = Math.PI / 2; rim.scale.z = .9;
-  mesh(new THREE.CylinderGeometry(.6, .62, .07, 32), M(0x7c2d12, { roughness: 1 }), bedG, 0, .035, 0);
-  mesh(new THREE.CylinderGeometry(.5, .5, .05, 32), new THREE.MeshStandardMaterial({ roughness: 1, map: canvasTex(128, 128, (x, w, h) => { x.fillStyle = '#fde68a'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(180,83,9,.35)';
+  const bedBase = mesh(new THREE.CylinderGeometry(.6, .62, .07, 32), M(0x7c2d12, { roughness: 1 }), bedG, 0, .035, 0);
+  const bedCush = mesh(new THREE.CylinderGeometry(.5, .5, .05, 32), new THREE.MeshStandardMaterial({ roughness: 1, map: canvasTex(128, 128, (x, w, h) => { x.fillStyle = '#fde68a'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(180,83,9,.35)';
     for (const [px, py] of [[40, 40], [86, 70], [46, 92]]) { x.beginPath(); x.arc(px, py, 9, 0, Math.PI * 2); x.fill(); for (let i = 0; i < 4; i++) { x.beginPath(); x.arc(px - 10 + i * 7, py - 12 - (i % 3 ? 2 : 0), 3.5, 0, Math.PI * 2); x.fill(); } } }) }), bedG, 0, .075, 0);
+  swapModel('models/dogbed.glb', bedG, [rim, bedBase, bedCush]);
   const bone = new THREE.Group(); bedG.add(bone); bone.position.set(.8, .02, -.28); bone.rotation.y = .7; const bm = M(0xf5f5f4, { roughness: .6 });
   mesh(new THREE.CylinderGeometry(.015, .015, .14, 8), bm, bone, 0, 0, 0, false).rotation.z = Math.PI / 2; for (const sx of [-1, 1]) for (const sz of [-1, 1]) mesh(new THREE.SphereGeometry(.022, 8, 6), bm, bone, sx * .07, 0, sz * .016, false);
   const bowl = mesh(new THREE.CylinderGeometry(.11, .085, .06, 18, 1, true), M(0x94a3b8, { metalness: .8, roughness: .25, side: THREE.DoubleSide }), bedG, -.82, .03, -.24, false);
