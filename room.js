@@ -1098,14 +1098,14 @@ function buildHolo(k) {
 }
 for (let k = 0; k < 8; k++) buildHolo(k);
 /* ---------- word of the day: one word from the list, a 3D hologram slowly floating top-centre (different on every visit) ---------- */
-const WORD0 = 'WRITE YOUR FUTURE', wordOf = () => String((A.S.set && A.S.set.word) || WORD0).trim().slice(0, 24) || WORD0;
+const WORD0 = 'WRITE THE FUTURE', wordOf = () => String((A.S.set && A.S.set.word) || WORD0).trim().slice(0, 24) || WORD0;
 const word = (() => {
   try { localStorage.removeItem('onepct.word'); } catch (e) { }
   let raw = wordOf(), main = raw; const sub = '';
   // canvas text: a glowing face and a solid extrusion colour
   const W = 1024, Hc = sub ? 300 : 220; let big, F, FS, tw;
   const measure = document.createElement('canvas').getContext('2d');
-  const fonts = () => { big = /^[\x00-\x7f]+$/.test(main) ? 116 : main.length > 8 ? 84 : 112; F = `900 ${big}px "Pretendard","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif`; FS = `800 ${Math.round(big * .42)}px "Noto Sans KR","Malgun Gothic",sans-serif`; measure.font = F; tw = Math.min(W - 40, measure.measureText(main).width); };
+  const fonts = () => { const lat = /^[\x00-\x7f]+$/.test(main); big = lat ? 150 : main.length > 8 ? 84 : 112; F = lat ? `400 ${big}px "Anton","Impact","Arial Narrow",sans-serif` : `900 ${big}px "Pretendard","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif`; FS = `800 ${Math.round(big * .42)}px "Noto Sans KR","Malgun Gothic",sans-serif`; measure.font = F; tw = Math.min(W - 40, measure.measureText(main).width); };
   fonts();
   const draw = (face) => { const c = document.createElement('canvas'); c.width = W; c.height = Hc; const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle';
     const y0 = sub ? Hc * .42 : Hc / 2;
@@ -1153,9 +1153,10 @@ const word = (() => {
     for (let i = 0; i < N; i++) { const s = ps[i]; s[1] = (s[1] + (REDUCE ? 0 : dt) * s[2] * .25) % 1; pp[i * 3] = s[0] * aspect * .55; pp[i * 3 + 1] = (s[1] - .5) * 1.3; pp[i * 3 + 2] = Math.sin(t + i) * .1; }
     pg.attributes.position.needsUpdate = true;
   }
-  function setText(r) { if (!r || r === raw) return; raw = main = r; fonts();
+  function setText(r, force) { if (!r || (r === raw && !force)) return; raw = main = r; fonts();
     const f2 = draw(true), s2 = draw(false); face.uniforms.map.value.dispose(); face.uniforms.map.value = f2; inner.children.forEach(l => { if (l.material && l.material.map && l !== front && l.material !== pm) { if (l.material.map !== s2) l.material.map = s2; l.material.needsUpdate = true; } }); sideT.dispose(); sideT = s2; born = 0; }
   addEventListener('onepct:data', () => setText(wordOf()));
+  try { document.fonts.load('400 150px "Anton"').then(() => setText(raw, true)).catch(() => { }); } catch (e) { } // canvas text: redraw once the poster font is in
   return { tick, set: setText, get text() { return raw; } };
 })();
 /* ---------- 🎯 One Thing Today: pick one action each morning; its wall glows, the worker keeps glancing at it, logging that goal completes it ---------- */
