@@ -1515,6 +1515,7 @@ mesh(new THREE.BoxGeometry(.4, .95, .4), M(0xf1f5f9, { roughness: .4 }), coolerG
 mesh(new THREE.BoxGeometry(.26, .03, .1), M(0x94a3b8), coolerG, 0, .62, .23);
 mesh(new THREE.BoxGeometry(.05, .06, .06), M(0x3b82f6), coolerG, -.07, .86, .22); mesh(new THREE.BoxGeometry(.05, .06, .06), M(0xef4444), coolerG, .07, .86, .22);
 mesh(new THREE.CylinderGeometry(.07, .1, .1, 16), M(0xe2e8f0), coolerG, 0, 1.0, 0);
+swapModel('models/cooler.glb', coolerG, coolerG.children.slice(0, 5)); // Blender cabinet, taps, tray, collar; the bottle, bubbles and stream stay (animated)
 const bottle = mesh(new THREE.CylinderGeometry(.17, .17, .5, 24), new THREE.MeshPhysicalMaterial({ color: 0x7dd3fc, transparent: true, opacity: .55, roughness: .05, clearcoat: 1 }), coolerG, 0, 1.3, 0, false);
 const bubbles = Array.from({ length: 6 }, (_, i) => mesh(new THREE.SphereGeometry(.018, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8 }), coolerG, (i % 3 - 1) * .06, 1.08, ((i >> 1) % 2 - .5) * .08, false));
 bubbles.forEach(b => b.visible = false);
@@ -1592,8 +1593,9 @@ const coffeeG = new THREE.Group(); scene.add(coffeeG); coffeeG.position.set(-3.3
   mesh(new THREE.BoxGeometry(.26, .4, .1), blk, coffeeG, 0, 1.0, -.07);           // tower
   mesh(new THREE.BoxGeometry(.26, .08, .24), blk, coffeeG, 0, 1.24, 0);           // hood
   mesh(new THREE.SphereGeometry(.011, 8, 6), E(0xef4444, 2), coffeeG, .09, 1.12, -.018, false); // power LED
-  mesh(new THREE.PlaneGeometry(.15, .045), new THREE.MeshBasicMaterial({ map: canvasTex(150, 45, (x, w, h) => { x.fillStyle = '#111827'; x.fillRect(0, 0, w, h); x.fillStyle = '#fbbf24'; x.font = `800 24px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('COFFEE', w / 2, h / 2 + 1); }), toneMapped: false }), coffeeG, -.02, 1.24, .121, false);
+  mesh(new THREE.PlaneGeometry(.15, .045), new THREE.MeshBasicMaterial({ map: canvasTex(150, 45, (x, w, h) => { x.fillStyle = '#111827'; x.fillRect(0, 0, w, h); x.fillStyle = '#fbbf24'; x.font = `800 24px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('COFFEE', w / 2, h / 2 + 1); }), toneMapped: false }), coffeeG, -.02, 1.24, .129, false);
 }
+swapModel('models/coffee.glb', coffeeG, coffeeG.children.slice(0, 9)); // Blender table + machine body; LED, label, carafe, cups stay
 const carafe = new THREE.Group(); coffeeG.add(carafe); carafe.position.set(0, .836, .04);
 mesh(new THREE.CylinderGeometry(.062, .068, .15, 18), new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, transparent: true, opacity: .35, roughness: .05, depthWrite: false }), carafe, 0, .075, 0, false);
 const brew = mesh(new THREE.CylinderGeometry(.058, .064, .08, 18), M(0x3b1f0e, { roughness: .25 }), carafe, 0, .042, 0, false);

@@ -68,3 +68,15 @@ def crumple(loc, r, m, seed):
     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=r, location=loc); o = active()
     for v in o.data.vertices: v.co *= 1 + rnd.uniform(-.28, .18)
     o.rotation_euler = (rnd.random() * 3, rnd.random() * 3, rnd.random() * 3); return finish(o, m, smooth=False)
+
+def box(size, loc, m, bevel=.0, bseg=3, name='box'):
+    """size/loc given in APP coords (x, y-up, z-toward-viewer); converted to Blender (x, -z, y)"""
+    sx, sy, sz = size; x, y, z = loc
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(x, -z, y)); o = active(); o.scale = (sx, sz, sy); bpy.ops.object.transform_apply(scale=True)
+    return finish(o, m, bevel=bevel, bseg=bseg)
+
+def cyl(r, h, loc, m, verts=32, r2=None, bevel=0.0, name='cyl'):
+    x, y, z = loc
+    if r2 is None: bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=r, depth=h, location=(x, -z, y))
+    else: bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=r2, radius2=r, depth=h, location=(x, -z, y))
+    return finish(active(), m, bevel=bevel, bseg=2)
