@@ -215,7 +215,8 @@ function dressRig(url, G, mats, hide, ud, done) { gltfL.load(url, g => { const m
   for (const o of ms) { const [gk, mk] = o.name.split('__'); if (gk === 'tie' || gk === 'knot') { (gk === 'tie' ? W.tie : W.knot).geometry = o.geometry; continue; }
     for (const par of G[gk] || []) { const m = o.clone(); if (mats[mk]) m.material = mats[mk]; m.castShadow = !lite; m.receiveShadow = true; m.userData = { ...ud }; par.add(m); } }
   for (const o of hide) if (o) o.visible = false; done && done(ms); }, undefined, e => console.warn('model', url, e)); }
-function swapModel(url, parent, olds, done) { gltfL.load(url, g => { const m = g.scene; m.traverse(o => { if (o.isMesh) { o.castShadow = !lite; o.receiveShadow = true; } }); parent.add(m); for (const o of olds) if (o) o.visible = false; done && done(m); }, undefined, e => console.warn('model', url, e)); }
+function swapModel(url, parent, olds, done, merge) { gltfL.load(url, g => { const m = g.scene; m.traverse(o => { if (o.isMesh) { o.castShadow = !lite; o.receiveShadow = true; } }); parent.add(m); for (const o of olds) if (o) o.visible = false; done && done(m);
+  if (merge) { const nodes = []; m.traverse(o => { if (!o.isMesh) nodes.push(o); }); for (const n of nodes) mergeStatic(n.children.slice()); } }, undefined, e => console.warn('model', url, e)); } // merge: a static model whose parts nobody looks up
 // rounder round things: every cylinder / sphere / torus / capsule that was meant to be round gets enough segments to look smooth
 // (8-sided shapes such as the octagonal floor are deliberate and stay); shared geometries are upgraded once
 const SMOOTH = new Map();
@@ -228,11 +229,14 @@ function smoothGeo(g) { const p = g && g.parameters; if (!p || lite) return g; i
   if (n !== g) { g.dispose(); } SMOOTH.set(g, n); return n; }
 function mesh(geo, mat, parent, x = 0, y = 0, z = 0, shadow = true) { const m = new THREE.Mesh(smoothGeo(geo), mat); m.position.set(x, y, z); if (shadow) { m.castShadow = true; m.receiveShadow = true; } (parent || scene).add(m); return m; }
 
+// what a material looks like: two materials with the same look can share one draw
+const matLook = mt => [mt.type, mt.color && mt.color.getHex(), mt.emissive && mt.emissive.getHex(), mt.emissiveIntensity, mt.roughness, mt.metalness, mt.flatShading, mt.transparent, mt.opacity, mt.side, mt.map && mt.map.uuid, mt.toneMapped, mt.depthWrite].join('|');
 // draw-call saver for parts that never move on their own: merges the given meshes (same parent) into one mesh per material.
 // Returns the merged meshes. Index-less and multi-material meshes are left alone.
 function mergeStatic(list, opt = {}) {
   const by = new Map(), out = [];
-  for (const m of list) if (m && m.isMesh && m.parent && !Array.isArray(m.material) && m.geometry.index) { const k = m.parent.uuid + m.material.uuid; (by.get(k) || by.set(k, []).get(k)).push(m); }
+  const key = opt.look ? matLook : (mt => mt.uuid);
+  for (const m of list) if (m && m.isMesh && !m.isInstancedMesh && !m.isSkinnedMesh && m.parent && !Array.isArray(m.material) && m.geometry.index) { const k = m.parent.uuid + key(m.material) + m.castShadow; (by.get(k) || by.set(k, []).get(k)).push(m); }
   for (const ms of by.values()) {
     if (ms.length < 2) continue;
     const par = ms[0].parent, gs = ms.map(m => { m.updateMatrix(); const g = m.geometry.clone().applyMatrix4(m.matrix); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); return g; });
@@ -440,13 +444,17 @@ const kb = { g: new THREE.Group(), keys: [], T: 0 }; desk.add(kb.g); kb.g.positi
 BP.kbCase = mesh(new THREE.BoxGeometry(.46, .014, .158), M(0x1f2430, { roughness: .45, metalness: .2 }), kb.g, 0, .007, 0);
 mesh(new THREE.BoxGeometry(.44, .004, .14), M(0x111318), kb.g, 0, .0145, 0, false);
 { const capM = M(0xe8eaee, { roughness: .5 }), modM = M(0xb8bfcb, { roughness: .5 }), escM = M(0xef4444, { roughness: .5 }), entM = M(0x60a5fa, { roughness: .5 });
-  const key = (x, z, w, m) => { const k = mesh(new THREE.BoxGeometry(w, .008, .022), m, kb.g, x, .02, z, false); kb.keys.push(k); return k; };
+  const key = (x, z, w, m) => { const k = new THREE.Object3D(); k.position.set(x, .02, z); k.scale.x = w; k.userData.c = m.color; kb.keys.push(k); return k; };
   for (let r = 0; r < 4; r++) { const z = -.056 + r * .028; let x = -.205;
     const lead = [.022, .034, .04, .05][r], tail = [.022, .046, .055, .062][r];
     key(x + lead / 2, z, lead, r === 0 ? escM : modM); x += lead + .004;
     const n = Math.round((.41 - lead - tail - .008) / .026); for (let i = 0; i < n; i++) { key(x + .011, z, .022, capM); x += .026; }
     key(.205 - tail / 2, z, tail, r === 2 ? entM : modM); }
-  const z = .056; key(-.19, z, .03, modM); key(-.155, z, .03, modM); key(-.12, z, .03, modM); key(-.005, z, .19, capM); key(.11, z, .03, modM); key(.145, z, .03, modM); key(.18, z, .03, modM); }
+  const z = .056; key(-.19, z, .03, modM); key(-.155, z, .03, modM); key(-.12, z, .03, modM); key(-.005, z, .19, capM); key(.11, z, .03, modM); key(.145, z, .03, modM); key(.18, z, .03, modM);
+  // all keys in one draw: a unit-wide key cap, stretched per key, coloured per key
+  kb.inst = new THREE.InstancedMesh(new RoundedBoxGeometry(1, .008, .022, 2, .002), M(0xffffff, { roughness: .5 }), kb.keys.length); kb.g.add(kb.inst);
+  kb.keys.forEach((k, i) => kb.inst.setColorAt(i, k.userData.c));
+  kb.sync = () => { kb.keys.forEach((k, i) => { k.updateMatrix(); kb.inst.setMatrixAt(i, k.matrix); }); kb.inst.instanceMatrix.needsUpdate = true; }; kb.sync(); }
 // mouse on a pad, with button split, scroll wheel and a cable to the keyboard
 const mouseG = new THREE.Group(); desk.add(mouseG); mouseG.position.set(.49, .775, .03);
 mesh(new THREE.BoxGeometry(.19, .003, .17), M(0x1e3a5f, { roughness: 1 }), mouseG, 0, .0015, 0, false);
@@ -457,7 +465,8 @@ mesh(new THREE.BoxGeometry(.19, .003, .17), M(0x1e3a5f, { roughness: 1 }), mouse
   mesh(new THREE.TubeGeometry(cab, 24, .0022, 5, false), M(0x374151, { roughness: .6 }), mouseG, 0, 0, 0, false); }
 function kbTick(dt) { if ((kb.T -= dt) > 0) return; kb.T = .07 + Math.random() * .06;
   kb.keys.forEach(k => k.position.y = .02);
-  if (W.state === 'sit' && !W.sitAct && idleVar === 'type' && !away && Math.hypot(W.x - SEAT[0], W.z - SEAT[1]) < .1) for (let i = 0; i < 2; i++) kb.keys[Math.floor(Math.random() * kb.keys.length)].position.y = .016; }
+  if (W.state === 'sit' && !W.sitAct && idleVar === 'type' && !away && Math.hypot(W.x - SEAT[0], W.z - SEAT[1]) < .1) for (let i = 0; i < 2; i++) kb.keys[Math.floor(Math.random() * kb.keys.length)].position.y = .016;
+  kb.sync(); }
 const mug = mesh(new THREE.CylinderGeometry(.05, .045, .11, 22, 1, true), M(0xffffff, { roughness: .3, side: THREE.DoubleSide }), desk, .31, .83, -.07); mug.rotation.y = -Math.PI / 2;
 mesh(new THREE.CircleGeometry(.045, 22), M(0xffffff, { roughness: .3 }), mug, 0, -.054, 0).rotation.x = Math.PI / 2;
 mesh(new THREE.TorusGeometry(.0495, .0045, 6, 28), M(0xffffff, { roughness: .3 }), mug, 0, .055, 0).rotation.x = Math.PI / 2;
@@ -1636,7 +1645,7 @@ mesh(new THREE.BoxGeometry(.4, .95, .4), M(0xf1f5f9, { roughness: .4 }), coolerG
 mesh(new THREE.BoxGeometry(.26, .03, .1), M(0x94a3b8), coolerG, 0, .62, .23);
 mesh(new THREE.BoxGeometry(.05, .06, .06), M(0x3b82f6), coolerG, -.07, .86, .22); mesh(new THREE.BoxGeometry(.05, .06, .06), M(0xef4444), coolerG, .07, .86, .22);
 mesh(new THREE.CylinderGeometry(.07, .1, .1, 16), M(0xe2e8f0), coolerG, 0, 1.0, 0);
-swapModel('models/cooler.glb', coolerG, coolerG.children.slice(0, 5)); // Blender cabinet, taps, tray, collar; the bottle, bubbles and stream stay (animated)
+swapModel('models/cooler.glb', coolerG, coolerG.children.slice(0, 5), null, true); // Blender cabinet, taps, tray, collar; the bottle, bubbles and stream stay (animated)
 const bottle = mesh(new THREE.CylinderGeometry(.17, .17, .5, 24), new THREE.MeshPhysicalMaterial({ color: 0x7dd3fc, transparent: true, opacity: .55, roughness: .05, clearcoat: 1 }), coolerG, 0, 1.3, 0, false);
 const bubbles = Array.from({ length: 6 }, (_, i) => mesh(new THREE.SphereGeometry(.018, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8 }), coolerG, (i % 3 - 1) * .06, 1.08, ((i >> 1) % 2 - .5) * .08, false));
 bubbles.forEach(b => b.visible = false);
@@ -1656,7 +1665,7 @@ mesh(new THREE.BoxGeometry(.04, VH, .7), body, vendG, -.405, VY, 0);            
 mesh(new THREE.BoxGeometry(.24, VH, .7), trim, vendG, .305, VY, 0);               // control column
 mesh(new THREE.BoxGeometry(VW, VH, .03), M(0xf8fafc, { roughness: .8 }), vendG, VX, VY, -.335, false); // white interior back
 mesh(new THREE.BoxGeometry(VW - .02, .015, .02), E(0xffffff, .9), vendG, VX, 1.648, .3, false);         // LED strip
-swapModel('models/vend_snack.glb', vendG, vendG.children.slice(0, 4)); // Blender cabinet (tools/blender/vending.py); everything else stays
+swapModel('models/vend_snack.glb', vendG, vendG.children.slice(0, 4), null, true); // Blender cabinet (tools/blender/vending.py); everything else stays
 const glass = mesh(new THREE.PlaneGeometry(VW, VH), new THREE.MeshPhysicalMaterial({ color: 0xdbeafe, transparent: true, opacity: .1, roughness: 0, clearcoat: 1, depthWrite: false }), vendG, VX, VY, .352, false);
 const SNACKS = [{ n: '🍫 초코바' }, { n: '🥔 감자칩' }, { n: '🍪 쿠키' }, { n: '🍬 젤리' }];
 // fake brands only (no real trademarks)
@@ -1956,6 +1965,8 @@ const THEME = THEMES[MONTH] || THEMES[12];
 document.addEventListener('visibilitychange', () => { if (!document.hidden && +A.today().slice(5, 7) !== MONTH && !document.querySelector('.onev,.tdo,.pomov') && $('#scroll').hidden && !($('#sheet') && $('#sheet').classList.contains('on'))) location.reload(); });
 const preKids = new Set([...W.head.children, ...W.spine.children]);
 THEME[1]();
+{ const moving = new Set([...blink, ...spin.map(s => s[0]), ...flap]); const groups = []; themeG.traverse(o => { if (!o.isMesh) groups.push(o); });
+  for (const gr of groups) mergeStatic(gr.children.filter(c => !moving.has(c)), { look: true }); }
 const themeKids = [...W.head.children, ...W.spine.children].filter(c => !preKids.has(c));
 let blinkT = 0;
 function themeTick(dt, t) {
@@ -2437,7 +2448,7 @@ const SODA = [['FIZZ', '#dc2626'], ['LEMON', '#facc15'], ['GRAPE', '#7c3aed'], [
   mesh(new THREE.BoxGeometry(.13, .055, .02), M(0x0b0f19), sodaG, .27, .46, .356, false);
   mesh(new THREE.BoxGeometry(.5, .2, .02), M(0x0b0f19), sodaG, -.1, .3, .351, false);
   mesh(new THREE.BoxGeometry(.48, .16, .012), M(0x374151, { roughness: .3, metalness: .4 }), sodaG, -.1, .31, .362, false);
-  const sCap = mesh(new THREE.BoxGeometry(.87, .12, .72), M(0xdc2626, { roughness: .35 }), sodaG, 0, 1.79, 0); swapModel('models/vend_soda.glb', sodaG, [sodaG.children[0], sCap]); }
+  const sCap = mesh(new THREE.BoxGeometry(.87, .12, .72), M(0xdc2626, { roughness: .35 }), sodaG, 0, 1.79, 0); swapModel('models/vend_soda.glb', sodaG, [sodaG.children[0], sCap], null, true); }
 /* ---------- side / back advertisements: fake brands, "fast, quick energy" ---------- */
 function adTex(w, h, o) {
   return canvasTex(w, h, (x) => {
@@ -3168,6 +3179,7 @@ const crate = (() => {
   for (let i = 0; i < 4; i++) mesh(new THREE.BoxGeometry(L - .02, .012, .075), wm, g, 0, .012, -.12 + i * .08);
   // nail heads
   const nail = M(0x6b5a45, { metalness: .4 }); for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (let i = 0; i < 3; i++) mesh(new THREE.CylinderGeometry(.005, .005, .004, 6), nail, g, sx * (L / 2 - .045), .045 + i * .1, sz * (D / 2 + .001), false).rotation.x = Math.PI / 2;
+  mergeStatic(g.children.slice()); // slats, ends, posts, nails: one draw per material
   // counter plaque on the front side (facing the room)
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96; const ctx = cv.getContext('2d'), ct = new THREE.CanvasTexture(cv); ct.colorSpace = THREE.SRGBColorSpace; ct.anisotropy = MAXANI;
   const plaque = mesh(new THREE.PlaneGeometry(.2, .075), new THREE.MeshStandardMaterial({ map: ct, roughness: .7 }), g, 0, .145, D / 2 + .002, false);
