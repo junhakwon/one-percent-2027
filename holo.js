@@ -4,6 +4,24 @@
 // career = a professional with badge, briefcase and a presentation board, gen = a caped pioneer.
 // Everything is built from primitives with one shared hologram shader (fresnel rim + scanlines + a sweeping band + flicker).
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+// Draw-call saver: under each joint, the plain meshes that share one material become a single mesh (they only ever move with
+// that joint). keep = meshes the animation touches on their own (eyes, mouth, palms, badge, cape), left as they are.
+function mergeKids(root, keep = new Set()) {
+  const parents = []; root.traverse(o => { if (!o.isMesh) parents.push(o); });
+  for (const par of parents) {
+    const by = new Map();
+    for (const c of par.children) if (c.isMesh && !c.isSkinnedMesh && !c.children.length && !keep.has(c) && !Array.isArray(c.material) && c.geometry.index) (by.get(c.material) || by.set(c.material, []).get(c.material)).push(c);
+    for (const [mat, list] of by) {
+      if (list.length < 2) continue;
+      const gs = list.map(c => { c.updateMatrix(); const g = c.geometry.clone().applyMatrix4(c.matrix); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); return g; });
+      const merged = mergeGeometries(gs, false); gs.forEach(g => g.dispose()); if (!merged) continue;
+      for (const c of list) { par.remove(c); c.geometry.dispose(); }
+      const one = new THREE.Mesh(merged, mat); one.renderOrder = list[0].renderOrder; par.add(one);
+    }
+  }
+}
 
 const U = { t: { value: 0 } };
 const VS = `varying vec3 vN; varying vec3 vV; varying float vY;
@@ -113,6 +131,7 @@ export function makeHolo(kind, g = {}) {
   const ring2 = add(new THREE.Mesh(new THREE.RingGeometry(.2, .215, 40), basic(.7)), root); ring2.rotation.x = -Math.PI / 2;
   const ticks = grp(root, 0, .004, 0); const tickM = basic(.85, hiC);
   for (let i = 0; i < 36; i++) { const a = i / 36 * Math.PI * 2, tk = add(new THREE.Mesh(new THREE.BoxGeometry(.008, .004, i % 3 ? .02 : .035), tickM), ticks, Math.sin(a) * .375, 0, Math.cos(a) * .375); tk.rotation.y = a; }
+  mergeKids(ticks); // 36 ticks, one draw
   const label = `FUTURE ME · 2027 · ${(g.n || '').toUpperCase()} · `;
   const bandTex = (() => { const c = document.createElement('canvas'); c.width = 1024; c.height = 48; const x = c.getContext('2d'); x.font = '700 30px "Segoe UI","Noto Sans KR",sans-serif'; x.fillStyle = '#ffffff'; x.textBaseline = 'middle';
     let px = 8; while (px < 1024) { x.fillText(label, px, 25); px += x.measureText(label).width; } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
@@ -129,6 +148,7 @@ export function makeHolo(kind, g = {}) {
   const stage = grp(root, 0, .04, 0);
   const R = figure(m, mHi, { suit: kind === 'career' || kind === 'money', cap: kind === 'swim', goggles: kind === 'swim', glasses: kind === 'read', headband: kind === 'run',
     shorts: kind === 'run' || kind === 'pull', tank: kind === 'run' || kind === 'pull', wrist: kind === 'pull' || kind === 'run', badge: kind === 'career', cape: kind === 'gen' });
+  mergeKids(R.root, new Set([R.eye1, R['eye-1'], R.mouth, R.badge, R.cape, R.L.palm, R.R.palm].filter(Boolean)));
   stage.add(R.root);
   const fx = grp(stage); let G = null; const X = {};
   const lang = /jp|일본/.test((g.id || '') + (g.n || '')) ? 'jp' : /cn|중국/.test((g.id || '') + (g.n || '')) ? 'cn' : 'en';
