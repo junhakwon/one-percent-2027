@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ideasFor, LEVELS, goalKind } from './ideas.js';
 import { makeHolo } from './holo.js';
 import { dressDog, dressFurniture, cornerLight, makeBall, highQuality } from './corner.js';
@@ -226,6 +227,21 @@ function smoothGeo(g) { const p = g && g.parameters; if (!p || lite) return g; i
   else if (g.type === 'CapsuleGeometry' && (p.radialSegments < 24 || p.capSegments < 8)) n = new THREE.CapsuleGeometry(p.radius, p.length, Math.max(8, p.capSegments), Math.max(24, p.radialSegments));
   if (n !== g) { g.dispose(); } SMOOTH.set(g, n); return n; }
 function mesh(geo, mat, parent, x = 0, y = 0, z = 0, shadow = true) { const m = new THREE.Mesh(smoothGeo(geo), mat); m.position.set(x, y, z); if (shadow) { m.castShadow = true; m.receiveShadow = true; } (parent || scene).add(m); return m; }
+
+// draw-call saver for parts that never move on their own: merges the given meshes (same parent) into one mesh per material.
+// Returns the merged meshes. Index-less and multi-material meshes are left alone.
+function mergeStatic(list, opt = {}) {
+  const by = new Map(), out = [];
+  for (const m of list) if (m && m.isMesh && m.parent && !Array.isArray(m.material) && m.geometry.index) { const k = m.parent.uuid + m.material.uuid; (by.get(k) || by.set(k, []).get(k)).push(m); }
+  for (const ms of by.values()) {
+    if (ms.length < 2) continue;
+    const par = ms[0].parent, gs = ms.map(m => { m.updateMatrix(); const g = m.geometry.clone().applyMatrix4(m.matrix); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); return g; });
+    const merged = mergeGeometries(gs, false); gs.forEach(g => g.dispose()); if (!merged) continue;
+    const one = new THREE.Mesh(merged, ms[0].material); one.castShadow = ms[0].castShadow; one.receiveShadow = ms[0].receiveShadow; par.add(one); out.push(one);
+    for (const m of ms) { if (opt.hide) m.visible = false; else par.remove(m); }
+  }
+  return out;
+}
 
 /* ---------- floor ---------- */
 const RV = AP / Math.cos(Math.PI / 8);
@@ -1655,6 +1671,11 @@ const ROWCAT = [0, 3, 1, 1, 2], ROWGEO = [[.085, .1, .02], [.07, .09, .02], [.09
 const coilGeo = (() => { const pts = []; for (let i = 0; i <= 120; i++) { const a = i / 120 * TAU * 5; pts.push(new THREE.Vector3(Math.cos(a) * .036, Math.sin(a) * .036 + .036, .19 - i / 120 * .42)); } return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, .0035, 5); })();
 const coilM = M(0xcbd5e1, { metalness: .85, roughness: .25 }), side = M(0xe5e7eb, { roughness: .6 });
 const shelf = [], ROWY = [1.5, 1.285, 1.07, .855, .64];
+// all 25 wrappers share one 480x640 atlas (5x5 tiles of 96x128), so every snack is a single-material box and all 75 merge into
+// one draw (they were 6 materials each: 450 draws). The 25 front ones stay as hidden placeholders: the snack errand copies one.
+const ATL = document.createElement('canvas'); ATL.width = 480; ATL.height = 640; const atx = ATL.getContext('2d');
+const atlas = new THREE.CanvasTexture(ATL); atlas.colorSpace = THREE.SRGBColorSpace; atlas.anisotropy = MAXANI;
+const snackM = new THREE.MeshStandardMaterial({ map: atlas, roughness: .45, metalness: .12 }), snacks = [], coils = [];
 ROWY.forEach((y, r) => {
   mesh(new THREE.BoxGeometry(VW - .01, .012, .5), M(0x94a3b8, { metalness: .5, roughness: .4 }), vendG, VX, y, -.04, false);
   mesh(new THREE.PlaneGeometry(VW - .01, .032), new THREE.MeshBasicMaterial({ map: canvasTex(512, 32, (x, w, h) => { x.fillStyle = '#111827'; x.fillRect(0, 0, w, h); x.font = `800 19px ${FONT}`; x.textBaseline = 'middle'; x.textAlign = 'center';
@@ -1662,19 +1683,23 @@ ROWY.forEach((y, r) => {
   const [gw, gh, gd] = ROWGEO[r];
   for (let c = 0; c < 5; c++) {
     const cx = VX - VW / 2 + VW / 10 + c * VW / 5, [word, bg, fg] = WRAP[r][c];
-    const front = canvasTex(96, 128, (x, w, h) => { x.fillStyle = bg; x.fillRect(0, 0, w, h); x.fillStyle = fg; x.globalAlpha = .9; x.fillRect(0, h * .62, w, h * .1); x.globalAlpha = 1;
-      x.font = `900 ${word.length > 6 ? 17 : 22}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(word, w / 2, h * .4); x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(0, 0, w, 6); });
-    const wrapM = M(bg, { roughness: .45, metalness: .15 }), faceM = new THREE.MeshStandardMaterial({ map: front, roughness: .45, metalness: .1 });
-    const mats = [wrapM, wrapM, wrapM, wrapM, faceM, wrapM], geo = new THREE.BoxGeometry(gw, gh, gd);
-    const coil = new THREE.Mesh(coilGeo, coilM); coil.position.set(cx, y + .006, 0); vendG.add(coil);
-    for (let d = 0; d < 3; d++) { const m = new THREE.Mesh(geo, mats); m.position.set(cx, y + .006 + gh / 2, .15 - d * .14); m.rotation.z = (hash(word + d) % 7 - 3) * .01; vendG.add(m);
+    { const x = atx, w = 96, h = 128; x.save(); x.translate(c * w, r * h); x.fillStyle = bg; x.fillRect(0, 0, w, h); x.fillStyle = fg; x.globalAlpha = .9; x.fillRect(0, h * .62, w, h * .1); x.globalAlpha = 1;
+      x.font = `900 ${word.length > 6 ? 17 : 22}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(word, w / 2, h * .4); x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(0, 0, w, 6); x.restore(); }
+    // front face (+z, vertices 16..19) shows the tile; the other faces sample a plain patch of the wrapper colour inside it
+    const geo = new THREE.BoxGeometry(gw, gh, gd), uv = geo.attributes.uv, top = 1 - r * 128 / 640, bu = (c * 96 + 4) / 480, bv = 1 - (r * 128 + 72) / 640;
+    for (let i = 0; i < uv.count; i++) { if (i >= 16 && i < 20) uv.setXY(i, (c * 96 + uv.getX(i) * 96) / 480, top - (1 - uv.getY(i)) * .2); else uv.setXY(i, bu, bv); }
+    geo.clearGroups();
+    const coil = new THREE.Mesh(coilGeo, coilM); coil.position.set(cx, y + .006, 0); vendG.add(coil); coils.push(coil);
+    for (let d = 0; d < 3; d++) { const m = new THREE.Mesh(geo, snackM); m.position.set(cx, y + .006 + gh / 2, .15 - d * .14); m.rotation.z = (hash(word + d) % 7 - 3) * .01; vendG.add(m); snacks.push(m);
       if (d === 0) { m.userData.snack = ROWCAT[r]; shelf.push(m); } }
   }
 });
+atlas.needsUpdate = true;
+mergeStatic(coils); mergeStatic(snacks, { hide: true }); for (const m of snacks) if (!m.userData.snack && m.userData.snack !== 0) vendG.remove(m); // back rows go; front ones stay hidden
 // control column (front face z .352)
 const CZ = .356;
 mesh(new THREE.PlaneGeometry(.17, .06), new THREE.MeshBasicMaterial({ map: canvasTex(170, 60, (x, w, h) => { x.fillStyle = '#052e16'; x.fillRect(0, 0, w, h); x.fillStyle = '#4ade80'; x.font = `800 30px ui-monospace,monospace`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('$1.25', w / 2, h / 2 + 2); }), toneMapped: false }), vendG, .305, 1.56, CZ, false);
-for (let i = 0; i < 12; i++) { const k = mesh(new THREE.BoxGeometry(.042, .03, .012), side, vendG, .245 + (i % 3) * .06, 1.45 - Math.floor(i / 3) * .042, CZ, false); }
+{ const keys = []; for (let i = 0; i < 12; i++) keys.push(mesh(new THREE.BoxGeometry(.042, .03, .012), side, vendG, .245 + (i % 3) * .06, 1.45 - Math.floor(i / 3) * .042, CZ, false)); mergeStatic(keys); }
 mesh(new THREE.PlaneGeometry(.17, .17), new THREE.MeshBasicMaterial({ map: canvasTex(170, 170, (x, w, h) => { x.fillStyle = 'rgba(0,0,0,0)'; x.clearRect(0, 0, w, h); x.fillStyle = '#111827'; x.font = `800 22px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
   ['A', 'B', 'C', 'D', 'E', '1', '2', '3', '4', '5', '*', '#'].forEach((s, i) => x.fillText(s, 26 + (i % 3) * 60, 22 + Math.floor(i / 3) * 42)); }), transparent: true, toneMapped: false }), vendG, .305, 1.387, CZ + .007, false);
 mesh(new THREE.BoxGeometry(.012, .06, .012), M(0x0b0f19), vendG, .37, 1.24, CZ, false);                    // coin slot
