@@ -247,6 +247,18 @@ function mergeStatic(list, opt = {}) {
   return out;
 }
 
+// multi-material meshes (a book: cover on one face, paper on five) draw once per group; faces that share one material are
+// regrouped into a single run, so a book costs 2 draws instead of 6. Each mesh gets its own geometry copy, since others may share it.
+function compactGroups(root) {
+  root.traverse(o => { if (!o.isMesh || !Array.isArray(o.material) || o.geometry.groups.length < 3 || o.userData.compact) return;
+    const g = o.geometry, mats = o.material, nv = g.attributes.position.count, ix = g.index ? g.index.array : (nv > 65535 ? Uint32Array : Uint16Array).from({ length: nv }, (_, i) => i), runs = new Map();
+    for (const gr of g.groups) { const L = matLook(mats[gr.materialIndex]), k = mats.findIndex(mt => matLook(mt) === L); (runs.get(k) || runs.set(k, []).get(k)).push(gr); }
+    if (runs.size === g.groups.length) return;
+    const n = g.clone(), out = new (ix.constructor)(ix.length); let at = 0; n.clearGroups();
+    for (const [k, grs] of runs) { const s = at; for (const gr of grs) { out.set(ix.subarray(gr.start, gr.start + gr.count), at); at += gr.count; } n.addGroup(s, at - s, k); }
+    n.setIndex(new THREE.BufferAttribute(out, 1)); o.geometry = n; o.userData.compact = 1; });
+}
+
 /* ---------- floor ---------- */
 const RV = AP / Math.cos(Math.PI / 8);
 // wood grain on the floor and a woven rug with an octagonal border (canvas textures; plain colour in lite mode)
@@ -1965,6 +1977,7 @@ const THEME = THEMES[MONTH] || THEMES[12];
 document.addEventListener('visibilitychange', () => { if (!document.hidden && +A.today().slice(5, 7) !== MONTH && !document.querySelector('.onev,.tdo,.pomov') && $('#scroll').hidden && !($('#sheet') && $('#sheet').classList.contains('on'))) location.reload(); });
 const preKids = new Set([...W.head.children, ...W.spine.children]);
 THEME[1]();
+setTimeout(() => compactGroups(scene), 4000); setTimeout(() => compactGroups(scene), 15000);
 { const moving = new Set([...blink, ...spin.map(s => s[0]), ...flap]); const groups = []; themeG.traverse(o => { if (!o.isMesh) groups.push(o); });
   for (const gr of groups) mergeStatic(gr.children.filter(c => !moving.has(c)), { look: true }); }
 const themeKids = [...W.head.children, ...W.spine.children].filter(c => !preKids.has(c));

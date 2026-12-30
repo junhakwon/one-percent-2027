@@ -8,6 +8,28 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Draw-call saver: under each joint, the plain meshes that share one material become a single mesh (they only ever move with
 // that joint). keep = meshes the animation touches on their own (eyes, mouth, palms, badge, cape), left as they are.
+// The whole figure as one skinned mesh per material: every joint (group) is a bone, every part is rigidly bound to the joint
+// it hangs from, so pose() keeps moving the joints exactly as before but the GPU draws the figure in 2-3 calls instead of ~30.
+function rigidSkin(root, keep = new Set()) {
+  root.updateMatrixWorld(true); const inv = root.matrixWorld.clone().invert(), parts = [];
+  root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && !keep.has(o) && !Array.isArray(o.material) && o.geometry.index) parts.push(o); });
+  const bones = [], bi = new Map(), boneOf = o => { if (!bi.has(o)) { bi.set(o, bones.length); bones.push(o); } return bi.get(o); };
+  const by = new Map(); for (const m of parts) (by.get(m.material) || by.set(m.material, []).get(m.material)).push(m);
+  for (const [mat, list] of by) {
+    const gs = list.map(m => { const g = m.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld));
+      for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+      const n = g.attributes.position.count, b = boneOf(m.parent), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+      for (let i = 0; i < n; i++) { si[i * 4] = b; sw[i * 4] = 1; }
+      g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)); return g; });
+    const merged = mergeGeometries(gs, false); gs.forEach(g => g.dispose()); if (!merged) continue;
+    for (const m of list) { m.parent.remove(m); m.geometry.dispose(); }
+    const sk = new THREE.SkinnedMesh(merged, mat); sk.frustumCulled = false; sk.userData.list = by; root.add(sk); sk.userData.pending = true;
+  }
+  // bind once all parts are collected, so every skinned mesh shares one bone list in the figure's own space
+  const boneInv = bones.map(b => new THREE.Matrix4().multiplyMatrices(inv, b.matrixWorld).invert());
+  for (const sk of root.children.filter(c => c.isSkinnedMesh && c.userData.pending)) { delete sk.userData.pending; delete sk.userData.list;
+    sk.bind(new THREE.Skeleton(bones, boneInv.map(m => m.clone())), new THREE.Matrix4()); }
+}
 function mergeKids(root, keep = new Set()) {
   const parents = []; root.traverse(o => { if (!o.isMesh) parents.push(o); });
   for (const par of parents) {
@@ -24,8 +46,14 @@ function mergeKids(root, keep = new Set()) {
 }
 
 const U = { t: { value: 0 } };
-const VS = `varying vec3 vN; varying vec3 vV; varying float vY;
-void main(){ vec4 wp = modelMatrix * vec4(position,1.); vY = wp.y; vN = normalize(normalMatrix * normal);
+const VS = `#include <common>
+#include <skinning_pars_vertex>
+varying vec3 vN; varying vec3 vV; varying float vY;
+void main(){ vec3 objectNormal = normal; vec3 transformed = position;
+  #include <skinbase_vertex>
+  #include <skinnormal_vertex>
+  #include <skinning_vertex>
+  vec4 wp = modelMatrix * vec4(transformed,1.); vY = wp.y; vN = normalize(normalMatrix * objectNormal);
   vec4 mv = viewMatrix * wp; vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`;
 const FS = `uniform vec3 c; uniform float t; uniform float a; uniform float seed; varying vec3 vN; varying vec3 vV; varying float vY;
 void main(){ float f = pow(1. - abs(dot(normalize(vN), normalize(vV))), 1.6);
@@ -148,7 +176,7 @@ export function makeHolo(kind, g = {}) {
   const stage = grp(root, 0, .04, 0);
   const R = figure(m, mHi, { suit: kind === 'career' || kind === 'money', cap: kind === 'swim', goggles: kind === 'swim', glasses: kind === 'read', headband: kind === 'run',
     shorts: kind === 'run' || kind === 'pull', tank: kind === 'run' || kind === 'pull', wrist: kind === 'pull' || kind === 'run', badge: kind === 'career', cape: kind === 'gen' });
-  mergeKids(R.root, new Set([R.eye1, R['eye-1'], R.mouth, R.badge, R.cape, R.L.palm, R.R.palm].filter(Boolean)));
+  rigidSkin(R.root, new Set([R.eye1, R['eye-1'], R.mouth, R.badge, R.cape, R.L.palm, R.R.palm].filter(Boolean)));
   stage.add(R.root);
   const fx = grp(stage); let G = null; const X = {};
   const lang = /jp|일본/.test((g.id || '') + (g.n || '')) ? 'jp' : /cn|중국/.test((g.id || '') + (g.n || '')) ? 'cn' : 'en';
