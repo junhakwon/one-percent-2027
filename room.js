@@ -248,9 +248,10 @@ const cork = (() => { const c = document.createElement('canvas'); c.width = BCW;
   x.fillStyle = '#c9a374'; x.fillRect(0, 0, BCW, BCH);
   for (let i = 0; i < 5200; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(120,80,40,.22)' : 'rgba(255,235,200,.18)'; x.fillRect(Math.random() * BCW, Math.random() * BCH, 1 + Math.random() * 3, 1 + Math.random() * 2); }
   return c; })();
+const plasterTex = lite ? null : canvasTex(512, 512, (x, w, h) => { x.fillStyle = '#f4f0e8'; x.fillRect(0, 0, w, h); for (let i = 0; i < 26000; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(150,135,110,.07)' : 'rgba(255,255,255,.12)'; const s = 1 + Math.random() * 3; x.fillRect(Math.random() * w, Math.random() * h, s, s); } });
 const walls = A.GOALS.map((g, k) => {
   const th = TH(k), d = dirOf(k), grp = new THREE.Group(); grp.position.copy(d.clone().multiplyScalar(AP + .12)); grp.rotation.y = th; scene.add(grp);
-  const wm = M(0xf4f0e8, { roughness: .95 });
+  const wm = M(plasterTex ? 0xffffff : 0xf4f0e8, { roughness: .95, map: plasterTex });
   const w = mesh(new THREE.BoxGeometry(SIDE + .02, H, .24), wm, grp, 0, H / 2, 0); w.userData.wall = k;
   mesh(new THREE.BoxGeometry(SIDE, .2, .05), M(g.c, { roughness: .6 }), grp, 0, .1, -.14);
   mesh(new THREE.BoxGeometry(SIDE, .08, .04), M(g.c, { roughness: .6 }), grp, 0, H - .18, -.14);
