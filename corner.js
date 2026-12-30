@@ -103,5 +103,7 @@ export async function highQuality({ renderer, scene, camera }) {
   c.addPass(new PP.RenderPass(scene, camera)); const ao = new N8AOPostPass(scene, camera, sz.x, sz.y); Object.assign(ao.configuration, { aoRadius: .45, distanceFalloff: .6, intensity: 2.6, halfRes: true, gammaCorrection: false }); ao.setQualityMode('Medium'); c.addPass(ao);
   c.addPass(new PP.EffectPass(camera, new PP.BloomEffect({ intensity: .35, luminanceThreshold: 1, luminanceSmoothing: .2, mipmapBlur: true }), new PP.ToneMappingEffect({ mode: PP.ToneMappingMode.ACES_FILMIC }), new PP.SMAAEffect()));
   const tm = renderer.toneMapping;
-  return { render(dt) { renderer.toneMapping = THREE.NoToneMapping; c.render(dt); renderer.toneMapping = tm; }, size: (w, h) => c.setSize(w, h, false), dispose: () => c.dispose() };
+  // degrade(k): 1 = cheaper AO, 2 = no AO (bloom, tone mapping and SMAA stay); returns false when nothing is left to drop
+  const degrade = k => { if (k === 1) { ao.setQualityMode('Low'); return true; } if (k === 2) { ao.enabled = false; return true; } return false; };
+  return { render(dt) { renderer.toneMapping = THREE.NoToneMapping; c.render(dt); renderer.toneMapping = tm; }, size: (w, h) => c.setSize(w, h, false), dispose: () => c.dispose(), degrade };
 }

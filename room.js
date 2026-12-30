@@ -1370,20 +1370,25 @@ let lost = false;
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; $('#glfail').hidden = false; });
 canvas.addEventListener('webglcontextrestored', () => location.reload());
 $('#glre').onclick = () => location.reload(); $('#gl2d').onclick = () => A.set2D();
-function resize() { renderer.setPixelRatio(dprMax()); renderer.setSize(innerWidth, innerHeight, false); if (HQ.fx) HQ.fx.size(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); if (mode === 'over' && wallOpen < 0) cam.tr = overR(); }
+function resize() { renderer.setPixelRatio(HQ.fx && HQ.dpr1 ? 1 : dprMax()); renderer.setSize(innerWidth, innerHeight, false); if (HQ.fx) HQ.fx.size(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); if (mode === 'over' && wallOpen < 0) cam.tr = overR(); }
 addEventListener('resize', resize);
 
 /* ---------- 💎 high quality (this device only): loaded on demand, switches itself off if the device cannot keep up ---------- */
 const HQ = { on: false, fx: null, n: 0, acc: 0 };
 async function setHQ(on, tell) {
-  if (on && lite) { if (tell) A.toast('이 기기에서는 가벼운 그래픽을 쓰고 있어요'); return; }
+  if (on && A.S.set.lite) { if (tell) A.toast('설정에서 \'가벼운 그래픽\'을 끄면 고화질을 쓸 수 있어요'); return; } // the automatic low-end guess never blocks an explicit choice
   HQ.on = on; try { localStorage.setItem('onepct.hq', on ? '1' : '0'); } catch (_) { }
-  if (!on) { if (HQ.fx) HQ.fx.dispose(); HQ.fx = null; if (tell) A.toast('💎 고화질을 껐어요'); return; }
+  if (!on) { if (HQ.fx) HQ.fx.dispose(); HQ.fx = null; if (HQ.dpr1) { HQ.dpr1 = false; resize(); } if (tell) A.toast('💎 고화질을 껐어요'); return; }
   if (tell) A.toast('💎 고화질을 불러오는 중…');
-  try { const fx = await highQuality({ renderer, scene, camera }); if (!HQ.on) { fx.dispose(); return; } HQ.fx = fx; HQ.n = HQ.acc = 0; fx.size(innerWidth, innerHeight); if (tell) A.toast('💎 고화질 켜짐'); }
+  try { const fx = await highQuality({ renderer, scene, camera }); if (!HQ.on) { fx.dispose(); return; } HQ.fx = fx; HQ.n = HQ.acc = 0; HQ.lvl = 0; fx.size(innerWidth, innerHeight); if (tell) A.toast('💎 고화질 켜짐'); }
   catch (e) { console.warn('hq', e); HQ.on = false; if (tell) A.toast('고화질을 불러오지 못했어요'); }
 }
-function hqWatch(dt) { if (!HQ.fx) return; HQ.acc += dt; if (++HQ.n < 120) return; const slow = HQ.acc / HQ.n > .04; HQ.n = HQ.acc = 0; if (slow && !window.__keepHQ) { setHQ(false); A.toast('기기가 힘들어해서 고화질을 껐어요'); } }
+// when it is slow, step down (cheaper AO, then no AO, then pixel ratio 1) before giving up; only a truly struggling device (< ~12 fps) turns it off
+function hqWatch(dt) { if (!HQ.fx) return; HQ.acc += dt; if (++HQ.n < 120) return; const f = HQ.acc / HQ.n; HQ.n = HQ.acc = 0; if (f < .045 || window.__keepHQ) return;
+  HQ.lvl = (HQ.lvl || 0) + 1;
+  if (HQ.lvl <= 2 && HQ.fx.degrade && HQ.fx.degrade(HQ.lvl)) { if (HQ.lvl === 1) A.toast('💎 기기에 맞게 고화질을 조금 낮췄어요'); return; }
+  if (HQ.lvl === 3 && renderer.getPixelRatio() > 1) { HQ.dpr1 = true; resize(); return; }
+  if (f > .085) { setHQ(false); A.toast('기기가 너무 힘들어해서 고화질을 껐어요'); } }
 try { if (localStorage.getItem('onepct.hq') === '1') setTimeout(() => setHQ(true), 4000); } catch (_) { }
 
 /* ---------- loop ---------- */
@@ -1393,7 +1398,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (paused()) { last = now; return; }
   const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt;
-  if (!perfDone && t > 2) { perfAcc += dt; if (++perfN >= 90) { perfDone = true; if (perfAcc / perfN > .03 && !lite) { lite = true; renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); resize(); } } }
+  if (!perfDone && t > 2 && !HQ.fx) { perfAcc += dt; if (++perfN >= 90) { perfDone = true; if (perfAcc / perfN > .03 && !lite) { lite = true; renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); resize(); } } }
   hqWatch(dt); runAnims(dt);
   // idle frustration cycle
   if (W.state === 'sit' && !W.sitAct) { idleT += dt; if (idleT > (idleVar === 'type' ? 3.4 : idleVar === 'phone' ? 7 : idleVar === 'stare' ? 3.2 : idleVar === 'coffee' ? CUP_END : 2.2)) { const was = idleVar; if (idleVar === 'coffee' && coffee > 0) { coffee = Math.max(0, coffee - .25); if (!coffee) errandT = Math.min(errandT, 5); } idleT = 0; idleN++; idleVar = busy || away ? 'type' : IDLE[idleN % IDLE.length]; if (busy || calling || away) { } else if (was === 'phone') say(['…다시 일하자 😮‍💨', '(폰 내려놓기) 집중!', '헉 벌써 10분 지났네 😱'][idleN % 3], 1.5); else if (IDLE_SAY[idleVar]) say(idleVar === 'coffee' && coffee <= 0 ? '커피가 없네… 😩' : idleLine(idleVar), idleVar === 'phone' ? 2.2 : 1.7); }
