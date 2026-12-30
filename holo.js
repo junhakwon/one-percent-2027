@@ -10,9 +10,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // that joint). keep = meshes the animation touches on their own (eyes, mouth, palms, badge, cape), left as they are.
 // The whole figure as one skinned mesh per material: every joint (group) is a bone, every part is rigidly bound to the joint
 // it hangs from, so pose() keeps moving the joints exactly as before but the GPU draws the figure in 2-3 calls instead of ~30.
-function rigidSkin(root, keep = new Set()) {
+export function rigidSkin(root, keep = new Set(), take = null, ud = null) {
   root.updateMatrixWorld(true); const inv = root.matrixWorld.clone().invert(), parts = [];
-  root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && !keep.has(o) && !Array.isArray(o.material) && o.geometry.index) parts.push(o); });
+  root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && !keep.has(o) && !Array.isArray(o.material) && o.geometry.index && (!take || take.has(o))) parts.push(o); });
   const bones = [], bi = new Map(), boneOf = o => { if (!bi.has(o)) { bi.set(o, bones.length); bones.push(o); } return bi.get(o); };
   const by = new Map(); for (const m of parts) (by.get(m.material) || by.set(m.material, []).get(m.material)).push(m);
   for (const [mat, list] of by) {
@@ -23,7 +23,7 @@ function rigidSkin(root, keep = new Set()) {
       g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)); return g; });
     const merged = mergeGeometries(gs, false); gs.forEach(g => g.dispose()); if (!merged) continue;
     for (const m of list) { m.parent.remove(m); m.geometry.dispose(); }
-    const sk = new THREE.SkinnedMesh(merged, mat); sk.frustumCulled = false; sk.userData.list = by; root.add(sk); sk.userData.pending = true;
+    const sk = new THREE.SkinnedMesh(merged, mat); sk.frustumCulled = false; sk.userData.list = by; if (ud) Object.assign(sk.userData, ud); sk.castShadow = list[0].castShadow; sk.receiveShadow = list[0].receiveShadow; root.add(sk); sk.userData.pending = true;
   }
   // bind once all parts are collected, so every skinned mesh shares one bone list in the figure's own space
   const boneInv = bones.map(b => new THREE.Matrix4().multiplyMatrices(inv, b.matrixWorld).invert());
