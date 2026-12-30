@@ -255,6 +255,7 @@ const cork = (() => { const c = document.createElement('canvas'); c.width = BCW;
   for (let i = 0; i < 5200; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(120,80,40,.22)' : 'rgba(255,235,200,.18)'; x.fillRect(Math.random() * BCW, Math.random() * BCH, 1 + Math.random() * 3, 1 + Math.random() * 2); }
   return c; })();
 const plasterTex = lite ? null : canvasTex(512, 512, (x, w, h) => { x.fillStyle = '#f4f0e8'; x.fillRect(0, 0, w, h); for (let i = 0; i < 26000; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(150,135,110,.07)' : 'rgba(255,255,255,.12)'; const s = 1 + Math.random() * 3; x.fillRect(Math.random() * w, Math.random() * h, s, s); } });
+const corkBump = lite ? null : (() => { const t = new THREE.CanvasTexture(cork); t.anisotropy = MAXANI; return t; })(); // the cork speckle doubles as relief
 const walls = A.GOALS.map((g, k) => {
   const th = TH(k), d = dirOf(k), grp = new THREE.Group(); grp.position.copy(d.clone().multiplyScalar(AP + .12)); grp.rotation.y = th; scene.add(grp);
   const wm = M(plasterTex ? 0xffffff : 0xf4f0e8, { roughness: .95, map: plasterTex });
@@ -266,7 +267,7 @@ const walls = A.GOALS.map((g, k) => {
   const cv = document.createElement('canvas'); cv.width = BCW; cv.height = BCH;
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = MAXANI;
   // board sits 1.5cm proud of the frame + polygonOffset, so it never z-fights with the frame on low-precision phone depth buffers
-  const board = mesh(new THREE.PlaneGeometry(BW, BH), new THREE.MeshStandardMaterial({ map: tex, roughness: .9, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .12, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), grp, 0, BY, -.195, false);
+  const board = mesh(new THREE.PlaneGeometry(BW, BH), new THREE.MeshStandardMaterial({ map: tex, bumpMap: corkBump, bumpScale: .9, roughness: .9, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .12, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), grp, 0, BY, -.195, false);
   board.rotation.y = Math.PI; board.receiveShadow = true; board.userData.wall = k;
   return { g, k, grp, w, frame, board, cv, ctx: cv.getContext('2d'), tex, cut: 0, flash: 0, n: 0 };
 });
