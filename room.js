@@ -186,7 +186,9 @@ const canvas = $('#gl');
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
 catch (e) { A.fallback2D('3D를 시작하지 못해 2D 모드로 보여요'); throw e; }
-let lite = !!A.S.set.lite || (navigator.hardwareConcurrency || 8) <= 3 || (navigator.deviceMemory || 8) <= 2;
+// full graphics chosen by hand on this device (💎): beats every automatic guess below
+let FULL = false; try { FULL = localStorage.getItem('onepct.full') === '1'; } catch (_) { }
+let lite = FULL ? false : !!A.S.set.lite || (navigator.hardwareConcurrency || 8) <= 3 || (navigator.deviceMemory || 8) <= 2;
 const dprMax = () => Math.min(devicePixelRatio || 1, lite ? 1.3 : 2);
 renderer.setPixelRatio(dprMax());
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1323,7 +1325,7 @@ $('#hTheme').onclick = () => A.toast(`${THEME[0]} · 매달 사무실이 새 테
 $('#hTheme').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#hTheme').click(); } };
 const menu = $('#menu');
 const tg = (id, on, txt) => { const b = $(id); b.textContent = txt; const s = document.createElement('span'); s.className = 'srh'; s.textContent = on ? ' (지금 켜짐)' : ' (지금 꺼짐)'; b.appendChild(s); };
-function drawMenu() { tg('#mLights', A.S.set.lights !== 0, A.S.set.lights === 0 ? '💡 사무실 불 켜기' : '🌑 사무실 불 끄기'); tg('#mHolo', A.S.set.holo !== 0, A.S.set.holo === 0 ? '✨ 홀로그램 다시 켜기' : '✨ 홀로그램 끄기'); tg('#mHq', HQ.on, HQ.on ? '💎 고화질 끄기' : '💎 고화질 켜기 (배터리 더 사용)'); tg('#mDog', A.S.set.dog !== 0, A.S.set.dog === 0 ? '🐕 강아지 데려오기' : '🐕 강아지 잠깐 집에 보내기'); tg('#mCalls', A.S.set.calls !== 0, A.S.set.calls === 0 ? '📞 전화 다시 받기' : '📵 걸려 오는 전화 끄기'); tg('#mAlarm', alarmOn(), alarmOn() ? '🔕 알람 소리 끄기' : '🔔 알람 소리 켜기'); $('#mKeys').hidden = !matchMedia('(hover: hover) and (pointer: fine)').matches; $('#mCloud').textContent = window.CLOUD && window.CLOUD.label ? window.CLOUD.label() : '☁️ 클라우드 동기화'; }
+function drawMenu() { tg('#mLights', A.S.set.lights !== 0, A.S.set.lights === 0 ? '💡 사무실 불 켜기' : '🌑 사무실 불 끄기'); tg('#mHolo', A.S.set.holo !== 0, A.S.set.holo === 0 ? '✨ 홀로그램 다시 켜기' : '✨ 홀로그램 끄기'); tg('#mHq', HQ.on, HQ.on ? '💎 고화질 끄기' : lite ? '💎 고화질 켜기 (지금은 가벼운 그래픽)' : '💎 고화질 켜기 (배터리 더 사용)'); tg('#mDog', A.S.set.dog !== 0, A.S.set.dog === 0 ? '🐕 강아지 데려오기' : '🐕 강아지 잠깐 집에 보내기'); tg('#mCalls', A.S.set.calls !== 0, A.S.set.calls === 0 ? '📞 전화 다시 받기' : '📵 걸려 오는 전화 끄기'); tg('#mAlarm', alarmOn(), alarmOn() ? '🔕 알람 소리 끄기' : '🔔 알람 소리 켜기'); $('#mKeys').hidden = !matchMedia('(hover: hover) and (pointer: fine)').matches; $('#mCloud').textContent = window.CLOUD && window.CLOUD.label ? window.CLOUD.label() : '☁️ 클라우드 동기화'; }
 addEventListener('onepct:cloud', () => { if (!menu.hidden) drawMenu(); });
 $('#bMenu').onclick = () => { drawMenu(); menu.hidden = !menu.hidden; };
 new MutationObserver(() => $('#bMenu').setAttribute('aria-expanded', String(!menu.hidden))).observe(menu, { attributes: true, attributeFilter: ['hidden'] });
@@ -1367,23 +1369,26 @@ function placeEl(el, q, op, dy = 0) { if (!q || op <= 0) { if (el._op !== 0) { e
 
 /* ---------- context loss + resize ---------- */
 let lost = false;
-canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; $('#glfail').hidden = false; });
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; try { localStorage.removeItem('onepct.full'); localStorage.setItem('onepct.hq', '0'); } catch (_) { } // too much for this device: next start is automatic again
+  $('#glfail').hidden = false; });
 canvas.addEventListener('webglcontextrestored', () => location.reload());
 $('#glre').onclick = () => location.reload(); $('#gl2d').onclick = () => A.set2D();
 function resize() { renderer.setPixelRatio(dprMax()); renderer.setSize(innerWidth, innerHeight, false); if (HQ.fx) HQ.fx.size(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); if (mode === 'over' && wallOpen < 0) cam.tr = overR(); }
 addEventListener('resize', resize);
 
 /* ---------- 💎 high quality (this device only): loaded on demand, switches itself off if the device cannot keep up ---------- */
-const HQ = { on: false, fx: null, n: 0, acc: 0 };
+const HQ = { on: false, fx: null, n: 0, acc: 0, bad: 0 };
 async function setHQ(on, tell) {
-  if (on && lite) { if (tell) A.toast('이 기기에서는 가벼운 그래픽을 쓰고 있어요'); return; }
+  if (on && lite) { if (!tell) return; // light graphics were on: models loaded without shadows, so start over with everything
+    try { localStorage.setItem('onepct.full', '1'); localStorage.setItem('onepct.hq', '1'); } catch (_) { A.toast('설정을 저장하지 못했어요'); return; }
+    if (A.S.set.lite) { A.S.set.lite = 0; A.save(); } A.toast('💎 고화질로 다시 여는 중…'); setTimeout(() => location.reload(), 700); return; }
   HQ.on = on; try { localStorage.setItem('onepct.hq', on ? '1' : '0'); } catch (_) { }
   if (!on) { if (HQ.fx) HQ.fx.dispose(); HQ.fx = null; if (tell) A.toast('💎 고화질을 껐어요'); return; }
   if (tell) A.toast('💎 고화질을 불러오는 중…');
-  try { const fx = await highQuality({ renderer, scene, camera }); if (!HQ.on) { fx.dispose(); return; } HQ.fx = fx; HQ.n = HQ.acc = 0; fx.size(innerWidth, innerHeight); if (tell) A.toast('💎 고화질 켜짐'); }
+  try { const fx = await highQuality({ renderer, scene, camera }); if (!HQ.on) { fx.dispose(); return; } HQ.fx = fx; HQ.n = HQ.acc = 0; HQ.bad = -1; fx.size(innerWidth, innerHeight); if (tell) A.toast('💎 고화질 켜짐'); }
   catch (e) { console.warn('hq', e); HQ.on = false; if (tell) A.toast('고화질을 불러오지 못했어요'); }
 }
-function hqWatch(dt) { if (!HQ.fx) return; HQ.acc += dt; if (++HQ.n < 120) return; const slow = HQ.acc / HQ.n > .04; HQ.n = HQ.acc = 0; if (slow && !window.__keepHQ) { setHQ(false); A.toast('기기가 힘들어해서 고화질을 껐어요'); } }
+function hqWatch(dt) { if (!HQ.fx) return; HQ.acc += dt; if (++HQ.n < 120) return; HQ.bad = HQ.acc / HQ.n > .045 ? HQ.bad + 1 : 0; HQ.n = HQ.acc = 0; if (HQ.bad >= 2 && !window.__keepHQ) { setHQ(false); A.toast('기기가 힘들어해서 고화질을 껐어요'); } }
 try { if (localStorage.getItem('onepct.hq') === '1') setTimeout(() => setHQ(true), 4000); } catch (_) { }
 
 /* ---------- loop ---------- */
@@ -1393,7 +1398,8 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (paused()) { last = now; return; }
   const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt;
-  if (!perfDone && t > 2) { perfAcc += dt; if (++perfN >= 90) { perfDone = true; if (perfAcc / perfN > .03 && !lite) { lite = true; renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); resize(); } } }
+  // judged once the models are in, and only below ~22 fps: phones in low-power mode run at a steady 30, which is fine
+  if (!perfDone && !FULL && t > 9) { perfAcc += dt; if (++perfN >= 120) { perfDone = true; if (perfAcc / perfN > .045 && !lite) { lite = true; renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); resize(); } } }
   hqWatch(dt); runAnims(dt);
   // idle frustration cycle
   if (W.state === 'sit' && !W.sitAct) { idleT += dt; if (idleT > (idleVar === 'type' ? 3.4 : idleVar === 'phone' ? 7 : idleVar === 'stare' ? 3.2 : idleVar === 'coffee' ? CUP_END : 2.2)) { const was = idleVar; if (idleVar === 'coffee' && coffee > 0) { coffee = Math.max(0, coffee - .25); if (!coffee) errandT = Math.min(errandT, 5); } idleT = 0; idleN++; idleVar = busy || away ? 'type' : IDLE[idleN % IDLE.length]; if (busy || calling || away) { } else if (was === 'phone') say(['…다시 일하자 😮‍💨', '(폰 내려놓기) 집중!', '헉 벌써 10분 지났네 😱'][idleN % 3], 1.5); else if (IDLE_SAY[idleVar]) say(idleVar === 'coffee' && coffee <= 0 ? '커피가 없네… 😩' : idleLine(idleVar), idleVar === 'phone' ? 2.2 : 1.7); }

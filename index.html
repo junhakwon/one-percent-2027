@@ -751,7 +751,7 @@ document.addEventListener('click',e=>{
   if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],title:'1% 2027 백업'}).catch(()=>{});else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3e4)}render();return}
  if(d.import!=null){$('#impf').click();return}
  if(d.mode!=null){if(M3D)set2D();else if(CAN3D)go3D();return}
- if(d.lite!=null){S.set.lite=S.set.lite?0:1;save();toast(S.set.lite?'가벼운 그래픽 켬':'가벼운 그래픽 끔');if(M3D)setTimeout(()=>location.reload(),600);else render();return}
+ if(d.lite!=null){S.set.lite=S.set.lite?0:1;try{localStorage.removeItem('onepct.full');if(S.set.lite)localStorage.setItem('onepct.hq','0')}catch(e){}save();toast(S.set.lite?'가벼운 그래픽 켬':'가벼운 그래픽 끔');if(M3D)setTimeout(()=>location.reload(),600);else render();return}
  if(!SH)return;
  if(d.dstep){const P=primary(G[SH.g]);setDial(P.k,(+SH.f[P.k]||0)+(+d.dstep)*(P.step||DR[P.k][2]));return}
  if(d.step){readForm();const f=G[SH.g].f.find(x=>x.k===d.step);const st=f.step||1;const v=Math.max(0,+((parseFloat(SH.f[d.step])||0)+st*(+d.d)).toFixed(1));SH.f[d.step]=v;drawLog();return}
