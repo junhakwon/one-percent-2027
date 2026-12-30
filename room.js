@@ -1978,7 +1978,10 @@ const THEME = THEMES[MONTH] || THEMES[12];
 document.addEventListener('visibilitychange', () => { if (!document.hidden && +A.today().slice(5, 7) !== MONTH && !document.querySelector('.onev,.tdo,.pomov') && $('#scroll').hidden && !($('#sheet') && $('#sheet').classList.contains('on'))) location.reload(); });
 const preKids = new Set([...W.head.children, ...W.spine.children]);
 THEME[1]();
-setTimeout(() => compactGroups(scene), 4000); setTimeout(() => compactGroups(scene), 15000);
+// tiny parts (pens, buttons, keys) cost a shadow-pass draw each for a shadow nobody sees: the baked floor AO grounds them instead
+const SHV = new THREE.Vector3();
+function tinyNoShadow(root) { root.updateMatrixWorld(true); root.traverseVisible(o => { if (!o.isMesh || !o.castShadow || o.isSkinnedMesh || o.isInstancedMesh) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const s = o.getWorldScale(SHV); if (g.boundingSphere.radius * Math.max(s.x, s.y, s.z) < .08) o.castShadow = false; }); }
+setTimeout(() => { compactGroups(scene); tinyNoShadow(scene); }, 4000); setTimeout(() => { compactGroups(scene); tinyNoShadow(scene); }, 15000);
 { const moving = new Set([...blink, ...spin.map(s => s[0]), ...flap]); const groups = []; themeG.traverse(o => { if (!o.isMesh) groups.push(o); });
   for (const gr of groups) mergeStatic(gr.children.filter(c => !moving.has(c)), { look: true }); }
 const themeKids = [...W.head.children, ...W.spine.children].filter(c => !preKids.has(c));
