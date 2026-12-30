@@ -258,8 +258,8 @@ const SEAMS = [], WALLM = [];
 const phTex = (f, rep, srgb) => new Promise(ok => new THREE.TextureLoader().load('models/tex/' + f, t => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); t.anisotropy = MAXANI; ok(t); }, undefined, () => ok(null)));
 if (!lite) { const F = (RV + .25) * 2 / 1.7; // the laminate photo is 1.7 m square
   Promise.all([phTex('floor_diff.jpg', [F, F], true), phTex('floor_nor.jpg', [F, F]), phTex('floor_rough.jpg', [F, F])]).then(([d, n, r]) => { if (!d) return; const m = floorMesh.material;
-    Object.assign(m, { map: d, normalMap: n, roughnessMap: r, roughness: 1, bumpMap: null }); m.color.setRGB(1.32, 1.24, 1.1); /* lifts the scanned oak toward the light palette */ if (n) m.normalScale.set(.7, .7); m.needsUpdate = true; for (const s of SEAMS) s.visible = false; });
-  phTex('rug_nor.jpg', [12, 12]).then(n => { if (!n) return; const m = rugMesh.material; Object.assign(m, { normalMap: n, bumpMap: null }); m.normalScale.set(.9, .9); m.needsUpdate = true; }); }
+    Object.assign(m, { map: d, normalMap: n, roughnessMap: r, roughness: 1, bumpMap: null }); m.color.setRGB(1.32, 1.24, 1.1); /* lifts the scanned oak toward the light palette */ if (n) m.normalScale.set(.7, .7); m.needsUpdate = true; for (const s of SEAMS) s.visible = false; woodTex && woodTex.dispose(); woodBump && woodBump.dispose(); });
+  phTex('rug_nor.jpg', [12, 12]).then(n => { if (!n) return; const m = rugMesh.material; Object.assign(m, { normalMap: n, bumpMap: null }); m.normalScale.set(.9, .9); m.needsUpdate = true; rugBump && rugBump.dispose(); }); }
 { // floor planks (seams for the canvas floor; the photo floor has its own)
   const g = new THREE.BoxGeometry(.02, .005, RV * 2), m = M(0xbfa47c);
   for (let x = -RV; x <= RV; x += .9) { const p = mesh(g, m, scene, x, .003, 0, false); SEAMS.push(p); p.scale.z = Math.sqrt(Math.max(0, 1 - (x / (RV + .2)) ** 2)); }

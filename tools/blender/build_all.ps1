@@ -19,5 +19,5 @@ Run 'props.py' @((Join-Path $M 'props.glb'))
 $env:NO_DRACO = '1'; $tmp = Join-Path $env:TEMP 'onepct-models'; New-Item -ItemType Directory -Force $tmp | Out-Null
 Run 'dog_skin.py' @((Join-Path $tmp 'dog_skin.glb'))
 Run 'corner.py' @((Join-Path $tmp 'corner.glb'), '2048')   # Cycles bake, takes a couple of minutes
-foreach ($n in 'dog_skin','corner') { npx --yes @gltf-transform/cli optimize (Join-Path $tmp "$n.glb") (Join-Path $M "$n.glb") --compress draco --texture-compress webp --texture-size 2048 --simplify false --join false --flatten false --instance false --palette false --prune-attributes false }
+foreach ($n in 'dog_skin','corner') { npx --yes @gltf-transform/cli optimize (Join-Path $tmp "$n.glb") (Join-Path $M "$n.glb") --compress draco --texture-compress webp --texture-size 1024 --simplify false --join false --flatten false --instance false --palette false --prune-attributes false }
 Copy-Item (Join-Path $tmp 'corner_floor.png') $M; Remove-Item Env:NO_DRACO
