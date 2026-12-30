@@ -263,7 +263,7 @@ function compactGroups(root) {
 // canvas labels (price strips, stickers, screens that never redraw) each cost a draw for their own texture: pack the opaque ones
 // that share a parent into one atlas texture and one mesh. Each tile is drawn over a 3px stretched copy of itself so mipmaps don't bleed.
 function atlasLabels(list) {
-  const ok = list.filter(m => { const mt = m.material, im = mt.map && mt.map.image; return mt.isMeshBasicMaterial && !mt.transparent && im && im.getContext && mt.map.repeat.x === 1 && mt.map.repeat.y === 1 && m.geometry.index && m.geometry.attributes.uv; });
+  const ok = list.filter(m => { const mt = m.material, im = mt.map && mt.map.image; return mt.isMeshBasicMaterial && !mt.transparent && im && im.getContext && mt.map.version <= 1 /* redrawn canvases (LCDs, screens) stay live */ && mt.map.repeat.x === 1 && mt.map.repeat.y === 1 && m.geometry.index && m.geometry.attributes.uv; });
   if (ok.length < 2) return null;
   const P = 3, AW = 1024; let x = 0, y = 0, rowH = 0; const at = ok.map(m => { const im = m.material.map.image, w = im.width + P * 2, h = im.height + P * 2; if (x + w > AW) { x = 0; y += rowH; rowH = 0; } const r = [x + P, y + P, im.width, im.height]; x += w; rowH = Math.max(rowH, h); return r; });
   const AH = y + rowH, cv = document.createElement('canvas'); cv.width = AW; cv.height = AH; const c = cv.getContext('2d');
@@ -279,9 +279,26 @@ function atlasLabels(list) {
 }
 // a prop that only ever moves as a whole: its loose, visible, childless parts become one mesh per look, its labels one atlas
 function flatten(root, keep = new Set()) {
-  const kids = root.children.filter(c => c.isMesh && c.visible && !c.children.length && !keep.has(c) && !c.isInstancedMesh && !c.isSkinnedMesh && !Array.isArray(c.material));
+  const bp = new Set(Object.values(BP)); // primitives that props.glb hides later must stay separate meshes
+  const kids = root.children.filter(c => c.isMesh && c.visible && !c.children.length && !keep.has(c) && !bp.has(c) && !c.isInstancedMesh && !c.isSkinnedMesh && !Array.isArray(c.material));
   const lab = kids.filter(c => c.material.isMeshBasicMaterial && c.material.map && toneOk(c)); atlasLabels(lab);
   mergeStatic(kids.filter(c => c.parent === root), { look: true });
+  colorMerge(kids.filter(c => c.parent === root));
+}
+// parts that differ only in colour (sticky notes, buttons): one mesh, the colour moves into a vertex attribute
+function colorMerge(list) {
+  const by = new Map();
+  for (const m of list) { const mt = m.material; if (!mt.isMeshStandardMaterial || mt.map || mt.transparent || mt.vertexColors || mt.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) continue;
+    const k = m.parent.uuid + matLook(mt).replace(/^[^|]*\|[^|]*\|/, mt.type + '||') + m.castShadow + !m.geometry.index; (by.get(k) || by.set(k, []).get(k)).push(m); }
+  for (const ms of by.values()) {
+    if (ms.length < 2) continue;
+    const par = ms[0].parent, gs = ms.map(m => { m.updateMatrix(); const g = m.geometry.clone().applyMatrix4(m.matrix); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+      const n = g.attributes.position.count, c = m.material.color, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; });
+    const merged = mergeGeometries(gs, false); gs.forEach(g => g.dispose()); if (!merged) continue;
+    const mt = ms[0].material.clone(); mt.vertexColors = true; mt.color.set(0xffffff);
+    const one = new THREE.Mesh(merged, mt); one.castShadow = ms[0].castShadow; one.receiveShadow = ms[0].receiveShadow; par.add(one);
+    for (const m of ms) par.remove(m);
+  }
 }
 const toneOk = c => c.material.toneMapped === false;
 
@@ -1773,7 +1790,7 @@ const coffeeG = new THREE.Group(); scene.add(coffeeG); coffeeG.position.set(-3.3
   mesh(new THREE.SphereGeometry(.011, 8, 6), E(0xef4444, 2), coffeeG, .09, 1.12, -.018, false); // power LED
   mesh(new THREE.PlaneGeometry(.15, .045), new THREE.MeshBasicMaterial({ map: canvasTex(150, 45, (x, w, h) => { x.fillStyle = '#111827'; x.fillRect(0, 0, w, h); x.fillStyle = '#fbbf24'; x.font = `800 24px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('COFFEE', w / 2, h / 2 + 1); }), toneMapped: false }), coffeeG, -.02, 1.24, .129, false);
 }
-swapModel('models/coffee.glb', coffeeG, coffeeG.children.slice(0, 9)); // Blender table + machine body; LED, label, carafe, cups stay
+swapModel('models/coffee.glb', coffeeG, coffeeG.children.slice(0, 9), () => flatten(coffeeG), true); // Blender table + machine body; LED, label, carafe, cups stay
 const carafe = new THREE.Group(); coffeeG.add(carafe); carafe.position.set(0, .836, .04);
 mesh(new THREE.CylinderGeometry(.062, .068, .15, 18), new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, transparent: true, opacity: .35, roughness: .05, depthWrite: false }), carafe, 0, .075, 0, false);
 const brew = mesh(new THREE.CylinderGeometry(.058, .064, .08, 18), M(0x3b1f0e, { roughness: .25 }), carafe, 0, .042, 0, false);
@@ -2451,7 +2468,7 @@ mesh(new THREE.CylinderGeometry(.13, .13, .008, 24), M(0xf1f5f9, { roughness: .1
 gltfL.load('models/microwave.glb', g => { const b = g.scene.getObjectByName('mwBody'), d = g.scene.getObjectByName('mwDoor'); if (!b || !d) return;
   for (const m of [b, d]) m.traverse(o => { if (o.isMesh) { o.castShadow = !lite; o.receiveShadow = true; } });
   const glow = mwG.children[1]; mwG.add(b); mwDoor.add(d); [mwG.children[0], mwG.children[3], mwDoor.children[0], mwDoor.children[2]].forEach(o => o.visible = false);
-  glow.position.set(-.055, .145, -.154); glow.scale.set(1.2, 1.25, 1); }, undefined, e => console.warn('model microwave', e));
+  glow.position.set(-.055, .145, -.154); glow.scale.set(1.2, 1.25, 1); flatten(mwG, new Set([glow])); flatten(mwDoor, new Set([mwGlass])); }, undefined, e => console.warn('model microwave', e));
 function drawLcd(txt, on) { const x = mwLcdCtx; x.fillStyle = '#04130a'; x.fillRect(0, 0, 96, 36); x.fillStyle = on ? '#4ade80' : '#166534'; x.font = '800 24px ui-monospace,monospace'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 48, 19); mwLcdTex.needsUpdate = true; }
 drawLcd('12:00', false);
 // the meal: a microwavable tray (food changes by meal)
@@ -2748,7 +2765,7 @@ const intG = new THREE.Group(); scene.add(intG); intG.position.set(INT_DESK[0], 
 { const dw = M(0xd6c3a5, { roughness: .6 });
   mesh(new THREE.BoxGeometry(1.25, .05, .62), dw, intG, 0, .72, 0);
   for (const [x, z] of [[-.58, -.26], [.58, -.26], [-.58, .26], [.58, .26]]) mesh(new THREE.BoxGeometry(.04, .7, .04), metal, intG, x, .35, z);
-  swapModel('models/desk_intern.glb', intG, intG.children.slice(0, 5)); // Blender desk with hairpin legs
+  swapModel('models/desk_intern.glb', intG, intG.children.slice(0, 5), () => flatten(intG), true); // Blender desk with hairpin legs
   BP.lapB = mesh(new THREE.BoxGeometry(.36, .012, .25), M(0x9ca3af, { metalness: .6, roughness: .3 }), intG, 0, .752, .06);
   const lid = new THREE.Group(); intG.add(lid); lid.position.set(0, .755, -.065); lid.rotation.x = -.25;
   BP.lid = lid; BP.lapL = mesh(new THREE.BoxGeometry(.36, .24, .01), M(0x9ca3af, { metalness: .6, roughness: .3 }), lid, 0, .12, -.006);

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Draw-call saver: under each joint, the plain meshes that share one material become a single mesh (they only ever move with
-// that joint). keep = meshes the animation touches on their own (eyes, mouth, palms, badge, cape), left as they are.
+// that joint). keep = meshes the animation touches on their own (the cape's vertices), left as they are.
 // The whole figure as one skinned mesh per material: every joint (group) is a bone, every part is rigidly bound to the joint
 // it hangs from, so pose() keeps moving the joints exactly as before but the GPU draws the figure in 2-3 calls instead of ~30.
 export function rigidSkin(root, keep = new Set(), take = null, ud = null) {
@@ -98,8 +98,8 @@ function figure(m, hi, opt = {}) {
   const skull = ball(.066, m, R.head, 0, .07, -.004, 18); skull.scale.set(.92, 1.02, 1);
   const jaw = ball(.05, m, R.head, 0, .035, .015, 14); jaw.scale.set(.95, .8, .9);
   const nose = box(.012, .022, .016, m, R.head, 0, .058, .066); nose.rotation.x = -.25;
-  for (const s of [-1, 1]) { ball(.014, m, R.head, s * .062, .06, 0, 8).scale.set(.5, 1, .8); R['eye' + s] = box(.016, .007, .004, hi, R.head, s * .024, .072, .062); box(.022, .005, .004, hi, R.head, s * .025, .088, .061).rotation.z = s * -.12; }
-  R.mouth = box(.026, .005, .006, hi, R.head, 0, .033, .058);
+  for (const s of [-1, 1]) { ball(.014, m, R.head, s * .062, .06, 0, 8).scale.set(.5, 1, .8); R['eye' + s] = grp(R.head, s * .024, .072, .062); box(.016, .007, .004, hi, R['eye' + s]); box(.022, .005, .004, hi, R.head, s * .025, .088, .061).rotation.z = s * -.12; }
+  R.mouth = grp(R.head, 0, .033, .058); box(.026, .005, .006, hi, R.mouth); // eyes + mouth hang on their own joints: blinking / talking scales the joint, so they skin too
   if (opt.cap) { const c = ball(.071, m, R.head, 0, .078, -.004, 16); c.scale.set(.96, .9, 1.02); }
   else { const hair = add(new THREE.Mesh(new THREE.SphereGeometry(.07, 16, 10, 0, Math.PI * 2, 0, Math.PI * .52), m), R.head, 0, .082, -.01); hair.rotation.x = -.25; hair.scale.set(.98, .9, 1.04); }
   if (opt.glasses) { for (const s of [-1, 1]) ring(.016, .0025, hi, R.head, s * .025, .072, .066); box(.012, .003, .003, hi, R.head, 0, .074, .068); }
@@ -176,7 +176,7 @@ export function makeHolo(kind, g = {}) {
   const stage = grp(root, 0, .04, 0);
   const R = figure(m, mHi, { suit: kind === 'career' || kind === 'money', cap: kind === 'swim', goggles: kind === 'swim', glasses: kind === 'read', headband: kind === 'run',
     shorts: kind === 'run' || kind === 'pull', tank: kind === 'run' || kind === 'pull', wrist: kind === 'pull' || kind === 'run', badge: kind === 'career', cape: kind === 'gen' });
-  rigidSkin(R.root, new Set([R.eye1, R['eye-1'], R.mouth, R.badge, R.cape, R.L.palm, R.R.palm].filter(Boolean)));
+  rigidSkin(R.root, new Set([R.cape].filter(Boolean)));
   stage.add(R.root);
   const fx = grp(stage); let G = null; const X = {};
   const lang = /jp|일본/.test((g.id || '') + (g.n || '')) ? 'jp' : /cn|중국/.test((g.id || '') + (g.n || '')) ? 'cn' : 'en';
@@ -248,6 +248,10 @@ export function makeHolo(kind, g = {}) {
   function spawn(P, at, vel, life) { const q = P.find(p => p.life <= 0); if (!q) return; q.o.position.copy(at); q.v.copy(vel); q.life = life; q.max = life; }
   function stepParts(P, dt, grav, a) { for (const p of P) { if (p.life <= 0) { p.o.visible = false; continue; } p.life -= dt; p.v.y -= grav * dt; p.o.position.addScaledVector(p.v, dt); p.o.visible = true; const s = Math.max(.01, p.life / p.max); p.o.scale.setScalar(.6 + s * .6); } }
   const local = (obj, v) => { obj.getWorldPosition(v); return fx.worldToLocal(v); };
+  // static props on the stage (rock, bar, lane lines, mat, baseline): one mesh per material under each group. Anything the
+  // tick moves, scales or hides on its own (X.*, particles, the cape) is kept as it is.
+  { const keep = new Set(), put = v => { if (!v) return; if (Array.isArray(v)) v.forEach(put); else if (v.isObject3D) keep.add(v); else if (v.o) keep.add(v.o); };
+    Object.values(X).forEach(put); put(sparks); if (R.cape) keep.add(R.cape); mergeKids(stage, keep); }
 
   function tick(t, dt, show) {
     U.t.value = t;
