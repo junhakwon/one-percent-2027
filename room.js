@@ -949,7 +949,7 @@ function updateCam(dt) {
   if (cine.mode) { cineCam(dt); return; }
   if (cine.peek) { camera.position.set(...cine.peek[0]); camera.lookAt(...cine.peek[1]); return; } // test hook (ROOM.peek)
   const k = REDUCE ? 1 : 1 - Math.exp(-dt * 4.5);
-  if (!drag.on) { cam.tphi += cam.vphi; cam.vphi *= .9; }
+  if (!drag.on) { const f = dt * 60; cam.tphi += cam.vphi * f; cam.vphi *= Math.pow(.9, f); } // swipe inertia per second, not per frame (same glide on 60 and 120 Hz screens)
   if (follow) { if (followHead(tmpF)) cam.ttgt.copy(tmpF); else unFollow(); }
   cam.tph = clamp(cam.tph, .35, 1.42); cam.tr = clamp(cam.tr, follow ? 2.6 : 5, 40);
   let dp = cam.tphi - cam.phi; dp = Math.atan2(Math.sin(dp), Math.cos(dp)); cam.phi += dp * k;
