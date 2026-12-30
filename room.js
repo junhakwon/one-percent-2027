@@ -233,11 +233,11 @@ function mesh(geo, mat, parent, x = 0, y = 0, z = 0, shadow = true) { const m = 
 // what a material looks like: two materials with the same look can share one draw
 const matLook = mt => [mt.type, mt.color && mt.color.getHex(), mt.emissive && mt.emissive.getHex(), mt.emissiveIntensity, mt.roughness, mt.metalness, mt.flatShading, mt.transparent, mt.opacity, mt.side, mt.map && mt.map.uuid, mt.toneMapped, mt.depthWrite].join('|');
 // draw-call saver for parts that never move on their own: merges the given meshes (same parent) into one mesh per material.
-// Returns the merged meshes. Index-less and multi-material meshes are left alone.
+// Returns the merged meshes. Multi-material meshes are left alone; indexed and index-less parts merge separately.
 function mergeStatic(list, opt = {}) {
   const by = new Map(), out = [];
   const key = opt.look ? matLook : (mt => mt.uuid);
-  for (const m of list) if (m && m.isMesh && !m.isInstancedMesh && !m.isSkinnedMesh && m.parent && !Array.isArray(m.material) && m.geometry.index) { const k = m.parent.uuid + key(m.material) + m.castShadow; (by.get(k) || by.set(k, []).get(k)).push(m); }
+  for (const m of list) if (m && m.isMesh && !m.isInstancedMesh && !m.isSkinnedMesh && m.parent && !Array.isArray(m.material)) { const k = m.parent.uuid + key(m.material) + m.castShadow + !m.geometry.index; (by.get(k) || by.set(k, []).get(k)).push(m); }
   for (const ms of by.values()) {
     if (ms.length < 2) continue;
     const par = ms[0].parent, gs = ms.map(m => { m.updateMatrix(); const g = m.geometry.clone().applyMatrix4(m.matrix); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); return g; });
@@ -259,6 +259,31 @@ function compactGroups(root) {
     for (const [k, grs] of runs) { const s = at; for (const gr of grs) { out.set(ix.subarray(gr.start, gr.start + gr.count), at); at += gr.count; } n.addGroup(s, at - s, k); }
     n.setIndex(new THREE.BufferAttribute(out, 1)); o.geometry = n; o.userData.compact = 1; });
 }
+
+// canvas labels (price strips, stickers, screens that never redraw) each cost a draw for their own texture: pack the opaque ones
+// that share a parent into one atlas texture and one mesh. Each tile is drawn over a 3px stretched copy of itself so mipmaps don't bleed.
+function atlasLabels(list) {
+  const ok = list.filter(m => { const mt = m.material, im = mt.map && mt.map.image; return mt.isMeshBasicMaterial && !mt.transparent && im && im.getContext && mt.map.repeat.x === 1 && mt.map.repeat.y === 1 && m.geometry.index && m.geometry.attributes.uv; });
+  if (ok.length < 2) return null;
+  const P = 3, AW = 1024; let x = 0, y = 0, rowH = 0; const at = ok.map(m => { const im = m.material.map.image, w = im.width + P * 2, h = im.height + P * 2; if (x + w > AW) { x = 0; y += rowH; rowH = 0; } const r = [x + P, y + P, im.width, im.height]; x += w; rowH = Math.max(rowH, h); return r; });
+  const AH = y + rowH, cv = document.createElement('canvas'); cv.width = AW; cv.height = AH; const c = cv.getContext('2d');
+  ok.forEach((m, i) => { const im = m.material.map.image, [ax, ay, w, h] = at[i]; c.drawImage(im, ax - P, ay - P, w + P * 2, h + P * 2); c.drawImage(im, ax, ay); });
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = MAXANI;
+  const gs = ok.map((m, i) => { m.updateMatrix(); const g = m.geometry.clone().applyMatrix4(m.matrix), uv = g.attributes.uv, [ax, ay, w, h] = at[i];
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+    for (let j = 0; j < uv.count; j++) uv.setXY(j, (ax + uv.getX(j) * w) / AW, 1 - (ay + (1 - uv.getY(j)) * h) / AH); return g; });
+  const merged = mergeGeometries(gs, false); gs.forEach(g => g.dispose()); if (!merged) return null;
+  const par = ok[0].parent, one = new THREE.Mesh(merged, new THREE.MeshBasicMaterial({ map: tex, toneMapped: ok[0].material.toneMapped })); par.add(one);
+  for (const m of ok) { par.remove(m); m.material.map.dispose(); m.material.dispose(); m.geometry.dispose(); }
+  return one;
+}
+// a prop that only ever moves as a whole: its loose, visible, childless parts become one mesh per look, its labels one atlas
+function flatten(root, keep = new Set()) {
+  const kids = root.children.filter(c => c.isMesh && c.visible && !c.children.length && !keep.has(c) && !c.isInstancedMesh && !c.isSkinnedMesh && !Array.isArray(c.material));
+  const lab = kids.filter(c => c.material.isMeshBasicMaterial && c.material.map && toneOk(c)); atlasLabels(lab);
+  mergeStatic(kids.filter(c => c.parent === root), { look: true });
+}
+const toneOk = c => c.material.toneMapped === false;
 
 /* ---------- floor ---------- */
 const RV = AP / Math.cos(Math.PI / 8);
@@ -509,7 +534,7 @@ bookIn.addEventListener('change', () => { const f = bookIn.files && bookIn.files
     setBookTex(B, data); A.toast(`📚 ${B.name} 책을 바꿔 놨어요`); if (typeof say === 'function') say('오, 새 책이다! 📚 읽어봐야지', 1.8); };
   img.onerror = () => { URL.revokeObjectURL(url); A.toast('이미지를 열 수 없어요'); }; img.src = url; });
 const pickBook = (i = 0) => { bookSlot = i; bookIn.click(); };
-for (let i = 0; i < 5; i++) mesh(new THREE.BoxGeometry(.3, .012, .4), M(0xffffff, { roughness: .9 }), desk, .62 + (i % 2) * .01, .785 + i * .013, -.55).rotation.y = i * .06;
+{ const pm = M(0xffffff, { roughness: .9 }), ps = []; for (let i = 0; i < 5; i++) { const s = mesh(new THREE.BoxGeometry(.3, .012, .4), pm, desk, .62 + (i % 2) * .01, .785 + i * .013, -.55); s.rotation.y = i * .06; ps.push(s); } mergeStatic(ps); } // paper stack: one draw
 const deskPot = mesh(new THREE.CylinderGeometry(.14, .11, .26, 12), M(0xb45309), scene, -1.55, .13, -1.2);
 const plant = mesh(new THREE.IcosahedronGeometry(.28, 0), M(0x3f8f4f, { flatShading: true }), scene, -1.55, .5, -1.2); plant.scale.y = 1.3;
 { const pg = new THREE.Group(); scene.add(pg); pg.position.set(-1.55, 0, -1.2); pg.rotation.y = .6; // Blender rubber plant; the old blob stays as an invisible block so people still walk around it
@@ -1678,7 +1703,7 @@ mesh(new THREE.BoxGeometry(.04, VH, .7), body, vendG, -.405, VY, 0);            
 mesh(new THREE.BoxGeometry(.24, VH, .7), trim, vendG, .305, VY, 0);               // control column
 mesh(new THREE.BoxGeometry(VW, VH, .03), M(0xf8fafc, { roughness: .8 }), vendG, VX, VY, -.335, false); // white interior back
 mesh(new THREE.BoxGeometry(VW - .02, .015, .02), E(0xffffff, .9), vendG, VX, 1.648, .3, false);         // LED strip
-swapModel('models/vend_snack.glb', vendG, vendG.children.slice(0, 4), null, true); // Blender cabinet (tools/blender/vending.py); everything else stays
+swapModel('models/vend_snack.glb', vendG, vendG.children.slice(0, 4), () => flatten(vendG, new Set([glass])), true); // Blender cabinet (tools/blender/vending.py); everything else stays
 const glass = mesh(new THREE.PlaneGeometry(VW, VH), new THREE.MeshPhysicalMaterial({ color: 0xdbeafe, transparent: true, opacity: .1, roughness: 0, clearcoat: 1, depthWrite: false }), vendG, VX, VY, .352, false);
 const SNACKS = [{ n: '🍫 초코바' }, { n: '🥔 감자칩' }, { n: '🍪 쿠키' }, { n: '🍬 젤리' }];
 // fake brands only (no real trademarks)
@@ -1978,9 +2003,10 @@ const THEME = THEMES[MONTH] || THEMES[12];
 document.addEventListener('visibilitychange', () => { if (!document.hidden && +A.today().slice(5, 7) !== MONTH && !document.querySelector('.onev,.tdo,.pomov') && $('#scroll').hidden && !($('#sheet') && $('#sheet').classList.contains('on'))) location.reload(); });
 const preKids = new Set([...W.head.children, ...W.spine.children]);
 THEME[1]();
-// tiny parts (pens, buttons, keys) cost a shadow-pass draw each for a shadow nobody sees: the baked floor AO grounds them instead
-const SHV = new THREE.Vector3();
-function tinyNoShadow(root) { root.updateMatrixWorld(true); root.traverseVisible(o => { if (!o.isMesh || !o.castShadow || o.isSkinnedMesh || o.isInstancedMesh) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const s = o.getWorldScale(SHV); if (g.boundingSphere.radius * Math.max(s.x, s.y, s.z) < .08) o.castShadow = false; }); }
+// tiny parts (pens, buttons, keys) cost a shadow-pass draw each for a shadow nobody sees: the baked floor AO grounds them instead.
+// Flat things (paper, books, pads, posters) only shadow the surface they lie on, so they skip the shadow pass too.
+const SHV = new THREE.Vector3(), SHB = new THREE.Box3();
+function tinyNoShadow(root) { root.updateMatrixWorld(true); root.traverseVisible(o => { if (!o.isMesh || !o.castShadow || o.isSkinnedMesh || o.isInstancedMesh) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const s = o.getWorldScale(SHV); if (g.boundingSphere.radius * Math.max(s.x, s.y, s.z) < .08) { o.castShadow = false; return; } SHB.setFromObject(o); SHB.getSize(SHV); if (Math.min(SHV.x, SHV.y, SHV.z) < .03) o.castShadow = false; }); }
 setTimeout(() => { compactGroups(scene); tinyNoShadow(scene); }, 4000); setTimeout(() => { compactGroups(scene); tinyNoShadow(scene); }, 15000);
 { const moving = new Set([...blink, ...spin.map(s => s[0]), ...flap]); const groups = []; themeG.traverse(o => { if (!o.isMesh) groups.push(o); });
   for (const gr of groups) mergeStatic(gr.children.filter(c => !moving.has(c)), { look: true }); }
@@ -2465,7 +2491,7 @@ const SODA = [['FIZZ', '#dc2626'], ['LEMON', '#facc15'], ['GRAPE', '#7c3aed'], [
   mesh(new THREE.BoxGeometry(.13, .055, .02), M(0x0b0f19), sodaG, .27, .46, .356, false);
   mesh(new THREE.BoxGeometry(.5, .2, .02), M(0x0b0f19), sodaG, -.1, .3, .351, false);
   mesh(new THREE.BoxGeometry(.48, .16, .012), M(0x374151, { roughness: .3, metalness: .4 }), sodaG, -.1, .31, .362, false);
-  const sCap = mesh(new THREE.BoxGeometry(.87, .12, .72), M(0xdc2626, { roughness: .35 }), sodaG, 0, 1.79, 0); swapModel('models/vend_soda.glb', sodaG, [sodaG.children[0], sCap], null, true); }
+  const sCap = mesh(new THREE.BoxGeometry(.87, .12, .72), M(0xdc2626, { roughness: .35 }), sodaG, 0, 1.79, 0); swapModel('models/vend_soda.glb', sodaG, [sodaG.children[0], sCap], () => flatten(sodaG), true); }
 /* ---------- side / back advertisements: fake brands, "fast, quick energy" ---------- */
 function adTex(w, h, o) {
   return canvasTex(w, h, (x) => {
@@ -3842,7 +3868,7 @@ const drw = new THREE.Group(); desk.add(drw); drw.position.set(-.72, .6, -.3);
   mesh(new THREE.BoxGeometry(.46, .15, .02), dm, drw, 0, 0, .46);
   mesh(new THREE.BoxGeometry(.16, .018, .02), metal, drw, 0, .02, .48, false);
   mesh(new THREE.BoxGeometry(.42, .01, .56), M(0x5b6573, { roughness: .8 }), drw, 0, -.06, .17, false);
-  for (const x of [-.205, .205]) mesh(new THREE.BoxGeometry(.01, .1, .56), dm, drw, x, -.015, .17, false); }
+  for (const x of [-.205, .205]) mesh(new THREE.BoxGeometry(.01, .1, .56), dm, drw, x, -.015, .17, false); mergeStatic(drw.children.slice(), { look: true }); }
 const DRW_Z = drw.position.z;
 const openDrw = (o, d = .4) => step(d, u => drw.position.z = DRW_Z + .28 * (o ? ease(u) : 1 - ease(u)));
 function makeLamp(s, post, col) {
