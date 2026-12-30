@@ -1,0 +1,4 @@
+Scanned materials from Poly Haven (https://polyhaven.com), CC0 / public domain.
+floor_diff/floor_nor/floor_rough: laminate_floor_02 (1k, recompressed)
+rug_nor: dirty_carpet normal map (1k -> 512)
+wall_nor: plastered_wall_04 normal map (1k -> 512)
