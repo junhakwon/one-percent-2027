@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { ideasFor, LEVELS, goalKind } from './ideas.js';
 import { makeHolo } from './holo.js';
 import { dressDog, dressFurniture, cornerLight, makeBall, highQuality } from './corner.js';
@@ -218,7 +219,8 @@ function swapModel(url, parent, olds, done) { gltfL.load(url, g => { const m = g
 // (8-sided shapes such as the octagonal floor are deliberate and stay); shared geometries are upgraded once
 const SMOOTH = new Map();
 function smoothGeo(g) { const p = g && g.parameters; if (!p || lite) return g; if (SMOOTH.has(g)) return SMOOTH.get(g); let n = g;
-  if (g.type === 'CylinderGeometry' && p.radialSegments >= 10 && p.radialSegments < 32) n = new THREE.CylinderGeometry(p.radiusTop, p.radiusBottom, p.height, 32, p.heightSegments, p.openEnded, p.thetaStart, p.thetaLength);
+  if (g.type === 'BoxGeometry' && p.widthSegments === 1 && p.heightSegments === 1 && p.depthSegments === 1) { const m = Math.min(p.width, p.height, p.depth); if (m >= .01) n = new RoundedBoxGeometry(p.width, p.height, p.depth, 2, Math.min(.012, m * .18)); }
+  else if (g.type === 'CylinderGeometry' && p.radialSegments >= 10 && p.radialSegments < 32) n = new THREE.CylinderGeometry(p.radiusTop, p.radiusBottom, p.height, 32, p.heightSegments, p.openEnded, p.thetaStart, p.thetaLength);
   else if (g.type === 'SphereGeometry' && p.widthSegments >= 8 && p.widthSegments < 32) n = new THREE.SphereGeometry(p.radius, 32, Math.max(20, p.heightSegments), p.phiStart, p.phiLength, p.thetaStart, p.thetaLength);
   else if (g.type === 'TorusGeometry' && p.tubularSegments >= 12 && p.tubularSegments < 48) n = new THREE.TorusGeometry(p.radius, p.tube, Math.max(12, p.radialSegments), 48, p.arc);
   else if (g.type === 'CapsuleGeometry' && (p.radialSegments < 24 || p.capSegments < 8)) n = new THREE.CapsuleGeometry(p.radius, p.length, Math.max(8, p.capSegments), Math.max(24, p.radialSegments));
