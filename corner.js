@@ -1,0 +1,107 @@
+// The realistic corner: a one-piece skinned golden retriever with shell fur, a baked bed + bookshelf, and a ball to fetch.
+// Models come from tools/blender/dog_skin.py and corner.py. If a file fails to load, the simple built-in shapes simply stay.
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const RAPIER_URL = 'https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs';
+const SHELLS = 20, EYE_Y = .04, EYE_X = .05;
+const reflect = []; // materials that mirror the room softly; dimmed together with the office lights
+let envTex = null;
+function env(renderer) { if (!envTex) { const p = new THREE.PMREMGenerator(renderer), r = new RoomEnvironment(renderer); envTex = p.fromScene(r, .04).texture; p.dispose(); } return envTex; }
+function shiny(m, k, renderer) { m.envMap = env(renderer); m.envMapIntensity = k; m.userData.env = k; reflect.push(m); return m; }
+
+/* ---------- dog ---------- */
+// one texel cell = one tuft: r = how high it grows, g = its own tint
+const strands = (() => { const n = 256, q = 52, cell = n / q, d = new Uint8Array(n * n * 4), pt = Array.from({ length: q * q }, () => [Math.random(), Math.random(), .4 + Math.random() * .6, Math.random()]);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const cx = Math.floor(x / cell), cy = Math.floor(y / cell); let best = 9, hit = pt[0];   // nearest of the randomly placed tufts around
+    for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const p = pt[((cy + j + q) % q) * q + (cx + i + q) % q], e = Math.hypot(cx + i + p[0] - x / cell, cy + j + p[1] - y / cell); if (e < best) { best = e; hit = p; } }
+    const k = (y * n + x) * 4; d[k] = 255 * hit[2] * Math.max(0, 1 - best * best * 1.5); d[k + 1] = 255 * hit[3]; d[k + 3] = 255; }
+  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; })();
+const U = { n: { value: 8 }, map: { value: strands }, root: { value: .8 } };
+function furMaterial() {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .78, side: THREE.FrontSide });
+  m.onBeforeCompile = s => { s.uniforms.furN = U.n; s.uniforms.furMap = U.map;
+    s.vertexShader = '#ifndef USE_UV1\nattribute vec2 uv1;\n#endif\nattribute float shell; uniform float furN; varying float vH; varying vec2 vS;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vH = (shell + 1.) / furN; vS = uv * 4.6; float fl = uv1.x / 20.;
+      vec3 comb = vec3(0., -.55, -.85); comb -= normal * dot(comb, normal);   // hair lies back and down
+      transformed += normal * fl * vH * (1. - .3 * vH) + comb * fl * vH * vH * .75; if (fl < .003) transformed -= normal * .004;`);
+    s.fragmentShader = 'uniform sampler2D furMap; varying float vH; varying vec2 vS;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      vec4 tuft = texture2D(furMap, vS); if (tuft.r < vH * .92) discard;
+      float clump = texture2D(furMap, vS * .13).g;
+      diffuseColor.rgb *= mix(.62, 1.16, vH) * (.86 + .2 * tuft.g + .1 * clump);`); };
+  return m;
+}
+/* The skin is weighted to bones named after the rig's groups. The groups themselves are the bones, so every existing pose drives it. */
+export function dressDog(o) {
+  const { gltf, renderer, dog: D, S0, bones, hide, eyes, isLite } = o;
+  gltf.load('models/dog_skin.glb', g => { let src = null; g.scene.traverse(x => { if (x.isSkinnedMesh) src = x; }); if (!src) return;
+    const rib = new THREE.Group(); rib.position.set(0, .04, .2); D.spine.add(rib); D.bodyM = rib; const map = { ...bones, rib };
+    const list = src.skeleton.bones.map(b => map[b.name]); if (list.some(b => !b)) { console.warn('dog skin: unknown bone'); rib.removeFromParent(); return; }
+    // strike the pose the model was sculpted in, bind, then give every joint back what it was doing
+    const joints = [D.root, D.rollG, D.hipG, D.spine, D.head, D.jaw, D.neckG, ...D.ears, ...D.tail, ...[...D.FL, ...D.BL].flatMap(l => [l.g, l.k])], was = joints.map(j => [j.position.clone(), j.quaternion.clone(), j.scale.clone()]);
+    for (const j of joints) { j.rotation.set(0, 0, 0); j.scale.set(1, 1, 1); } D.root.position.set(0, 0, 0); D.rollG.position.set(0, 0, 0); D.hipG.position.set(0, S0.hipY, -.2); D.head.position.set(0, .25, .5);
+    D.ears.forEach((e, i) => e.rotation.z = (i ? 1 : -1) * .22); D.tail.forEach((t, i) => t.rotation.x = i ? .22 : S0.tailUp); D.aimNeck();
+    D.root.updateMatrixWorld(true);
+    const skel = new THREE.Skeleton(list), I = new THREE.Matrix4(), geo = src.geometry;
+    const skinMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 });
+    const skin = new THREE.SkinnedMesh(geo, skinMat), ig = new THREE.InstancedBufferGeometry(); ig.index = geo.index; for (const k in geo.attributes) ig.setAttribute(k, geo.attributes[k]);
+    ig.setAttribute('shell', new THREE.InstancedBufferAttribute(Float32Array.from({ length: SHELLS }, (_, i) => i), 1)); ig.instanceCount = 8;
+    const fur = new THREE.SkinnedMesh(ig, furMaterial());
+    for (const m of [skin, fur]) { m.frustumCulled = false; m.raycast = () => { }; D.root.add(m); m.updateMatrixWorld(true); m.bind(skel, I); } // taps still hit the simple shapes underneath
+    skin.castShadow = !isLite(); skin.receiveShadow = fur.receiveShadow = true;
+    joints.forEach((j, i) => { j.position.copy(was[i][0]); j.quaternion.copy(was[i][1]); j.scale.copy(was[i][2]); });
+    for (const h of hide) h.visible = false;
+    eyes.forEach((e, i) => { e.geometry = new THREE.SphereGeometry(.017, 18, 14); e.material = shiny(new THREE.MeshStandardMaterial({ color: 0x120903, roughness: .12 }), .28, renderer); e.position.set((i ? 1 : -1) * EYE_X, EYE_Y, .088 - .0105); });
+    D.fur = fur; D.skin = skin; const p = new THREE.Vector3();
+    D.furTick = cam => { const l = isLite(); fur.visible = !l; skinMat.color.setScalar(l ? 1 : U.root.value); if (l) return;
+      const d = cam.position.distanceTo(D.root.getWorldPosition(p)), n = d < 2.6 ? 20 : d < 4.5 ? 14 : d < 7.5 ? 8 : 4; ig.instanceCount = n; U.n.value = n; };
+  }, undefined, e => console.warn('model dog', e));
+}
+
+/* ---------- bed + bookshelf ---------- */
+export function dressFurniture({ gltf, renderer, scene, bedG, bedOld, stand, keep, isLite, done }) {
+  gltf.load('models/corner.glb', g => { const bed = g.scene.getObjectByName('cornerBed'), shelf = g.scene.getObjectByName('cornerShelf'); if (!bed || !shelf) return;
+    const m = bed.material; if (m.map) m.map.anisotropy = 8; m.aoMapIntensity = 1; m.metalness = 0; shiny(m, .32, renderer); shelf.material = m;
+    for (const x of [bed, shelf]) { x.castShadow = !isLite(); x.receiveShadow = true; }
+    for (const x of bedOld) x.visible = false; for (const x of stand.children) if (x !== keep) x.visible = false;
+    bedG.add(bed); stand.add(shelf);
+    // the soft shadow each piece leaves on the floor; kept out of the furniture groups, whose bounds are the walking obstacles
+    new THREE.TextureLoader().load('models/corner_floor.png', t => { [[stand, 0], [bedG, .5]].forEach(([at, u]) => { const pg = new THREE.PlaneGeometry(1.8, 1.8), uv = pg.attributes.uv; for (let i = 0; i < 4; i++) uv.setX(i, u + uv.getX(i) * .5);
+      const p = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ map: t, color: 0x1a1420, transparent: true, opacity: .8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); p.rotation.x = -Math.PI / 2; p.position.set(at.position.x, .0235, at.position.z); p.renderOrder = 1; scene.add(p); }); });
+    done && done();
+  }, undefined, e => console.warn('model corner', e));
+}
+export function cornerLight(k) { for (const m of reflect) m.envMapIntensity = m.userData.env * k; }
+
+/* ---------- ball: real physics (Rapier), fetched only when the ball is first thrown ---------- */
+export function makeBall({ scene, home, radius: R, apothem, obstacles, onBounce }) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#c9e23a'; x.fillRect(0, 0, 256, 128);
+  for (let i = 0; i < 5200; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(120,150,10,.25)' : 'rgba(255,255,190,.25)'; x.fillRect(Math.random() * 256, Math.random() * 128, 1, 2); }
+  x.strokeStyle = '#f8fafc'; x.lineWidth = 5; x.beginPath(); for (let i = 0; i <= 256; i += 2) x.lineTo(i, 64 + Math.sin(i / 256 * Math.PI * 4) * 34); x.stroke();
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(R, 24, 18), new THREE.MeshStandardMaterial({ map, roughness: .95 })); mesh.castShadow = mesh.receiveShadow = true; mesh.position.set(home[0], R + .02, home[1]); mesh.rotation.set(.4, .3, .9); scene.add(mesh);
+  const hit = new THREE.Mesh(new THREE.SphereGeometry(R * 2.6, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); mesh.add(hit); // easier to tap on a phone
+  const B = { mesh, hit, state: 'rest', still: 0 }; let P = null, world = null, body = null, acc = 0, vy = 0, loading = null;
+  const load = () => loading = loading || import(RAPIER_URL).then(async m => { P = m.default && m.default.init ? m.default : m; await P.init(); }).catch(e => { loading = null; throw e; });
+  function build() { if (world) world.free(); world = new P.World({ x: 0, y: -9.81, z: 0 }); const box = (hx, hy, hz, px, py, pz, yaw = 0) => world.createCollider(P.ColliderDesc.cuboid(hx, hy, hz).setTranslation(px, py, pz).setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }).setRestitution(.5).setFriction(.8));
+    box(12, .5, 12, 0, -.48, 0); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; box(4, 3, .2, Math.sin(a) * (apothem + .15), 3, Math.cos(a) * (apothem + .15), a); }
+    for (const [x0, x1, z0, z1] of obstacles()) if (x1 > x0 && z1 > z0) box((x1 - x0) / 2, .6, (z1 - z0) / 2, (x0 + x1) / 2, .6, (z0 + z1) / 2);
+    const p = mesh.position; body = world.createRigidBody(P.RigidBodyDesc.dynamic().setTranslation(p.x, Math.max(R + .021, p.y), p.z).setLinearDamping(.35).setAngularDamping(.6).setCcdEnabled(true)); world.createCollider(P.ColliderDesc.ball(R).setRestitution(.72).setFriction(.7).setMass(.06), body); acc = 0; vy = 0; B.still = 0; B.state = 'fly'; }
+  B.throwTo = async (tx, tz) => { await load(); build(); const p = body.translation(), T = 1.05, dx = tx - p.x, dz = tz - p.z; body.setTranslation({ x: p.x, y: .75, z: p.z }, true); body.setLinvel({ x: dx / T * .8, y: 4.4, z: dz / T * .8 }, true); body.setAngvel({ x: 9, y: 2, z: -7 }, true); };
+  B.drop = () => { build(); };
+  B.take = () => { B.state = 'held'; };
+  B.tick = dt => { if (B.state !== 'fly' || !body) return; acc = Math.min(acc + dt, .1);
+    while (acc >= 1 / 60) { acc -= 1 / 60; world.step(); const v = body.linvel(); if (vy < -.9 && v.y > .2) onBounce(Math.min(1, -vy / 5)); vy = v.y; }
+    const p = body.translation(), q = body.rotation(), v = body.linvel(); mesh.position.set(p.x, p.y, p.z); mesh.quaternion.set(q.x, q.y, q.z, q.w); B.still = Math.hypot(v.x, v.y, v.z) < .12 ? B.still + dt : 0; if (B.still > .5) B.state = 'rest'; };
+  return B;
+}
+
+/* ---------- optional high quality: contact shadows between everything (N8AO), a little glow, smooth edges ---------- */
+export async function highQuality({ renderer, scene, camera }) {
+  const [PP, { N8AOPostPass }] = await Promise.all([import('postprocessing'), import('n8ao')]);
+  const c = new PP.EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: 0 }), sz = new THREE.Vector2(); renderer.getSize(sz);
+  c.addPass(new PP.RenderPass(scene, camera)); const ao = new N8AOPostPass(scene, camera, sz.x, sz.y); Object.assign(ao.configuration, { aoRadius: .45, distanceFalloff: .6, intensity: 2.6, halfRes: true, gammaCorrection: false }); ao.setQualityMode('Medium'); c.addPass(ao);
+  c.addPass(new PP.EffectPass(camera, new PP.BloomEffect({ intensity: .35, luminanceThreshold: 1, luminanceSmoothing: .2, mipmapBlur: true }), new PP.ToneMappingEffect({ mode: PP.ToneMappingMode.ACES_FILMIC }), new PP.SMAAEffect()));
+  const tm = renderer.toneMapping;
+  return { render(dt) { renderer.toneMapping = THREE.NoToneMapping; c.render(dt); renderer.toneMapping = tm; }, size: (w, h) => c.setSize(w, h, false), dispose: () => c.dispose() };
+}
