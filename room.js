@@ -227,8 +227,17 @@ function mesh(geo, mat, parent, x = 0, y = 0, z = 0, shadow = true) { const m = 
 
 /* ---------- floor ---------- */
 const RV = AP / Math.cos(Math.PI / 8);
-mesh(new THREE.CylinderGeometry(RV + .25, RV + .25, .2, 8), M(0xd8c3a0, { roughness: .9 }), scene, 0, -.1, 0).castShadow = false;
-mesh(new THREE.CylinderGeometry(RV * .62, RV * .62, .02, 8), M(0x9aa8bd, { roughness: 1 }), scene, 0, .01, 0).castShadow = false;
+// wood grain on the floor and a woven rug with an octagonal border (canvas textures; plain colour in lite mode)
+const woodTex = lite ? null : canvasTex(1024, 1024, (x, w, h) => { x.fillStyle = '#d8c3a0'; x.fillRect(0, 0, w, h);
+  for (let i = 0; i < 900; i++) { const y = Math.random() * h, a = .03 + Math.random() * .07; x.strokeStyle = Math.random() < .6 ? `rgba(120,82,40,${a})` : `rgba(255,240,210,${a})`; x.lineWidth = .6 + Math.random() * 1.8; x.beginPath(); x.moveTo(0, y);
+    for (let u = 0; u <= w; u += 64) x.lineTo(u, y + Math.sin(u * .01 + i) * 2.5); x.stroke(); }
+  for (let i = 0; i < 60; i++) { const cx = Math.random() * w, cy = Math.random() * h; x.strokeStyle = 'rgba(110,70,35,.10)'; x.lineWidth = 1; for (let r = 3; r < 14; r += 3) { x.beginPath(); x.ellipse(cx, cy, r * 3.2, r * .7, 0, 0, Math.PI * 2); x.stroke(); } } });
+const rugTex = lite ? null : canvasTex(1024, 1024, (x, w, h) => { x.fillStyle = '#9aa8bd'; x.fillRect(0, 0, w, h);
+  for (let i = 0; i < 60000; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(60,72,95,.10)' : 'rgba(235,240,250,.10)'; x.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2); }
+  const oct = (r, col, lw) => { x.strokeStyle = col; x.lineWidth = lw; x.beginPath(); for (let k = 0; k <= 8; k++) { const t = k * Math.PI / 4; x[k ? 'lineTo' : 'moveTo'](w / 2 + Math.cos(t) * r * w / 2, h / 2 + Math.sin(t) * r * h / 2); } x.closePath(); x.stroke(); };
+  oct(.94, 'rgba(70,84,110,.55)', 22); oct(.88, 'rgba(240,244,250,.45)', 5); oct(.84, 'rgba(70,84,110,.30)', 3); });
+mesh(new THREE.CylinderGeometry(RV + .25, RV + .25, .2, 8), M(woodTex ? 0xffffff : 0xd8c3a0, { roughness: .9, map: woodTex }), scene, 0, -.1, 0).castShadow = false;
+mesh(new THREE.CylinderGeometry(RV * .62, RV * .62, .02, 8), M(rugTex ? 0xffffff : 0x9aa8bd, { roughness: 1, map: rugTex }), scene, 0, .01, 0).castShadow = false;
 { // floor planks
   const g = new THREE.BoxGeometry(.02, .005, RV * 2), m = M(0xbfa47c);
   for (let x = -RV; x <= RV; x += .9) { const p = mesh(g, m, scene, x, .003, 0, false); p.scale.z = Math.sqrt(Math.max(0, 1 - (x / (RV + .2)) ** 2)); }
