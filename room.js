@@ -238,8 +238,12 @@ const rugTex = lite ? null : canvasTex(1024, 1024, (x, w, h) => { x.fillStyle = 
   for (let i = 0; i < 60000; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(60,72,95,.10)' : 'rgba(235,240,250,.10)'; x.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2); }
   const oct = (r, col, lw) => { x.strokeStyle = col; x.lineWidth = lw; x.beginPath(); for (let k = 0; k <= 8; k++) { const t = k * Math.PI / 4; x[k ? 'lineTo' : 'moveTo'](w / 2 + Math.cos(t) * r * w / 2, h / 2 + Math.sin(t) * r * h / 2); } x.closePath(); x.stroke(); };
   oct(.94, 'rgba(70,84,110,.55)', 22); oct(.88, 'rgba(240,244,250,.45)', 5); oct(.84, 'rgba(70,84,110,.30)', 3); });
-mesh(new THREE.CylinderGeometry(RV + .25, RV + .25, .2, 8), M(woodTex ? 0xffffff : 0xd8c3a0, { roughness: .9, map: woodTex }), scene, 0, -.1, 0).castShadow = false;
-mesh(new THREE.CylinderGeometry(RV * .62, RV * .62, .02, 8), M(rugTex ? 0xffffff : 0x9aa8bd, { roughness: 1, map: rugTex }), scene, 0, .01, 0).castShadow = false;
+// fine repeating weave / grain relief (each bump map tiles on its own, so the border above never repeats)
+const bumpTex = (n, rep, draw) => { if (lite) return null; const t = canvasTex(n, n, draw); t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); return t; };
+const rugBump = bumpTex(256, 14, (x, w, h) => { x.fillStyle = '#808080'; x.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 4) for (let u = 0; u < w; u += 4) { const v = 96 + ((u + y) / 4 % 2) * 60 + Math.random() * 40; x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(u, y, 3, 3); } });
+const woodBump = bumpTex(512, 3, (x, w, h) => { x.fillStyle = '#808080'; x.fillRect(0, 0, w, h); for (let i = 0; i < 500; i++) { const y = Math.random() * h, v = Math.random() < .5 ? 90 : 170; x.strokeStyle = `rgba(${v},${v},${v},.5)`; x.lineWidth = .5 + Math.random(); x.beginPath(); x.moveTo(0, y); x.lineTo(w, y + (Math.random() - .5) * 6); x.stroke(); } });
+mesh(new THREE.CylinderGeometry(RV + .25, RV + .25, .2, 8), M(woodTex ? 0xffffff : 0xd8c3a0, { roughness: .9, map: woodTex, bumpMap: woodBump, bumpScale: .6 }), scene, 0, -.1, 0).castShadow = false;
+mesh(new THREE.CylinderGeometry(RV * .62, RV * .62, .02, 8), M(rugTex ? 0xffffff : 0x9aa8bd, { roughness: 1, map: rugTex, bumpMap: rugBump, bumpScale: 1.2 }), scene, 0, .01, 0).castShadow = false;
 { // floor planks
   const g = new THREE.BoxGeometry(.02, .005, RV * 2), m = M(0xbfa47c);
   for (let x = -RV; x <= RV; x += .9) { const p = mesh(g, m, scene, x, .003, 0, false); p.scale.z = Math.sqrt(Math.max(0, 1 - (x / (RV + .2)) ** 2)); }
