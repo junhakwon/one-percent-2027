@@ -104,7 +104,7 @@ export async function highQuality({ renderer, scene, camera, hemi, sun }) {
   const c = new PP.EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: ms }), sz = new THREE.Vector2(); renderer.getSize(sz);
   c.addPass(new PP.RenderPass(scene, camera));
   const ao = new N8AOPostPass(scene, camera, sz.x, sz.y); Object.assign(ao.configuration, { aoRadius: .7, distanceFalloff: 1.0, intensity: 3.0, halfRes: false, gammaCorrection: false }); ao.setQualityMode('High'); c.addPass(ao);
-  const fx = [new PP.BloomEffect({ intensity: .45, luminanceThreshold: 1.6, luminanceSmoothing: .3, mipmapBlur: true, radius: .7 }), new PP.ToneMappingEffect({ mode: PP.ToneMappingMode.ACES_FILMIC }), new PP.BrightnessContrastEffect({ brightness: .015, contrast: .09 }), new PP.HueSaturationEffect({ saturation: .1 })];
+  const fx = [new PP.BloomEffect({ intensity: .45, luminanceThreshold: 1.6, luminanceSmoothing: .3, mipmapBlur: true, radius: .7 }), new PP.ToneMappingEffect({ mode: PP.ToneMappingMode.ACES_FILMIC }), new PP.BrightnessContrastEffect({ brightness: .015, contrast: .09 }), new PP.HueSaturationEffect({ saturation: .1 }), new PP.VignetteEffect({ offset: .32, darkness: .38 })];
   if (!ms) fx.push(new PP.SMAAEffect());
   c.addPass(new PP.EffectPass(camera, ...fx));
   // the room itself: 4k soft-edged shadows (a global environment map was tried: it washed the whole room out)
