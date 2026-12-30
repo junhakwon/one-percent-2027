@@ -1436,10 +1436,22 @@ try { if (localStorage.getItem('onepct.hq') === '1') setTimeout(() => setHQ(true
 
 /* ---------- loop ---------- */
 let t = 0, last = performance.now(), scrT = 0, scrF = 0, scrF0 = 0, perfAcc = 0, perfN = 0, perfDone = false;
+// performance overlay, only when the app is opened with ?stats: stats-gl graphs (FPS, CPU and GPU ms per frame) plus what one frame costs.
+// Counters add up over the whole frame (shadow pass and the high-quality passes included), so the numbers are the real per-frame totals.
+let STATS = null, statsEl = null, statsT = 0;
+if (/[?&]stats\b/.test(location.search)) import('https://cdn.jsdelivr.net/npm/stats-gl@4.2.3/dist/main.js').then(({ default: Stats }) => {
+  const s = new Stats({ trackGPU: true, horizontal: true }); s.init(renderer);
+  Object.assign(s.dom.style, { top: 'auto', bottom: '96px', left: '8px', zIndex: 99999, pointerEvents: 'none' }); document.body.appendChild(s.dom);
+  statsEl = Object.assign(document.createElement('div'), { id: 'statsLine' }); Object.assign(statsEl.style, { position: 'fixed', left: '8px', bottom: '150px', zIndex: 99999, font: '600 11px/1.3 ui-monospace, monospace', color: '#fff', background: 'rgba(15,23,42,.75)', padding: '3px 6px', borderRadius: '6px', pointerEvents: 'none' });
+  document.body.appendChild(statsEl); renderer.info.autoReset = false; STATS = s; }).catch(e => console.warn('stats', e));
+function statsTick(now) { const i = renderer.info;
+  if (now - statsT > 500) { statsT = now; statsEl.textContent = `${i.render.calls} draws · ${Math.round(i.render.triangles / 1e3)}k tris · ${i.memory.geometries} geo · ${i.memory.textures} tex · ${i.programs ? i.programs.length : 0} shaders · dpr ${renderer.getPixelRatio().toFixed(2)}${HQ.fx ? ' · HQ' : ''}${lite ? ' · lite' : ''}`; }
+  STATS.update(); i.reset(); }
 const paused = () => document.hidden || document.body.classList.contains('holo') || lost || !document.body.classList.contains('m3d');
 function frame(now) {
   requestAnimationFrame(frame);
   if (paused()) { last = now; return; }
+  if (STATS) statsTick(now);
   const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt;
   if (!perfDone && t > 2 && !HQ.fx) { perfAcc += dt; if (++perfN >= 90) { perfDone = true; if (perfAcc / perfN > .03 && !lite) { lite = true; renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); resize(); } } }
   hqWatch(dt); runAnims(dt);
