@@ -97,13 +97,24 @@ export function makeBall({ scene, home, radius: R, apothem, obstacles, onBounce 
 }
 
 /* ---------- optional high quality: contact shadows between everything (N8AO), a little glow, smooth edges ---------- */
-export async function highQuality({ renderer, scene, camera }) {
+export async function highQuality({ renderer, scene, camera, hemi, sun }) {
   const [PP, { N8AOPostPass }] = await Promise.all([import('postprocessing'), import('n8ao')]);
-  const c = new PP.EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: 0 }), sz = new THREE.Vector2(); renderer.getSize(sz);
-  c.addPass(new PP.RenderPass(scene, camera)); const ao = new N8AOPostPass(scene, camera, sz.x, sz.y); Object.assign(ao.configuration, { aoRadius: .45, distanceFalloff: .6, intensity: 2.6, halfRes: true, gammaCorrection: false }); ao.setQualityMode('Medium'); c.addPass(ao);
-  c.addPass(new PP.EffectPass(camera, new PP.BloomEffect({ intensity: .35, luminanceThreshold: 1, luminanceSmoothing: .2, mipmapBlur: true }), new PP.ToneMappingEffect({ mode: PP.ToneMappingMode.ACES_FILMIC }), new PP.SMAAEffect()));
+  const gl2 = renderer.capabilities.isWebGL2, ms = gl2 ? Math.min(4, renderer.capabilities.maxSamples || 4) : 0;
+  // real MSAA on the composer (crisp edges, like the normal view) instead of the softer SMAA-only path
+  const c = new PP.EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: ms }), sz = new THREE.Vector2(); renderer.getSize(sz);
+  c.addPass(new PP.RenderPass(scene, camera));
+  const ao = new N8AOPostPass(scene, camera, sz.x, sz.y); Object.assign(ao.configuration, { aoRadius: .7, distanceFalloff: 1.0, intensity: 3.0, halfRes: false, gammaCorrection: false }); ao.setQualityMode('High'); c.addPass(ao);
+  const fx = [new PP.BloomEffect({ intensity: .45, luminanceThreshold: 1.6, luminanceSmoothing: .3, mipmapBlur: true, radius: .7 }), new PP.ToneMappingEffect({ mode: PP.ToneMappingMode.ACES_FILMIC }), new PP.BrightnessContrastEffect({ brightness: .015, contrast: .09 }), new PP.HueSaturationEffect({ saturation: .1 })];
+  if (!ms) fx.push(new PP.SMAAEffect());
+  c.addPass(new PP.EffectPass(camera, ...fx));
+  // the room itself: 4k soft-edged shadows (a global environment map was tried: it washed the whole room out)
+  const keep = { env: scene.environment, hemi: hemi ? hemi.intensity : 0, map: sun ? sun.shadow.mapSize.x : 0, rad: sun ? sun.shadow.radius : 0, mats: [] };
+  if (hemi) hemi.intensity = keep.hemi * .92;
+  const shadowRes = n => { if (!sun) return; sun.shadow.mapSize.set(n, n); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } };
+  if (sun) { shadowRes(4096); sun.shadow.radius = 3; }
+  const restore = () => { scene.environment = keep.env; for (const [m, k] of keep.mats) m.envMapIntensity = k; if (hemi) hemi.intensity = keep.hemi; if (sun) { shadowRes(keep.map); sun.shadow.radius = keep.rad; } };
   const tm = renderer.toneMapping;
-  // degrade(k): 1 = cheaper AO, 2 = no AO (bloom, tone mapping and SMAA stay); returns false when nothing is left to drop
-  const degrade = k => { if (k === 1) { ao.setQualityMode('Low'); return true; } if (k === 2) { ao.enabled = false; return true; } return false; };
-  return { render(dt) { renderer.toneMapping = THREE.NoToneMapping; c.render(dt); renderer.toneMapping = tm; }, size: (w, h) => c.setSize(w, h, false), dispose: () => c.dispose(), degrade };
+  // degrade(k): 1 = cheaper AO, 2 = no AO, 3 = 2k shadows; returns false when nothing is left to drop
+  const degrade = k => { if (k === 1) { ao.setQualityMode('Medium'); ao.configuration.halfRes = true; return true; } if (k === 2) { ao.enabled = false; return true; } if (k === 3 && sun) { shadowRes(2048); return true; } return false; };
+  return { render(dt) { renderer.toneMapping = THREE.NoToneMapping; c.render(dt); renderer.toneMapping = tm; }, size: (w, h) => c.setSize(w, h, false), dispose: () => { c.dispose(); restore(); }, degrade };
 }

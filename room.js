@@ -214,7 +214,16 @@ function dressRig(url, G, mats, hide, ud, done) { gltfL.load(url, g => { const m
     for (const par of G[gk] || []) { const m = o.clone(); if (mats[mk]) m.material = mats[mk]; m.castShadow = !lite; m.receiveShadow = true; m.userData = { ...ud }; par.add(m); } }
   for (const o of hide) if (o) o.visible = false; done && done(ms); }, undefined, e => console.warn('model', url, e)); }
 function swapModel(url, parent, olds, done) { gltfL.load(url, g => { const m = g.scene; m.traverse(o => { if (o.isMesh) { o.castShadow = !lite; o.receiveShadow = true; } }); parent.add(m); for (const o of olds) if (o) o.visible = false; done && done(m); }, undefined, e => console.warn('model', url, e)); }
-function mesh(geo, mat, parent, x = 0, y = 0, z = 0, shadow = true) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (shadow) { m.castShadow = true; m.receiveShadow = true; } (parent || scene).add(m); return m; }
+// rounder round things: every cylinder / sphere / torus / capsule that was meant to be round gets enough segments to look smooth
+// (8-sided shapes such as the octagonal floor are deliberate and stay); shared geometries are upgraded once
+const SMOOTH = new Map();
+function smoothGeo(g) { const p = g && g.parameters; if (!p || lite) return g; if (SMOOTH.has(g)) return SMOOTH.get(g); let n = g;
+  if (g.type === 'CylinderGeometry' && p.radialSegments >= 10 && p.radialSegments < 32) n = new THREE.CylinderGeometry(p.radiusTop, p.radiusBottom, p.height, 32, p.heightSegments, p.openEnded, p.thetaStart, p.thetaLength);
+  else if (g.type === 'SphereGeometry' && p.widthSegments >= 8 && p.widthSegments < 32) n = new THREE.SphereGeometry(p.radius, 32, Math.max(20, p.heightSegments), p.phiStart, p.phiLength, p.thetaStart, p.thetaLength);
+  else if (g.type === 'TorusGeometry' && p.tubularSegments >= 12 && p.tubularSegments < 48) n = new THREE.TorusGeometry(p.radius, p.tube, Math.max(12, p.radialSegments), 48, p.arc);
+  else if (g.type === 'CapsuleGeometry' && (p.radialSegments < 24 || p.capSegments < 8)) n = new THREE.CapsuleGeometry(p.radius, p.length, Math.max(8, p.capSegments), Math.max(24, p.radialSegments));
+  if (n !== g) { g.dispose(); } SMOOTH.set(g, n); return n; }
+function mesh(geo, mat, parent, x = 0, y = 0, z = 0, shadow = true) { const m = new THREE.Mesh(smoothGeo(geo), mat); m.position.set(x, y, z); if (shadow) { m.castShadow = true; m.receiveShadow = true; } (parent || scene).add(m); return m; }
 
 /* ---------- floor ---------- */
 const RV = AP / Math.cos(Math.PI / 8);
@@ -1370,7 +1379,7 @@ let lost = false;
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; $('#glfail').hidden = false; });
 canvas.addEventListener('webglcontextrestored', () => location.reload());
 $('#glre').onclick = () => location.reload(); $('#gl2d').onclick = () => A.set2D();
-function resize() { renderer.setPixelRatio(HQ.fx && HQ.dpr1 ? 1 : dprMax()); renderer.setSize(innerWidth, innerHeight, false); if (HQ.fx) HQ.fx.size(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); if (mode === 'over' && wallOpen < 0) cam.tr = overR(); }
+function resize() { renderer.setPixelRatio(HQ.fx && HQ.dpr1 ? 1 : HQ.fx && HQ.dprUp ? Math.min(devicePixelRatio || 1, 2.5) : dprMax()); renderer.setSize(innerWidth, innerHeight, false); if (HQ.fx) HQ.fx.size(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); if (mode === 'over' && wallOpen < 0) cam.tr = overR(); }
 addEventListener('resize', resize);
 
 /* ---------- 💎 high quality (this device only): loaded on demand, switches itself off if the device cannot keep up ---------- */
@@ -1378,16 +1387,16 @@ const HQ = { on: false, fx: null, n: 0, acc: 0 };
 async function setHQ(on, tell) {
   if (on && A.S.set.lite) { if (tell) A.toast('설정에서 \'가벼운 그래픽\'을 끄면 고화질을 쓸 수 있어요'); return; } // the automatic low-end guess never blocks an explicit choice
   HQ.on = on; try { localStorage.setItem('onepct.hq', on ? '1' : '0'); } catch (_) { }
-  if (!on) { if (HQ.fx) HQ.fx.dispose(); HQ.fx = null; if (HQ.dpr1) { HQ.dpr1 = false; resize(); } if (tell) A.toast('💎 고화질을 껐어요'); return; }
+  if (!on) { if (HQ.fx) HQ.fx.dispose(); HQ.fx = null; HQ.dpr1 = false; HQ.dprUp = false; resize(); if (tell) A.toast('💎 고화질을 껐어요'); return; }
   if (tell) A.toast('💎 고화질을 불러오는 중…');
-  try { const fx = await highQuality({ renderer, scene, camera }); if (!HQ.on) { fx.dispose(); return; } HQ.fx = fx; HQ.n = HQ.acc = 0; HQ.lvl = 0; fx.size(innerWidth, innerHeight); if (tell) A.toast('💎 고화질 켜짐'); }
+  try { const fx = await highQuality({ renderer, scene, camera, hemi, sun }); HQ.dprUp = true; resize(); if (!HQ.on) { fx.dispose(); return; } HQ.fx = fx; HQ.n = HQ.acc = 0; HQ.lvl = 0; fx.size(innerWidth, innerHeight); if (tell) A.toast('💎 고화질 켜짐'); }
   catch (e) { console.warn('hq', e); HQ.on = false; if (tell) A.toast('고화질을 불러오지 못했어요'); }
 }
 // when it is slow, step down (cheaper AO, then no AO, then pixel ratio 1) before giving up; only a truly struggling device (< ~12 fps) turns it off
 function hqWatch(dt) { if (!HQ.fx) return; HQ.acc += dt; if (++HQ.n < 120) return; const f = HQ.acc / HQ.n; HQ.n = HQ.acc = 0; if (f < .045 || window.__keepHQ) return;
   HQ.lvl = (HQ.lvl || 0) + 1;
-  if (HQ.lvl <= 2 && HQ.fx.degrade && HQ.fx.degrade(HQ.lvl)) { if (HQ.lvl === 1) A.toast('💎 기기에 맞게 고화질을 조금 낮췄어요'); return; }
-  if (HQ.lvl === 3 && renderer.getPixelRatio() > 1) { HQ.dpr1 = true; resize(); return; }
+  if (HQ.lvl <= 3 && HQ.fx.degrade && HQ.fx.degrade(HQ.lvl)) { if (HQ.lvl === 1) A.toast('💎 기기에 맞게 고화질을 조금 낮췄어요'); return; }
+  if (HQ.lvl === 4 && renderer.getPixelRatio() > 1) { HQ.dpr1 = true; resize(); return; }
   if (f > .085) { setHQ(false); A.toast('기기가 너무 힘들어해서 고화질을 껐어요'); } }
 try { if (localStorage.getItem('onepct.hq') === '1') setTimeout(() => setHQ(true), 4000); } catch (_) { }
 
