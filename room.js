@@ -3112,7 +3112,7 @@ function iArmIK() {
     ikC.copy(ikM).addScaledVector(ikV, .014).addScaledVector(ax, -iIK.h); iIK.axis = ax.clone();
     iIK.target.copy(ikC).addScaledVector(ikA, .042);
   } else I.root.updateMatrixWorld(true);
-  if (ikSolve(iIK.target, iIK.sol) > 4e-4 && (iIK.mode === 'reach' || iIK.mode === 'bite')) { let best = iIK.sol.slice(), bc = ikSolve(iIK.target, best); for (const sd of W_SEEDS) { const q = sd.slice(), c = ikSolve(iIK.target, q); if (c < bc) { bc = c; best = q; } } iIK.sol = best; ikSet(best); }
+  if (ikSolve(iIK.target, iIK.sol) > 4e-4 && (iIK.mode === 'reach' || iIK.mode === 'bite' || iIK.mode === 'drink')) { let best = iIK.sol.slice(), bc = ikSolve(iIK.target, best); for (const sd of W_SEEDS) { const q = sd.slice(), c = ikSolve(iIK.target, q); if (c < bc) { bc = c; best = q; } } iIK.sol = best; ikSet(best); }
   const q = base.map((b, i) => lerp(b, iIK.sol[i], k)); ikSet(q);
   // the held cup follows the hand: beside the palm, tilted toward the lips
   if (heldI && heldI === iIK.item) {
@@ -4125,17 +4125,17 @@ window.__orbitReady = true; document.body.classList.add('orbit-ready');
 const RULES = ["Tell the truth.","Do not do things that you hate.","Act so that you can tell the truth about how you act.","Pursue what is meaningful, not what is expedient.","If you have to choose, be the one who does things, instead of the one who is seen to do things.","Pay attention.","Assume that the person you are listening to might know something you need to know. Listen to them hard enough so that they will share it with you.","Plan and work diligently to maintain the romance in your relationships.","Be careful who you share good news with.","Be careful who you share bad news with.","Make at least one thing better every single place you go.","Imagine who you could be, and then aim single-mindedly at that.","Do not allow yourself to become arrogant or resentful.","Try to make one room in your house as beautiful as possible.","Compare yourself to who you were yesterday, not to who someone else is today.","Work as hard as you possibly can on at least one thing and see what happens.","If old memories still make you cry, write them down carefully and completely.","Maintain your connections with people.","Do not carelessly denigrate social institutions or artistic achievement.","Treat yourself as if you were someone that you are responsible for helping.","Ask someone to do you a small favour, so that he or she can ask you to do one in the future.","Make friends with people who want the best for you.","Do not try to rescue someone who does not want to be rescued, and be very careful about rescuing someone who does.","Nothing well done is insignificant.","Set your house in perfect order before you criticize the world.","Dress like the person you want to be.","Be precise in your speech.","Stand up straight with your shoulders back.","Don't avoid something frightening if it stands in your way -- and don't do unnecessarily dangerous things.","Do not let your children do anything that makes you dislike them.","Do not transform your wife into a maid.","Do not hide unwanted things in the fog.","Notice that opportunity lurks where responsibility has been abdicated.","Read something written by someone great.","Pet a cat when you encounter one on the street.","Do not bother children when they are skateboarding.","Don't let bullies get away with it.","Write a letter to the government if you see something that needs fixing -- and propose a solution.","Remember that what you do not yet know is more important than what you already know.","Be grateful in spite of your suffering."];
 const STAND_AT = [0, 4.3];
 const bookStand = new THREE.Group(); scene.add(bookStand); bookStand.position.set(STAND_AT[0], 0, STAND_AT[1]);
-const bookCover = (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 660; const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = MAXANI;
-  const paint = () => { const x = c.getContext('2d'), w = c.width, h = c.height;
+function paintCover(c) { const x = c.getContext('2d'), w = c.width, h = c.height, dy = (h - 660) / 2; /* any height: the frame fills it, the title stays centred */
     const gr = x.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#1c2a4a'); gr.addColorStop(1, '#0d1526'); x.fillStyle = gr; x.fillRect(0, 0, w, h);
     x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(0, 0, 34, h); // spine shadow
     x.strokeStyle = '#d4a94a'; x.lineWidth = 6; x.strokeRect(58, 34, w - 92, h - 68); x.lineWidth = 2; x.strokeRect(70, 46, w - 116, h - 92);
     x.fillStyle = '#e9c46a'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; const cx = (w + 34) / 2, F = '"Anton","Impact","Arial Narrow",sans-serif';
-    x.font = `400 210px ${F}`; x.fillText('40', cx, 300, w - 150);
-    x.font = `400 92px ${F}`; x.fillText('RULES', cx, 420, w - 150);
-    x.font = `400 66px ${F}`; x.fillText('FOR LIFE', cx, 500, w - 150);
-    x.fillStyle = 'rgba(233,196,106,.7)'; x.fillRect(cx - 60, 540, 120, 4);
-    tx.needsUpdate = true; };
+    x.font = `400 210px ${F}`; x.fillText('40', cx, 300 + dy, w - 150);
+    x.font = `400 92px ${F}`; x.fillText('RULES', cx, 420 + dy, w - 150);
+    x.font = `400 66px ${F}`; x.fillText('FOR LIFE', cx, 500 + dy, w - 150);
+    x.fillStyle = 'rgba(233,196,106,.7)'; x.fillRect(cx - 60, 540 + dy, 120, 4); }
+const bookCover = (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 660; const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = MAXANI;
+  const paint = () => { paintCover(c); tx.needsUpdate = true; };
   paint(); try { document.fonts.load('400 100px "Anton"').then(paint).catch(() => { }); } catch (e) { } return tx; })();
 { // a small bookcase, open side toward the viewer; the "40 Rules for Life" book stands face-out on the top shelf
   const wd = M(0x6b4423, { roughness: .55 }), wd2 = M(0x4a2e16, { roughness: .7 }), SW = .9, SH = 1.15, SD = .3, T = .03;
@@ -4164,23 +4164,67 @@ const bookCover = (() => { const c = document.createElement('canvas'); c.width =
     mesh(new THREE.BoxGeometry(.2 - i * .02, .035, .16), [c, c, c, c, pageM, c], bookStand, x, .8 + .0125 + .0175 + i * .036, .02).rotation.y = (i % 2 ? .08 : -.06); }
 }
 dressFurniture({ gltf: gltfL, renderer, scene, bedG: dog.bedG, bedOld: dog.bedOld, stand: bookStand, keep: bookStand.userData.book, isLite: () => lite, done: () => { BP.case = null; } });
-const RULES_CSS = document.createElement('style'); RULES_CSS.textContent = `.rules{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(2,6,23,.6);backdrop-filter:blur(3px)}
-.rules .rbk{position:relative;width:min(94vw,560px);max-height:min(86vh,820px);display:flex;flex-direction:column;background:#fbf6ea;color:#1f2937;border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,.5);overflow:hidden}
-.rules header{padding:20px 22px 14px;background:linear-gradient(135deg,#1c2a4a,#0d1526);color:#e9c46a}
+const RULES_CSS = document.createElement('style'); RULES_CSS.textContent = `.rules{position:fixed;inset:0;z-index:60;background:rgba(2,6,23,0);transition:background .5s,backdrop-filter .5s}
+.rules.on{background:rgba(2,6,23,.62);backdrop-filter:blur(3px)}
+.rules .bk3{position:fixed;perspective:1800px;transform-style:preserve-3d}
+.rules .pg{position:absolute;inset:0;display:flex;flex-direction:column;background:#fbf6ea;color:#1f2937;border-radius:3px 14px 14px 3px;box-shadow:0 24px 60px rgba(0,0,0,.5);overflow:hidden}
+.rules .pg::before{content:"";position:absolute;left:0;top:0;bottom:0;width:22px;background:linear-gradient(90deg,rgba(0,0,0,.22),rgba(0,0,0,0));pointer-events:none;z-index:2}
+.rules .pg>*{opacity:0}
+.rules .cv{position:absolute;inset:0;transform-origin:left center;transform-style:preserve-3d;z-index:3;pointer-events:none}
+.rules .cv i{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:3px 12px 12px 3px}
+.rules .cv .cf{background:#16223d center/100% 100% no-repeat;box-shadow:inset 6px 0 10px rgba(0,0,0,.45),0 18px 40px rgba(0,0,0,.45)}
+.rules .cv .cb{transform:rotateY(180deg);background:linear-gradient(90deg,#d9c9a3,#efe4c8);box-shadow:inset -6px 0 12px rgba(0,0,0,.25)}
+.rules header{padding:20px 22px 14px 30px;background:linear-gradient(135deg,#1c2a4a,#0d1526);color:#e9c46a}
 .rules header small{display:block;font:700 12px/1.3 system-ui,sans-serif;letter-spacing:.08em;color:#cbd5e1;text-transform:uppercase}
 .rules h3{margin:4px 0 0;font:400 34px/1 "Anton","Impact",sans-serif;letter-spacing:.02em}
-.rules ol{margin:0;padding:14px 22px 22px 52px;overflow:auto;font:16px/1.5 Georgia,"Times New Roman",serif;overscroll-behavior:contain}
+.rules ol{margin:0;padding:14px 22px 22px 58px;overflow:auto;font:16px/1.5 Georgia,"Times New Roman",serif;overscroll-behavior:contain;flex:1}
 .rules li{padding:7px 0;border-bottom:1px solid #ece3cf}.rules li::marker{color:#b8860b;font-weight:700}
-.rules .rx{position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:18px;cursor:pointer}`; document.head.appendChild(RULES_CSS);
+.rules .rx{position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:18px;cursor:pointer;z-index:4}`; document.head.appendChild(RULES_CSS);
+// the book's on-screen rectangle (from its 3D box), so the open-book animation starts right where it stands on the shelf
+function bookRect() {
+  const bk = bookStand.userData.book, c = renderer.domElement.getBoundingClientRect(); if (!bk || !bk.visible) return null;
+  const bx = new THREE.Box3().setFromObject(bk), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (let i = 0; i < 8; i++) { v.set(i & 1 ? bx.max.x : bx.min.x, i & 2 ? bx.max.y : bx.min.y, i & 4 ? bx.max.z : bx.min.z).project(camera); if (v.z > 1) return null;
+    const px = c.left + (v.x + 1) / 2 * c.width, py = c.top + (1 - v.y) / 2 * c.height; x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); }
+  const w = x1 - x0, h = y1 - y0; if (w < 4 || x1 < 0 || y1 < 0 || x0 > innerWidth || y0 > innerHeight) return null;
+  return { left: x0 + w * .08, top: y0 + h * .04, width: w * .84, height: h * .92 }; // the front face, without the tilt's depth
+}
+let rulesOpen = null;
 function openRules() {
-  if (document.querySelector('.rules')) return;
+  if (rulesOpen) return;
   const ov = document.createElement('div'); ov.className = 'rules'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', '40 Rules for Life');
-  ov.innerHTML = '<div class="rbk"><header><small>JP\'s Answer</small><h3>40 Rules for Life</h3></header><button class="rx" aria-label="닫기">✕</button><ol>' + RULES.map(r => '<li>' + A.esc(r) + '</li>').join('') + '</ol></div>';
-  document.body.appendChild(ov); sfx.pop(); A.haptic && A.haptic(12);
-  const close = () => { removeEventListener('keydown', onKey, true); ov.remove(); };
+  ov.innerHTML = '<div class="bk3"><div class="pg"><header><small>JP\'s Answer</small><h3>40 Rules for Life</h3></header><ol>' + RULES.map(r => '<li>' + A.esc(r) + '</li>').join('') + '</ol><button class="rx" aria-label="닫기">✕</button></div><div class="cv"><i class="cf"></i><i class="cb"></i></div></div>';
+  let url = ''; try { const cc = document.createElement('canvas'); cc.width = 512; cc.height = Math.max(660, Math.round(512 * Math.min(innerHeight * .92, 880) / Math.min(innerWidth * .96, 640))); paintCover(cc); url = cc.toDataURL('image/png'); } catch (e) { }
+  if (url) ov.querySelector('.cf').style.backgroundImage = 'url(' + url + ')';
+  const bk3 = ov.querySelector('.bk3'), cv = ov.querySelector('.cv'), kids = [...ov.querySelectorAll('.pg>*')];
+  const W = Math.min(innerWidth * .96, 640), H = Math.min(innerHeight * .92, 880), r1 = { left: (innerWidth - W) / 2, top: (innerHeight - H) / 2, width: W, height: H };
+  const r0 = bookRect() || { left: innerWidth / 2 - 40, top: innerHeight / 2 - 52, width: 80, height: 104 };
+  const px = r => ({ left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  Object.assign(bk3.style, px(r1)); document.body.appendChild(ov); sfx.pop(); A.haptic && A.haptic(12);
+  const book = bookStand.userData.book, fast = REDUCE, anims = [];
+  const run = (el, k, o) => { const a = el.animate(k, Object.assign({ fill: 'forwards' }, o)); anims.push(a); return a; };
+  rulesOpen = ov; requestAnimationFrame(() => ov.classList.add('on'));
+  if (book) book.visible = false; // it has left the shelf
+  // 1) it flies off the shelf and grows to fill the screen, cover still shut; 2) the cover swings open on its spine, pages appear
+  const T1 = fast ? 0 : 560, T2 = fast ? 0 : 900;
+  run(bk3, [Object.assign(px(r0), { transform: 'rotateX(-8deg)' }), Object.assign(px(r1), { transform: 'rotateX(0deg)' })], { duration: T1, easing: 'cubic-bezier(.3,.7,.2,1)' });
+  run(cv, [{ transform: 'rotateY(0deg)', opacity: 1 }, { transform: 'rotateY(-96deg)', opacity: 1, offset: .55 }, { transform: 'rotateY(-178deg)', opacity: 0 }], { duration: T2, delay: T1 * .85, easing: 'cubic-bezier(.45,.05,.3,1)' });
+  kids.forEach((k, i) => run(k, [{ opacity: 0 }, { opacity: 1 }], { duration: fast ? 0 : 380, delay: T1 * .85 + T2 * .45 + i * 60 }));
+  if (!fast) setTimeout(() => { if (alarmOn()) noise(.35, 1800, 600, .05); }, T1 * .85 + 60); // the cover's swish
+  let closing = false;
+  const close = async () => {
+    if (closing) return; closing = true; removeEventListener('keydown', onKey, true); ov.classList.remove('on');
+    anims.forEach(a => a.cancel());
+    const T3 = fast ? 0 : 380, T4 = fast ? 0 : 460, r2 = bookRect() || r0, list = [];
+    kids.forEach(k => list.push(k.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T3 * .5, fill: 'forwards' })));
+    list.push(cv.animate([{ transform: 'rotateY(-178deg)', opacity: 0 }, { transform: 'rotateY(-90deg)', opacity: 1, offset: .4 }, { transform: 'rotateY(0deg)', opacity: 1 }], { duration: T3, fill: 'forwards', easing: 'ease-in' }));
+    await Promise.all(list.map(a => a.finished.catch(() => { })));
+    await bk3.animate([px(r1), px(r2)], { duration: T4, fill: 'forwards', easing: 'cubic-bezier(.5,0,.75,.3)' }).finished.catch(() => { });
+    if (book) book.visible = true; ov.remove(); rulesOpen = null;
+  };
   const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }; addEventListener('keydown', onKey, true);
   ov.querySelector('.rx').onclick = close; ov.addEventListener('pointerdown', e => { if (e.target === ov) close(); });
-  setTimeout(() => ov.querySelector('.rx').focus(), 30);
+  setTimeout(() => ov.querySelector('.rx').focus({ preventScroll: true }), T1 + T2);
 }
 /* ---------- 💡 office lights: switch them off and the worker digs a desk lamp out of his drawer (left of the cat photo, shining on the books + keyboard);
    the intern borrows a smaller one, puts it right of her cactus, runs the plug to the socket on the pipe station (bottom-right of its right side) and only then switches it on ---------- */
@@ -4360,4 +4404,4 @@ function lampTick(dt) {
   if (LT.cordHand) { if (plug.position.distanceToSquared(cordAt) > .0004) { cordAt.copy(plug.position); setCord('hand'); } } else cordAt.x = 1e9;
 }
 window.ROOM = { bakeSrc: () => ({ scene, R: RV + .25, objs: [desk, station, coolerG, vendG, coffeeG, tableG, sodaG, intG, plant, crate.g, ...walls.map(w => w.grp), ...pillars] }), // tools/bake: what the floor lightmap is baked from
-  playBall, ball: () => ball, setHQ, get hq() { return !!HQ.fx; }, get mwDoor() { return mwDoor; }, openRules, editWord, showKeys, lights: () => ({ off: LT.off, k: LTS.k, w: LW.on, i: LI.on, wRun: LT.wRun, iRun: LT.iRun, cord: !!lcord }), lightsToggle, follow: w => w ? lockOn(w) : unFollow(), following: () => follow, iAct: () => intern.act, dog: () => dog, dogDo: async k => { const f = ({ beg: dogBeg, vend: dogVend, crate: dogCrate, roam: dogRoam, zoom: dogZoom, bark: dogBark, drink: dogDrink })[k]; if (!f) return; const h0 = dog.hold; dog.hold = true; try { await f(); } finally { dog.hold = h0; } }, obst: () => (refreshObst(), OBST), one: () => ONE, tomato() { const d = A.today(); A.S.pomo = A.S.pomo || {}; A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save(); crateRun(); return crate.shown; }, get crate() { return [crate.shown, pomoTotal(), crate.busy, intern.errand]; }, arrive: () => internArrive(), get vms() { return VMS; }, get bite() { return BITE; }, get sip() { SIP.ph = ((performance.now() / 1000) % 1); return SIP; }, ierr: k => internErrand(k), get wik() { return wIK; }, get tbag() { return TB && [TB.d, TB.n, TB.cap, tbag.g.visible, TB.placed]; }, errand, get word() { return word.text; }, holo(k) { holos.forEach((h, i) => (k == null || i === k) && h && h.perform()); }, get ikdbg() { const m = new THREE.Vector3(), h = new THREE.Vector3(), top = new THREE.Vector3(0, iIK.h, 0); I.mouth.getWorldPosition(m); I.R.hand.getWorldPosition(h); if (iIK.item) iIK.item.localToWorld(top); return { k: +iIK.k.toFixed(2), mode: iIK.mode, rimToMouth: +top.distanceTo(m).toFixed(3), handToTarget: +h.distanceTo(iIK.target).toFixed(3), sol: iIK.sol.map(v => +v.toFixed(2)), mouth: m.toArray().map(v => +v.toFixed(2)), hand: h.toArray().map(v => +v.toFixed(2)) }; }, idrink(table) { if (table) { iCup.visible = true; iCup.position.set(INT_SEAT[0] + .17, .745 + .0375, .52); iCup.rotation.set(0, 0, 0); return iDrink(iCup, .0375, true); } heldI = can2; can2.visible = true; intern.pose = 'can'; return iDrink(can2, .06, false); }, get iobj() { return intern; }, get dq() { return { q: queue.length, busy, tubeBusy, wDel, iDel, pumping, away, calling, pomoScene, introOn, panicOn, inBag: night.inBag, iw: intern.where, ihere: intern.here, W: W.state }; }, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), set pomoLeft(ms) { pomoEnd = Date.now() + ms; pomoHalf = true; }, snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
+  playBall, ball: () => ball, setHQ, get hq() { return !!HQ.fx; }, get mwDoor() { return mwDoor; }, openRules, editWord, showKeys, lights: () => ({ off: LT.off, k: LTS.k, w: LW.on, i: LI.on, wRun: LT.wRun, iRun: LT.iRun, cord: !!lcord }), lightsToggle, follow: w => w ? lockOn(w) : unFollow(), following: () => follow, iAct: () => intern.act, dog: () => dog, dogDo: async k => { const f = ({ beg: dogBeg, vend: dogVend, crate: dogCrate, roam: dogRoam, zoom: dogZoom, bark: dogBark, drink: dogDrink })[k]; if (!f) return; const h0 = dog.hold; dog.hold = true; try { await f(); } finally { dog.hold = h0; } }, obst: () => (refreshObst(), OBST), one: () => ONE, tomato() { const d = A.today(); A.S.pomo = A.S.pomo || {}; A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save(); crateRun(); return crate.shown; }, get crate() { return [crate.shown, pomoTotal(), crate.busy, intern.errand]; }, arrive: () => internArrive(), get vms() { return VMS; }, get bite() { return BITE; }, get sip() { SIP.ph = ((performance.now() / 1000) % 1); return SIP; }, ierr: k => internErrand(k), get wik() { return wIK; }, get tbag() { return TB && [TB.d, TB.n, TB.cap, tbag.g.visible, TB.placed]; }, errand, get word() { return word.text; }, holo(k) { holos.forEach((h, i) => (k == null || i === k) && h && h.perform()); }, get ikdbg() { const m = new THREE.Vector3(), h = new THREE.Vector3(), top = new THREE.Vector3(0, iIK.h, 0); I.mouth.getWorldPosition(m); I.R.hand.getWorldPosition(h); if (iIK.item) iIK.item.localToWorld(top); return { k: +iIK.k.toFixed(2), mode: iIK.mode, rimToMouth: +top.distanceTo(m).toFixed(3), handToTarget: +h.distanceTo(iIK.target).toFixed(3), sol: iIK.sol.map(v => +v.toFixed(2)), mouth: m.toArray().map(v => +v.toFixed(2)), hand: h.toArray().map(v => +v.toFixed(2)) }; }, idrink(table) { if (table) { iCup.visible = true; iCup.position.set(INT_SEAT[0] + .17, .745 + .0375, .52); iCup.rotation.set(0, 0, 0); return iDrink(iCup, .0375, true); } heldI = can2; can2.visible = true; intern.pose = 'can'; return iDrink(can2, .06, false); }, get iobj() { return intern; }, get can2() { return can2; }, get dq() { return { q: queue.length, busy, tubeBusy, wDel, iDel, pumping, away, calling, pomoScene, introOn, panicOn, inBag: night.inBag, iw: intern.where, ihere: intern.here, W: W.state }; }, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), set pomoLeft(ms) { pomoEnd = Date.now() + ms; pomoHalf = true; }, snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
