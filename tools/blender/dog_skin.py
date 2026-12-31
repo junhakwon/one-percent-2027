@@ -36,7 +36,7 @@ seg('neck', (0, .13, .4), (0, .235, .475), .086, .07, HIP); ell('neck', (0, .1, 
 def hd_(c, r): ell('head', tuple(v * HS for v in c), tuple(v * HS for v in r), HEAD)
 for c, r in [((0, .025, -.01), (.092, .085, .098)), ((0, .055, -.05), (.06, .04, .055)), ((0, .04, .045), (.05, .034, .05)), ((0, -.012, .1), (.044, .04, .075)), ((0, -.03, .12), (.045, .034, .07)), ((0, -.018, .17), (.036, .03, .035))]: hd_(c, r)
 for s in (-1, 1):
-    hd_((s * .03, .07, .045), (.024, .013, .022))  # soft brows well above the eyes (lower ones hid the top half of the eye)
+    hd_((s * .046, .066, .032), (.02, .01, .018))  # soft brows well above the eyes (lower ones hid the top half of the eye)
     hd_((s * .05, -.03, .02), (.045, .045, .05)); hd_((s * .022, -.04, .13), (.026, .024, .055))
 # legs
 for side, x in (('L', -.085), ('R', .085)):
@@ -95,7 +95,7 @@ def paint(P):
     c = np.where(hd[:, None] > .5, mix(mix(np.tile(FUR, (len(P), 1)), LIGHT, ss(.07, .16, h[:, 2]) * .35), DARK, ss(.05, .1, h[:, 1]) * .25), c)
     L = np.where(hd > .5, .014 - .0075 * ss(-.03, .05, h[:, 2]), L)   # short fur on the face (enough to read as fur, not clay), fluffier behind it
     L = L * (1 - .75 * np.exp(-((np.linalg.norm(P - (np.array(NECK) + np.array([0, .076, .065])), axis=1) - .1) / .02) ** 2) * (np.abs((P - np.array(NECK)) @ np.array([0, .763, .646]) - .1) < .022))   # flattened under the collar
-    eye = np.sqrt(((np.abs(h[:, 0]) - EX) / 1.12) ** 2 + ((h[:, 1] - EY) / .8) ** 2) ; c = mix(c, LIP, ss(ER + .006, ER + .001, eye) * (h[:, 2] > .03) * .85); L = np.where((eye < ER + .003) & (h[:, 2] > .03), .0015, np.where((eye < ER + .045) & (h[:, 2] > .02), np.minimum(L, .0015 + .2 * np.maximum(eye - ER - .004, 0)), L))   # bare rim + short fur around the big eyes
+    eye = np.sqrt(((np.abs(h[:, 0]) - EX) / 1.12) ** 2 + ((h[:, 1] - EY) / .8) ** 2) ; c = mix(c, LIP, ss(ER + .0035, ER, eye) * (h[:, 2] > .03) * .7); L = np.where((eye < ER + .003) & (h[:, 2] > .03), .0015, np.where((eye < ER + .045) & (h[:, 2] > .02), np.minimum(L, .0015 + .2 * np.maximum(eye - ER - .004, 0)), L)); L = np.where((h[:, 1] > EY) & (eye < ER + .035) & (h[:, 2] > .02), np.minimum(L, .0025 + .12 * np.maximum(eye - ER - .01, 0)), L)  # short brow fur: from above the eyes stay open, no frowning overhang   # bare rim + short fur around the big eyes
     c = mix(c, LIP, ss(.007, .002, np.abs(h[:, 1] + .05)) * ss(.01, .03, h[:, 2]) * ss(.012, .02, np.abs(h[:, 0])) * (hd > .5) * .85)   # dark lip line along the mouth
     return c, L
 def finish(o, col, L, weights, rot=None):
