@@ -58,13 +58,12 @@ export function dressDog(o) {
     const glint = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, transparent: true, opacity: .85 });
     const rimM = new THREE.MeshStandardMaterial({ color: 0x140c07, roughness: .55 }), lidM = new THREE.MeshStandardMaterial({ color: 0x1c130c, roughness: .6 });
     const eyeGeo = (() => { const g = new THREE.SphereGeometry(EYE_R, 48, 32), P = g.attributes.position, c = new Float32Array(P.count * 3), col = new THREE.Color(), pupil = new THREE.Color(0x0a0604), iris = new THREE.Color(0x6b3b17), irisO = new THREE.Color(0x3a1f0c), rim = new THREE.Color(0x120a06);
-      for (let i = 0; i < P.count; i++) { const k = P.getZ(i) / EYE_R; if (k > .94) col.copy(pupil); else if (k > .9) col.copy(pupil).lerp(iris, (.94 - k) / .04); else if (k > .7) col.copy(iris).lerp(irisO, (.9 - k) / .2); else col.copy(rim); col.toArray(c, i * 3); }
+      for (let i = 0; i < P.count; i++) { const k = P.getZ(i) / EYE_R; if (k > .93) col.copy(pupil); else if (k > .88) col.copy(pupil).lerp(iris, (.93 - k) / .05); else if (k > .62) col.copy(iris).lerp(irisO, (.88 - k) / .26); else col.copy(rim); col.toArray(c, i * 3); }
       g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g.scale(1, .78, 1); })();
-    const lidGeo = new THREE.SphereGeometry(EYE_R * 1.07, 32, 10, 0, Math.PI * 2, 0, Math.PI * .24).scale(1, .78, 1), rimGeo = new THREE.TorusGeometry(EYE_R * .86, EYE_R * .085, 6, 36).scale(1, .78, 1);
-    eyes.forEach((e, i) => { const s = i ? 1 : -1; e.geometry = eyeGeo; e.material = shiny(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .22, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -60 }), .1, renderer); /* wins over the fur right at the socket edge */ e.position.set(s * EYE_X, EYE_Y, EYE_Z + EYE_R * .1); e.rotation.set(-.12, s * .26, 0, 'YXZ'); /* looks a little up: the camera is nearly always above the dog */
-      const lid = new THREE.Mesh(lidGeo, lidM); lid.rotation.x = -.05; e.add(lid);
-      const rim = new THREE.Mesh(rimGeo, rimM); rim.position.z = EYE_R * .52; e.add(rim);
-      const g1 = new THREE.Mesh(new THREE.SphereGeometry(EYE_R * .15, 10, 8), glint); g1.position.set(EYE_R * .24, EYE_R * .16, EYE_R * .96); e.add(g1); });
+    const lidGeo = new THREE.SphereGeometry(EYE_R * 1.07, 32, 10, 0, Math.PI * 2, 0, Math.PI * .24).scale(1, .78, 1), rimGeo = new THREE.TorusGeometry(EYE_R * .72, EYE_R * .12, 6, 36);
+    eyes.forEach((e, i) => { const s = i ? 1 : -1; e.geometry = eyeGeo; e.material = shiny(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .22, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -60 }), .1, renderer); /* wins over the fur right at the socket edge */ e.position.set(s * EYE_X, EYE_Y, EYE_Z - EYE_R * .32); e.rotation.set(-.1, s * .26, s * -.12, 'YXZ'); e.scale.set(1.12, .8, .72); /* set INTO the socket: only a shallow almond cap shows, not a ball */ /* looks a little up: the camera is nearly always above the dog */
+            const rim = new THREE.Mesh(rimGeo, rimM); rim.position.z = EYE_R * .7; e.add(rim);
+      const g1 = new THREE.Mesh(new THREE.SphereGeometry(EYE_R * .15, 10, 8), glint); g1.position.set(EYE_R * .22, EYE_R * .2, EYE_R * .95); g1.scale.set(.7, .9, .5); e.add(g1); });
     D.fur = fur; D.skin = skin; const p = new THREE.Vector3();
     D.furTick = cam => { const l = isLite(); fur.visible = !l; skinMat.color.setScalar(l ? 1 : U.root.value); if (l) return;
       const d = cam.position.distanceTo(D.root.getWorldPosition(p)), n = d < 2.6 ? 20 : d < 4.5 ? 14 : d < 7.5 ? 8 : 4; ig.instanceCount = n; U.n.value = n; };

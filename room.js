@@ -3609,7 +3609,7 @@ function dogTick(dt, t) {
   const pant = !D.sleep && (run || D.pose === 'beg' || D.wag > 1.2);
   if (D.pose === 'drink') { D.tongue.visible = true; D.jaw.rotation.x = .18 + Math.max(0, Math.sin(t * 14)) * .15; } else
   D.jaw.rotation.x = D.bark > 0 ? .55 : pant ? .22 + Math.sin(t * 9) * .08 : 0; D.tongue.visible = pant || D.bark > 0 || D.pose === 'drink';
-  D.eyes.forEach(e => e.scale.y = D.sleep ? .15 : (Math.sin(t * .7 + 1) > .996 ? .15 : 1));
+  D.eyes.forEach(e => e.scale.y = D.sleep ? .12 : (Math.sin(t * .7 + 1) > .996 ? .12 : .8));
   // tail
   const wagA = D.sleep ? 0 : Math.min(1, D.wag) * (D.pose === 'beg' ? .55 : .7), wagF = 7 + D.wag * 4;
   D.tail.forEach((g, i) => { g.rotation.y = Math.sin(t * wagF - i * .6) * wagA * (i ? .6 : 1) + C.tailY * (i ? .55 : 1); g.rotation.x = i ? .22 : C.tailUp; });
