@@ -51,11 +51,18 @@ export function dressDog(o) {
     skin.castShadow = !isLite(); skin.receiveShadow = fur.receiveShadow = true;
     joints.forEach((j, i) => { j.position.copy(was[i][0]); j.quaternion.copy(was[i][1]); j.scale.copy(was[i][2]); });
     for (const h of hide) h.visible = false;
-    const glint = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
-    eyes.forEach((e, i) => { const s = i ? 1 : -1; e.geometry = new THREE.SphereGeometry(EYE_R, 24, 18).scale(1, .72, 1); /* almond */ e.material = shiny(new THREE.MeshStandardMaterial({ color: 0x2b1408, roughness: .3 }), .12, renderer); e.position.set(s * EYE_X, EYE_Y, EYE_Z - EYE_R * .45); e.rotation.y = s * .38; /* warm dark brown, set into the face */
-      // two catchlights: what makes a puppy look alive and sweet instead of sleepy
-      const g1 = new THREE.Mesh(new THREE.SphereGeometry(EYE_R * .2, 10, 8), glint); g1.position.set(EYE_R * .28, EYE_R * .32, EYE_R * .9); e.add(g1);
-      const g2 = new THREE.Mesh(new THREE.SphereGeometry(EYE_R * .09, 8, 6), glint); g2.position.set(-EYE_R * .25, -EYE_R * .3, EYE_R * .95); e.add(g2); });
+    // a real retriever eye: dark pupil in a warm brown iris (vertex colours by angle from the front), a black pigmented rim, and an
+    // upper lid over the top of the eye — the lid is what turns a staring bead into a gentle look. One soft catchlight.
+    const glint = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, transparent: true, opacity: .85 });
+    const rimM = new THREE.MeshStandardMaterial({ color: 0x140c07, roughness: .55 }), lidM = new THREE.MeshStandardMaterial({ color: 0x1c130c, roughness: .6 });
+    const eyeGeo = (() => { const g = new THREE.SphereGeometry(EYE_R, 48, 32), P = g.attributes.position, c = new Float32Array(P.count * 3), col = new THREE.Color(), pupil = new THREE.Color(0x0a0604), iris = new THREE.Color(0x6b3b17), irisO = new THREE.Color(0x3a1f0c), rim = new THREE.Color(0x120a06);
+      for (let i = 0; i < P.count; i++) { const k = P.getZ(i) / EYE_R; if (k > .94) col.copy(pupil); else if (k > .9) col.copy(pupil).lerp(iris, (.94 - k) / .04); else if (k > .7) col.copy(iris).lerp(irisO, (.9 - k) / .2); else col.copy(rim); col.toArray(c, i * 3); }
+      g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g.scale(1, .78, 1); })();
+    const lidGeo = new THREE.SphereGeometry(EYE_R * 1.07, 32, 10, 0, Math.PI * 2, 0, Math.PI * .3).scale(1, .78, 1), rimGeo = new THREE.TorusGeometry(EYE_R * .86, EYE_R * .085, 6, 36).scale(1, .78, 1);
+    eyes.forEach((e, i) => { const s = i ? 1 : -1; e.geometry = eyeGeo; e.material = shiny(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .22 }), .1, renderer); e.position.set(s * EYE_X, EYE_Y, EYE_Z - EYE_R * .15); e.rotation.set(-.22, s * .26, 0, 'YXZ'); /* looks a little up: the camera is nearly always above the dog */
+      const lid = new THREE.Mesh(lidGeo, lidM); lid.rotation.x = -.05; e.add(lid);
+      const rim = new THREE.Mesh(rimGeo, rimM); rim.position.z = EYE_R * .52; e.add(rim);
+      const g1 = new THREE.Mesh(new THREE.SphereGeometry(EYE_R * .15, 10, 8), glint); g1.position.set(EYE_R * .24, EYE_R * .16, EYE_R * .96); e.add(g1); });
     D.fur = fur; D.skin = skin; const p = new THREE.Vector3();
     D.furTick = cam => { const l = isLite(); fur.visible = !l; skinMat.color.setScalar(l ? 1 : U.root.value); if (l) return;
       const d = cam.position.distanceTo(D.root.getWorldPosition(p)), n = d < 2.6 ? 20 : d < 4.5 ? 14 : d < 7.5 ? 8 : 4; ig.instanceCount = n; U.n.value = n; };
