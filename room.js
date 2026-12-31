@@ -2972,7 +2972,7 @@ const intG = new THREE.Group(); scene.add(intG); intG.position.set(INT_DESK[0], 
   BP.lapB = mesh(new THREE.BoxGeometry(.36, .012, .25), M(0x9ca3af, { metalness: .6, roughness: .3 }), intG, 0, .752, .06);
   const lid = new THREE.Group(); intG.add(lid); lid.position.set(0, .755, -.065); lid.rotation.x = -.25;
   BP.lid = lid; BP.lapL = mesh(new THREE.BoxGeometry(.36, .24, .01), M(0x9ca3af, { metalness: .6, roughness: .3 }), lid, 0, .12, -.006);
-  intern.scrTex = canvasTex(256, 168, () => { }); intern.scrCtx = intern.scrTex.image.getContext('2d');
+  intern.scrTex = canvasTex(384, 252, () => { }); intern.scrCtx = intern.scrTex.image.getContext('2d'); intern.scrCtx.setTransform(1.5, 0, 0, 1.5, 0, 0);
   mesh(new THREE.PlaneGeometry(.33, .215), new THREE.MeshBasicMaterial({ map: intern.scrTex, toneMapped: false }), lid, 0, .12, .001, false);
   mesh(new THREE.BoxGeometry(.14, .2, .05), M(0xf97316, { roughness: .5 }), intG, .45, .845, .05).rotation.z = .2;
   BP.can = mesh(new THREE.CylinderGeometry(.03, .03, .13, 14), M(0x22c55e, { metalness: .5, roughness: .3 }), intG, -.42, .81, .12);
@@ -3017,17 +3017,108 @@ const zzz = Array.from({ length: 3 }, () => { const s = mesh(new THREE.PlaneGeom
 const plane = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, .12, -.07, 0, -.06, 0, .02, -.06, 0, 0, .12, .07, 0, -.06, 0, .02, -.06]), 3)), new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide, roughness: .9 }));
 plane.geometry.computeVertexNormals(); scene.add(plane); plane.visible = false;
 const paperSheet = mesh(new THREE.PlaneGeometry(.21, .297), new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide, roughness: .9 }), scene, 0, 0, 0, false); paperSheet.visible = false;
-function drawLaptop(kind) { const x = intern.scrCtx, w = 256, h = 168;
-  if (kind === 'video') { x.fillStyle = '#111'; x.fillRect(0, 0, w, h); x.fillStyle = '#fbbf24'; x.beginPath(); x.arc(128, 70, 34, 0, TAU); x.fill(); x.fillStyle = '#111'; x.beginPath(); x.arc(116, 62, 5, 0, TAU); x.arc(140, 62, 5, 0, TAU); x.fill();
-    x.fillStyle = '#f59e0b'; x.beginPath(); x.moveTo(98, 50); x.lineTo(104, 22); x.lineTo(118, 40); x.fill(); x.beginPath(); x.moveTo(158, 50); x.lineTo(152, 22); x.lineTo(138, 40); x.fill();
-    x.fillStyle = '#ef4444'; x.fillRect(10, 140, 150, 5); x.fillStyle = '#555'; x.fillRect(160, 140, 86, 5); x.fillStyle = '#fff'; x.font = `700 14px ${FONT}`; x.fillText('고양이 레전드 모음 10시간 ▶', 10, 128); }
-  else if (kind === 'game') { x.fillStyle = '#14532d'; x.fillRect(0, 0, w, h); for (let i = 0; i < 12; i++) { x.fillStyle = ['#facc15', '#ef4444', '#60a5fa'][i % 3]; x.fillRect(20 + (i * 37) % 200, 20 + (i * 23) % 120, 16, 16); } x.fillStyle = '#fff'; x.font = `900 20px ${FONT}`; x.fillText('STAGE 87', 80, 90); }
-  else if (kind === 'shop') { x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.fillStyle = '#f97316'; x.fillRect(0, 0, w, 24); x.fillStyle = '#fff'; x.font = `800 14px ${FONT}`; x.fillText('🛒 최저가 쇼핑', 8, 17); for (let i = 0; i < 6; i++) { x.fillStyle = ['#fde68a', '#bfdbfe', '#fbcfe8'][i % 3]; x.fillRect(10 + (i % 3) * 82, 34 + Math.floor(i / 3) * 66, 72, 56); } }
-  else if (kind === 'off') { x.fillStyle = '#0f172a'; x.fillRect(0, 0, w, h); x.fillStyle = '#475569'; x.font = `700 16px ${FONT}`; x.fillText('💤 화면 보호기', 70, 90); }
-  else { x.fillStyle = '#f8fafc'; x.fillRect(0, 0, w, h); x.fillStyle = '#2563eb'; x.fillRect(0, 0, w, 22); x.fillStyle = '#fff'; x.font = `700 12px ${FONT}`; x.fillText('과제_인턴_v1.docx', 8, 15); x.fillStyle = '#111'; x.font = `600 13px ${FONT}`; x.fillText('1. 시장 조사', 14, 48); x.fillStyle = '#9ca3af'; x.fillText('(내용 작성 예정…)', 14, 70); }
-  intern.scrTex.needsUpdate = true; }
-const IACTS = { focus: ['(집중 모드) ⌨️', 'doc', 20], nap: ['…zzZ 💤', 'off', 14], game: ['한 판만 더… 🎮', 'game', 11], snack: ['(바스락바스락) 🍿', 'shop', 9], video: ['ㅋㅋㅋㅋㅋ 이거 뭐야', 'video', 12], spin: ['우와아아~ 🌀', 'video', 4], plane: ['날아라~ ✈️', 'doc', 5], doodle: ['(과제 대신 낙서 중) ✏️', 'doc', 8] };
-const ILIST = ['nap', 'video', 'game', 'snack', 'nap', 'spin', 'plane', 'video', 'doodle'];
+/* ---------- 💻 the intern's laptop is live: a real cat clip, a brick-breaker she actually plays, a shop she browses, fake-work Excel,
+   and a browser tab bar she flips to Excel the second the worker comes near (then sneaks back to shopping). Redrawn ~15 fps while she's at it. ---------- */
+const LAP = { kind: 'doc', show: 'doc', back: null, t0: 0, acc: 0, peekT: 3, peekOn: 0, g: null, cart: 0, typed: 0, safeT: 0, caught: 0 };
+function drawLaptop(kind) { LAP.kind = kind; LAP.show = kind === 'sneak' ? 'shop' : kind; LAP.t0 = performance.now() / 1000; LAP.back = null; LAP.peekT = 2 + Math.random() * 3; if (kind === 'game') LAP.g = null; lapDraw(); }
+const lapRR = (x, X, Y, W, H, r) => { x.beginPath(); x.roundRect ? x.roundRect(X, Y, W, H, r) : x.rect(X, Y, W, H); };
+function lapTabs(x, act) { // a little browser chrome: three tabs, the active one bright
+  x.fillStyle = '#dee1e6'; x.fillRect(0, 0, 256, 15); const T = [['📊 3분기_매출.xlsx', 'excel'], ['🛒 최저가몰', 'shop'], ['▶ TubeYou', 'video']];
+  T.forEach(([n, k], i) => { const X = 3 + i * 84; x.fillStyle = k === act ? '#fff' : '#cfd3d9'; lapRR(x, X, 2, 80, 13, 3); x.fill(); x.fillStyle = k === act ? '#111' : '#555'; x.font = '600 7px ' + FONT; x.fillText(n, X + 5, 11); }); }
+function lapCat(x, X, Y, sq, look) { // an orange tabby, side view, facing right; sq squashes it (landing / smack)
+  x.save(); x.translate(X, Y); x.scale(1 + sq * .25, 1 - sq * .3);
+  x.strokeStyle = '#ea8a2a'; x.lineWidth = 4; x.lineCap = 'round'; x.beginPath(); x.moveTo(-14, -6); x.quadraticCurveTo(-26, -10 + Math.sin(performance.now() / 180) * 4, -22, -22); x.stroke();
+  x.fillStyle = '#f59e3b'; x.beginPath(); x.ellipse(0, -8, 15, 8, 0, 0, TAU); x.fill();
+  x.fillStyle = '#d9771f'; for (let i = -1; i <= 1; i++) x.fillRect(i * 6 - 1, -15, 2.5, 7);
+  x.fillStyle = '#f59e3b'; x.fillRect(-11, -3, 4, 6); x.fillRect(7, -3, 4, 6);
+  x.beginPath(); x.arc(15, -15, 8, 0, TAU); x.fill(); x.beginPath(); x.moveTo(10, -20); x.lineTo(11, -28); x.lineTo(16, -22); x.fill(); x.beginPath(); x.moveTo(17, -22); x.lineTo(21, -28); x.lineTo(22, -19); x.fill();
+  x.fillStyle = '#111'; x.beginPath(); x.arc(18 + (look || 0), -16, 1.4, 0, TAU); x.fill(); x.fillStyle = '#f9a8d4'; x.fillRect(21.5, -13.5, 2, 1.5); x.restore(); }
+function lapDraw() {
+  const x = intern.scrCtx, now = performance.now() / 1000, t = now - LAP.t0, k = LAP.show; if (!x) return;
+  const tabs = LAP.kind === 'sneak' || k === 'excel' || LAP.back, top = tabs ? 15 : 0;
+  x.save(); x.beginPath(); x.rect(0, 0, 256, 168); x.clip();
+  if (k === 'video') { // TubeYou player: a cat-fail clip on a 6 s loop
+    x.fillStyle = '#0f0f0f'; x.fillRect(0, 0, 256, 168); const V = [8, top + 4, 240, 118 - top * .4], u = t % 6;
+    x.fillStyle = '#e9dcc7'; x.fillRect(V[0], V[1], V[2], V[3]); x.fillStyle = '#b88a5a'; x.fillRect(V[0], V[1] + V[3] - 18, V[2], 18); // wall + floor
+    const cx = V[0] + 168, cy = V[1] + V[3] * .42; x.fillStyle = '#8b5a2b'; x.fillRect(cx, cy, 72, V[3] - (cy - V[1]) - 18); x.fillStyle = '#6d4520'; x.fillRect(cx - 4, cy - 4, 76, 6); // counter
+    x.fillStyle = '#60a5fa'; x.fillRect(cx + 30, cy - 18, 12, 14); // a cup on the counter (the goal)
+    const fy = V[1] + V[3] - 18; let px, py, sq = 0, look = 0;
+    if (u < 2) { px = V[0] + 52 + Math.sin(u * 22) * 1.5; py = fy; sq = .25 + Math.sin(u * 22) * .08; }                    // crouch, butt wiggle
+    else if (u < 2.75) { const e = (u - 2) / .75; px = V[0] + 52 + e * 104; py = fy - Math.sin(e * Math.PI) * 62 - e * 14; }   // the leap
+    else if (u < 3.05) { px = cx - 14; py = cy + 6; sq = .7; }                                                              // smack into the edge
+    else if (u < 4.2) { const e = (u - 3.05) / 1.15; px = cx - 14 - e * 6; py = lerp(cy + 6, fy, e * e); sq = .15; }        // slide down the front
+    else { px = cx - 26; py = fy; look = -2.5; }                                                                             // sit, look away, pretend it never happened
+    lapCat(x, px, py, sq, look);
+    if (u > 2.9 && u < 3.5) { x.fillStyle = '#fff'; x.font = '900 18px ' + FONT; x.fillText('쾅!', cx - 36, cy - 6); }
+    if (u > 4.4) { x.fillStyle = 'rgba(0,0,0,.55)'; lapRR(x, V[0] + 70, V[1] + 8, 100, 18, 9); x.fill(); x.fillStyle = '#fff'; x.font = '700 9px ' + FONT; x.fillText('…원래 안 하려던 거임 😼', V[0] + 76, V[1] + 20); }
+    const pY = V[1] + V[3] + 4, pr = ((now / 3) % 600) / 600; x.fillStyle = '#444'; x.fillRect(8, pY, 240, 3); x.fillStyle = '#ff0033'; x.fillRect(8, pY, 240 * pr, 3); x.beginPath(); x.arc(8 + 240 * pr, pY + 1.5, 3, 0, TAU); x.fill();
+    x.fillStyle = '#fff'; x.font = '700 10px ' + FONT; x.fillText('고양이 점프 실패 모음 10시간 😹', 8, pY + 17); x.fillStyle = '#aaa'; x.font = '600 7.5px ' + FONT;
+    const mm = Math.floor(pr * 600), tt = Math.floor(mm / 60) + ':' + String(mm % 60).padStart(2, '0'); x.fillText('조회수 1,284만회 · ' + tt + ':' + String(Math.floor(now) % 60).padStart(2, '0') + ' / 10:00:00 · 👍 31만', 8, pY + 28); }
+  else if (k === 'game') { // a brick-breaker, actually simulated; the paddle "AI" is her, so she misses now and then
+    const G = LAP.g || (LAP.g = { bx: 128, by: 120, vx: 95, vy: -120, px: 128, err: 0, sc: 0, lives: 3, over: 0, br: Array.from({ length: 32 }, () => 1), last: now, lvl: 1 });
+    let dt = Math.min(.08, now - G.last); G.last = now; x.fillStyle = '#0b1026'; x.fillRect(0, 0, 256, 168);
+    if (G.over > 0) { G.over -= dt; if (G.over <= 0) { Object.assign(G, { bx: 128, by: 120, vx: 95, vy: -120, sc: 0, lives: 3, br: G.br.map(() => 1) }); } }
+    else for (let s2 = 0; s2 < 2; s2++) { const d = dt / 2; G.bx += G.vx * d; G.by += G.vy * d;
+      if (G.bx < 4 || G.bx > 252) { G.vx *= -1; G.bx = clamp(G.bx, 4, 252); } if (G.by < 18) { G.vy = Math.abs(G.vy); }
+      const tgt = G.bx + G.err; G.px += clamp(tgt - G.px, -150 * d, 150 * d); G.px = clamp(G.px, 22, 234);
+      if (G.by > 150 && G.by < 156 && G.vy > 0 && Math.abs(G.bx - G.px) < 22) { G.vy = -Math.abs(G.vy) * 1.01; G.vx = (G.bx - G.px) * 5.5; G.err = (Math.random() - .5) * (Math.random() < .12 ? 70 : 24); }
+      if (G.by > 172) { G.lives--; G.bx = G.px; G.by = 140; G.vy = -120; G.vx = (Math.random() - .5) * 160; if (intern.here && Math.random() < .6) sayI(G.lives > 0 ? ['아 진짜!! 😤', '렉 걸렸어 렉!', '방금 건 무효야'][Math.floor(Math.random() * 3)] : '게임 오버… 한 판만 더 🥲', 1.4); if (G.lives <= 0) G.over = 2; }
+      for (let i = 0; i < 32; i++) if (G.br[i]) { const X = 12 + (i % 8) * 29, Y = 26 + Math.floor(i / 8) * 11; if (G.bx > X && G.bx < X + 26 && G.by > Y && G.by < Y + 8) { G.br[i] = 0; G.vy *= -1; G.sc += 10; break; } }
+      if (G.br.every(v => !v)) { G.br = G.br.map(() => 1); G.lvl++; G.vy *= 1.1; } }
+    G.br.forEach((v, i) => { if (!v) return; x.fillStyle = ['#f43f5e', '#f59e0b', '#22c55e', '#3b82f6'][Math.floor(i / 8)]; x.fillRect(12 + (i % 8) * 29, 26 + Math.floor(i / 8) * 11, 26, 8); });
+    x.fillStyle = '#e2e8f0'; x.fillRect(G.px - 20, 152, 40, 5); x.fillStyle = '#fff'; x.beginPath(); x.arc(G.bx, G.by, 3, 0, TAU); x.fill();
+    x.font = '800 9px ' + FONT; x.fillText('SCORE ' + G.sc, 8, 12); x.fillText('STAGE ' + (86 + G.lvl), 104, 12); x.fillText('♥'.repeat(Math.max(0, G.lives)), 220, 12);
+    if (G.over > 0) { x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(0, 60, 256, 40); x.fillStyle = '#f43f5e'; x.font = '900 20px ' + FONT; x.fillText('GAME OVER', 74, 88); } }
+  else if (k === 'shop') { // 최저가몰: products scroll by, the cursor picks one, 담기 → the cart badge counts up
+    x.fillStyle = '#fff'; x.fillRect(0, top, 256, 168); x.fillStyle = '#f97316'; x.fillRect(0, top, 256, 18); x.fillStyle = '#fff'; x.font = '800 10px ' + FONT; x.fillText('최저가몰  🔍 겨울 니트', 6, top + 13);
+    x.fillStyle = '#fff'; x.fillText('🛒', 226, top + 13); x.fillStyle = '#ef4444'; x.beginPath(); x.arc(242, top + 6, 5, 0, TAU); x.fill(); x.fillStyle = '#fff'; x.font = '800 7px ' + FONT; x.fillText(String(LAP.cart), 240, top + 9);
+    const P = [['니트', '#fca5a5', '19,900'], ['운동화', '#93c5fd', '39,000'], ['머그', '#fde68a', '8,900'], ['후드티', '#c4b5fd', '24,500'], ['가방', '#86efac', '32,000'], ['목도리', '#f9a8d4', '12,900'], ['키보드', '#cbd5e1', '45,000'], ['쿠션', '#fdba74', '15,800'], ['양말 5켤레', '#a5f3fc', '6,900']];
+    const sc = (t * 9) % 120, y0 = top + 22 - sc;
+    for (let i = 0; i < 12; i++) { const p = P[i % P.length], X = 6 + (i % 3) * 83, Y = y0 + Math.floor(i / 3) * 62; if (Y > 168 || Y < top - 60) continue;
+      x.fillStyle = '#f3f4f6'; lapRR(x, X, Y, 78, 58, 5); x.fill(); x.fillStyle = p[1]; lapRR(x, X + 18, Y + 5, 42, 28, 6); x.fill();
+      x.fillStyle = '#111'; x.font = '700 8px ' + FONT; x.fillText(p[0], X + 4, Y + 43); x.fillStyle = '#ef4444'; x.font = '800 8.5px ' + FONT; x.fillText(p[2] + '원', X + 4, Y + 54); }
+    x.fillStyle = '#fff'; x.fillRect(0, top, 256, 18); x.fillStyle = '#f97316'; x.fillRect(0, top, 256, 18); x.fillStyle = '#fff'; x.font = '800 10px ' + FONT; x.fillText('최저가몰  🔍 겨울 니트', 6, top + 13); x.fillText('🛒', 226, top + 13);
+    x.fillStyle = '#ef4444'; x.beginPath(); x.arc(242, top + 6, 5, 0, TAU); x.fill(); x.fillStyle = '#fff'; x.font = '800 7px ' + FONT; x.fillText(String(LAP.cart), 240, top + 9);
+    const cu = (t % 4) / 4, mx = 40 + Math.sin(t * .8) * 60 + 80 * cu, my = 70 + Math.cos(t * 1.1) * 30; // the mouse pointer
+    if (cu > .85 && !LAP.clicked) { LAP.clicked = 1; LAP.cart++; } if (cu < .1) LAP.clicked = 0;
+    if (cu > .85) { x.fillStyle = '#16a34a'; lapRR(x, mx - 20, my - 22, 52, 14, 7); x.fill(); x.fillStyle = '#fff'; x.font = '800 7.5px ' + FONT; x.fillText('담았어요! ✓', mx - 15, my - 12); }
+    x.fillStyle = '#111'; x.beginPath(); x.moveTo(mx, my); x.lineTo(mx, my + 11); x.lineTo(mx + 3, my + 8); x.lineTo(mx + 7, my + 12); x.lineTo(mx + 8.5, my + 11); x.lineTo(mx + 5, my + 7.5); x.lineTo(mx + 9, my + 7); x.closePath(); x.fill(); }
+  else if (k === 'excel') { // fake work: a spreadsheet with a wandering selection and a formula being typed
+    x.fillStyle = '#fff'; x.fillRect(0, top, 256, 168); x.fillStyle = '#107c41'; x.fillRect(0, top, 256, 14); x.fillStyle = '#fff'; x.font = '700 8px ' + FONT; x.fillText('엑셀 — 3분기_매출분석_최종_진짜최종.xlsx', 5, top + 10);
+    x.fillStyle = '#f3f3f3'; x.fillRect(0, top + 14, 256, 13); x.fillStyle = '#333'; x.font = '600 7.5px ' + FONT; const fm = '=SUMIF(B2:B14,"서울",D2:D14)', nT = Math.floor((t * 7) % (fm.length + 14)); x.fillText('fx  ' + fm.slice(0, Math.min(nT, fm.length)) + (Math.floor(t * 2) % 2 ? '|' : ''), 6, top + 23);
+    const gy = top + 28, cw = [16, 44, 34, 40, 40, 40, 42], rows = 10; let cx = 0; x.font = '600 7px ' + FONT;
+    x.fillStyle = '#e8eaed'; x.fillRect(0, gy, 256, 10); x.fillRect(0, gy, 16, 168);
+    'ABCDEF'.split('').forEach((c, i) => { cx = cw.slice(0, i + 1).reduce((p, q) => p + q, 0); x.fillStyle = '#555'; x.fillText(c, cx + cw[i + 1] / 2 - 2, gy + 8); });
+    const H = ['지역', '담당', '목표', '실적', '달성률', '비고'], R = ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '수원'];
+    const sel = Math.floor(t / .7), sr = 1 + sel % rows, sc2 = 1 + Math.floor(sel / 3) % 5;
+    for (let r = 0; r < rows; r++) { const Y = gy + 10 + r * 12; x.fillStyle = '#555'; x.fillText(String(r + 1), 4, Y + 9);
+      let X = 16; for (let c = 0; c < 6; c++) { const w = cw[c + 1]; x.strokeStyle = '#e2e2e2'; x.lineWidth = .6; x.strokeRect(X, Y, w, 12);
+        let v = r === 0 ? H[c] : c === 0 ? R[r - 1] : c === 1 ? ['김', '이', '박', '최', '정'][r % 5] + '대리' : c === 5 ? (r % 4 ? '' : '확인 필요') : c === 4 ? (60 + (r * 37) % 55) + '%' : ((r * 7919 + c * 104729) % 9000 + 1000).toLocaleString();
+        x.fillStyle = r === 0 ? '#111' : c === 4 && parseInt(v) < 80 ? '#dc2626' : '#222'; x.font = (r === 0 ? '700 ' : '500 ') + '7px ' + FONT; x.fillText(v, X + 3, Y + 9); X += w; } }
+    let sx = 16; for (let c = 1; c < sc2; c++) sx += cw[c]; x.strokeStyle = '#107c41'; x.lineWidth = 1.6; x.strokeRect(sx, gy + 10 + sr * 12, cw[sc2], 12);
+    x.fillStyle = '#f3f3f3'; x.fillRect(0, 158, 256, 10); x.fillStyle = '#107c41'; x.font = '700 7px ' + FONT; x.fillText('Sheet1   피벗(망함)   Sheet3', 6, 166); }
+  else if (k === 'off') { // screensaver: a bouncing 1% logo
+    x.fillStyle = '#05070d'; x.fillRect(0, 0, 256, 168); const bx2 = 20 + Math.abs(((t * 38) % 360) - 180), by2 = 20 + Math.abs(((t * 27) % 228) - 114);
+    x.fillStyle = 'hsl(' + Math.floor(t * 40) % 360 + ',80%,60%)'; x.font = '900 22px ' + FONT; x.fillText('1%', bx2, by2 + 20); }
+  else { // 'doc': the assignment, typed in bursts with a blinking caret
+    x.fillStyle = '#f8fafc'; x.fillRect(0, 0, 256, 168); x.fillStyle = '#2563eb'; x.fillRect(0, 0, 256, 18); x.fillStyle = '#fff'; x.font = '700 9px ' + FONT; x.fillText('과제_인턴_v3_수정본.docx', 6, 12);
+    const L = ['1. 시장 조사', ' - 2027년 소비 트렌드: 가성비 → 가심비', ' - 경쟁사 3곳 비교 (표 첨부 예정)', '2. 개선 아이디어', ' - 사내 간식 자판기에 토마토 추가', ' - 회의는 15분 이내로', '3. 결론', ' - 열심히 하겠습니다 (진심)'];
+    const n = Math.floor(t * 9); let left = n, y = 34; x.font = '600 9px ' + FONT;
+    for (const line of L) { if (left <= 0) break; const sub = line.slice(0, left); x.fillStyle = line.startsWith(' ') ? '#374151' : '#111'; x.fillText(sub, 12, y); left -= line.length + 4; if (left <= 0 && Math.floor(now * 2) % 2) x.fillRect(12 + x.measureText(sub).width + 1, y - 8, 1, 10); y += 15; } }
+  if (tabs) lapTabs(x, k);
+  x.restore(); intern.scrTex.needsUpdate = true; }
+// danger = the worker is up and close, or he's talking to her: Excel goes up at once; when it's safe for a moment she flips back
+function lapTick(dt) {
+  if (!intern.scrCtx) return; const vis = I.root.visible && intern.where === 'desk', anim = intern.here && !intern.gone;
+  const near = W.state !== 'sit' && !W.out && Math.hypot(W.x - intern.x, W.z - intern.z) < 2.4, danger = vis && (near || inter.on);
+  const slack = ['shop', 'video', 'game'].includes(LAP.show);
+  if (danger && slack) { LAP.back = LAP.show; LAP.show = 'excel'; LAP.safeT = 0; LAP.caught++; if (Math.random() < .55) sayI(['(후다닥) 📊', '(Alt+Tab) 엑셀 최고~', '아 이 셀이 좀…🤔'][LAP.caught % 3], 1.2); lapDraw(); }
+  else if (!danger && LAP.back) { LAP.safeT += dt; if (LAP.safeT > 1.6) { LAP.show = LAP.back; LAP.back = null; lapDraw(); } }
+  if (LAP.kind === 'sneak' && !LAP.back && vis) { LAP.peekT -= dt; // nervous habit: a quick flip to Excel and straight back
+    if (LAP.peekT <= 0) { if (LAP.show === 'shop') { LAP.show = 'excel'; LAP.peekT = .7 + Math.random() * 1.1; } else { LAP.show = 'shop'; LAP.peekT = 2.5 + Math.random() * 4; } lapDraw(); } }
+  if (!anim) return; LAP.acc += dt; if (LAP.acc < 1 / 15) return; LAP.acc = 0; lapDraw(); }
+const IACTS = { sneak: ['(쇼핑… 아니 엑셀 중) 📊', 'sneak', 16], focus: ['(집중 모드) ⌨️', 'doc', 20], nap: ['…zzZ 💤', 'off', 14], game: ['한 판만 더… 🎮', 'game', 11], snack: ['(바스락바스락) 🍿', 'shop', 9], video: ['ㅋㅋㅋㅋㅋ 이거 뭐야', 'video', 12], spin: ['우와아아~ 🌀', 'video', 4], plane: ['날아라~ ✈️', 'doc', 5], doodle: ['(과제 대신 낙서 중) ✏️', 'doc', 8] };
+const ILIST = ['nap', 'video', 'game', 'sneak', 'snack', 'nap', 'spin', 'sneak', 'plane', 'video', 'game', 'doodle'];
 let iN = 0;
 function setIAct(a) { intern.act = a; intern.actT = IACTS[a][2] * (.8 + Math.random() * .4); drawLaptop(IACTS[a][1]); if (Math.random() < .7) sayI(IACTS[a][0], 1.8);
   if (a === 'plane') setTimeout(throwPlane, 1800);
@@ -3222,6 +3313,7 @@ async function interact(kind) {
   W.carryPaper = false; W.rpsShake = false; intern.pose = null; inter.on = false; away = false; inter.T = 150 + Math.random() * 120; errandT = Math.max(errandT, 25);
 }
 function internTick(dt, t) {
+  lapTick(dt);
   const vis = intern.here && !intern.gone && !intern.out; I.root.visible = vis; if (iHeld === 'tbag') tbag.g.visible = vis; if (!vis) { placeEl(bIntern, null, 0); zzz.forEach(z => z.visible = false); return; }
   if (pomoEnd && intern.where === 'desk' && !inter.on && intern.act !== 'focus') { intern.act = 'focus'; intern.actT = 9e9; drawLaptop('doc'); }
   else if (!pomoEnd && intern.act === 'focus' && intern.where === 'desk') intern.actT = Math.min(intern.actT, 1.5);
@@ -3469,10 +3561,14 @@ const crate = (() => {
   const makeTom = () => { const m = new THREE.Group(); const b = new THREE.Mesh(tGeo, tM); b.scale.y = .82; b.castShadow = true; m.add(b); const c = new THREE.Mesh(cGeo, cM); c.position.y = TR * .85; c.rotation.x = Math.PI; m.add(c); return m; };
   const NX = 9, NZ = 5, PER = NX * NZ, MAXV = PER * 5;
   const body = new THREE.InstancedMesh(tGeo, tM, MAXV), cal = new THREE.InstancedMesh(cGeo, cM, MAXV); body.castShadow = true; body.receiveShadow = true; body.count = cal.count = 0; tg.add(body, cal);
-  const slot = i => { const l = Math.floor(i / PER), r = i % PER, h = hash('tom' + i); return [-.4 + (r % NX) * .1 + (h % 7 - 3) * .003, .03 + TR * .82 + l * .08, -.2 + Math.floor(r / NX) * .1 + (h % 5 - 2) * .004, (h % 360) * Math.PI / 180]; };
+  /* a loose heap, not a grid: every other layer sits in the gaps of the one below and nests lower, each tomato is knocked off its spot, sizes and tilts vary, and the middle mounds up */
+  const slot = i => { const l = Math.floor(i / PER), r = i % PER, h = hash('tom' + i), h2 = hash('tz' + i), sh = l % 2 ? .05 : 0;
+    const x = clamp(-.4 + (r % NX) * .1 + sh + ((h % 21) - 10) * .0034, -.41, .41), z = clamp(-.2 + Math.floor(r / NX) * .1 + sh + ((h2 % 17) - 8) * .0036, -.21, .21);
+    const mound = l ? (1 - Math.min(1, Math.hypot(x / .46, z / .26))) * .022 : 0;
+    return [x, .03 + TR * .82 + l * .063 + (((h >> 3) % 9) - 4) * .0022 + mound, z, (h % 360) * Math.PI / 180]; };
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, .82, 1), _s1 = new THREE.Vector3(1, 1, 1), _c = new THREE.Vector3();
-  function put(i) { if (i >= MAXV) return; const [x, y, z, ry] = slot(i); _e.set(((hash('r' + i) % 9) - 4) * .05, ry, 0); _q.setFromEuler(_e); _p.set(x, y, z);
-    body.setMatrixAt(i, _m.compose(_p, _q, _s)); _c.set(0, TR * .85, 0).applyQuaternion(_q).add(_p); _e.x += Math.PI; _q.setFromEuler(_e); cal.setMatrixAt(i, _m.compose(_c, _q, _s1));
+  function put(i) { if (i >= MAXV) return; const [x, y, z, ry] = slot(i), hr = hash('r' + i), k = .9 + (hr % 13) * .014; _e.set(((hr % 9) - 4) * .09, ry, (((hr >> 4) % 9) - 4) * .08); _q.setFromEuler(_e); _p.set(x, y, z);
+    _s.set(k, .82 * k, k); _s1.setScalar(k); body.setMatrixAt(i, _m.compose(_p, _q, _s)); _c.set(0, TR * .85 * k, 0).applyQuaternion(_q).add(_p); _e.x += Math.PI; _q.setFromEuler(_e); cal.setMatrixAt(i, _m.compose(_c, _q, _s1));
     body.count = cal.count = Math.max(body.count, i + 1); body.instanceMatrix.needsUpdate = cal.instanceMatrix.needsUpdate = true; body.computeBoundingSphere(); cal.computeBoundingSphere(); }
   let shown = pomoTotal(); for (let i = 0; i < Math.min(shown, MAXV); i++) put(i); drawCount(shown);
   function reset(n) { body.count = cal.count = 0; for (let i = 0; i < Math.min(n, MAXV); i++) put(i); shown = n; drawCount(n); }
@@ -3933,7 +4029,7 @@ function pjTex(a, b, dots) { const tx = canvasTex(64, 64, (x, w, h) => { x.fillS
   tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(2, 2); return tx; }
 const PJW = pjTex('#dbeafe', '#93c5fd', false), PJI = pjTex('#fce7f3', '#f472b6', true);
 function nightcap(head, c) { // pivots on the head centre, tipped back: brim on the brow in front, low over the hair at the back
-  const g = new THREE.Group(); head.add(g); g.position.set(0, .2, 0); g.rotation.x = -.35; g.visible = false;
+  const g = new THREE.Group(); head.add(g); g.position.set(0, .185, -.005); g.rotation.x = -.3; g.scale.setScalar(1.14); g.visible = false; /* big and low enough that the sculpted hair stays inside (it poked out past a smaller cap) */
   const fur = M(0xffffff, { roughness: 1 }), cm = M(c, { roughness: .9 });
   mesh(new THREE.CylinderGeometry(.16, .186, .15, 26), cm, g, 0, .11, 0, false);                          // crown swallows all the hair
   mesh(new THREE.ConeGeometry(.16, .3, 26), cm, g, 0, .27, -.04, false).rotation.x = -.15;               // cap body
@@ -4224,7 +4320,7 @@ function openRules() {
    Tap it (or menu) and the letter lifts out of the frame to fill the screen; its sentences come in one by one. It opens by itself at the first visit of each year. ---------- */
 const ETHOS = {
   en: { date: 'December 22, 1849', body: ['When I look back at the past and think how much time has been wasted in vain,', 'how much time was lost in delusions, in errors, in idleness, in ignorance of how to live,', 'how I did not value time, how often I sinned against my heart and spirit—my heart bleeds.', 'Life is a gift, life is happiness, each minute might have been an eternity of happiness.', '<i>If youth knew!</i>', 'Now, changing my life, I am being reborn into a new form.', 'Brother! I swear to you that I shall not lose hope and shall preserve my spirit and heart in purity.', 'I shall be reborn to a better thing.', 'That is my whole hope, my whole comfort!'], sign: ['Your brother,', 'Fyodor Dostoevsky'], note: 'Letter to his brother Mikhail, written hours after his mock execution was called off.' },
-  ko: { date: '1849년 12월 22일', body: ['지난날을 돌아보며, 얼마나 많은 시간을 헛되이 흘려보냈는지 생각하면,', '망상과 실수와 게으름 속에서, 어떻게 살아야 하는지도 모른 채 잃어버린 시간들,', '시간을 귀하게 여기지 않았던 나, 내 마음과 영혼을 거슬렀던 그 많은 날들을 떠올리면—가슴에서 피가 흐른다.', '삶은 선물이고, 삶은 행복이다. 1분 1분이 행복의 영원일 수 있었다.', '<i>젊음이 그것을 알았더라면!</i>', '이제 삶을 바꾸며, 나는 새로운 모습으로 다시 태어난다.', '형제여! 맹세하건대 나는 희망을 잃지 않을 것이며, 내 영혼과 마음을 깨끗이 지킬 것이다.', '나는 더 나은 존재로 다시 태어날 것이다.', '그것이 나의 모든 희망이요, 나의 모든 위안이다!'], sign: ['당신의 형제,', '표도르 도스토옙스키'], note: '모의 처형이 취소된 그날, 형 미하일에게 쓴 편지.' }
+  ko: { date: '1849년 12월 22일', body: ['지나온 날들을 돌아보면, 헛되이 흘려보낸 시간이 얼마나 많았던가.', '망상과 실수와 게으름 속에서, 어떻게 살아야 할지도 모른 채 잃어버린 시간은 또 얼마나 많았던가.', '시간의 소중함을 모르고, 내 마음과 영혼을 거스르며 살았던 날들을 생각하면—가슴이 찢어진다.', '삶은 선물이고, 삶은 행복이다. 매 순간이 영원한 행복이 될 수도 있었다.', '<i>젊어서 이걸 알았더라면!</i>', '이제 나는 삶을 바꾸어, 새로운 모습으로 다시 태어나려 한다.', '형! 맹세컨대 나는 결코 희망을 잃지 않을 것이고, 내 마음과 영혼을 깨끗하게 지켜 낼 것이다.', '나는 더 나은 사람으로 다시 태어날 것이다.', '그것이 내 희망의 전부이고, 내 위안의 전부다!'], sign: ['형의 동생,', '표도르 도스토옙스키'], note: '총살 직전에 사형이 면제된 그날, 형 미하일에게 보낸 편지.' }
 };
 const ethosG = new THREE.Group(); scene.add(ethosG); ethosG.position.set(STAND_AT[0] + .12, 1.15, STAND_AT[1] - .02);
 { // a small standing frame: walnut moulding, cream letter behind glass, a brass plate, a back strut
@@ -4245,6 +4341,20 @@ const ethosG = new THREE.Group(); scene.add(ethosG); ethosG.position.set(STAND_A
   mesh(new THREE.BoxGeometry(.11, .022, .004), brass, lean, 0, B / 2, .018, false); // brass plate on the bottom rail
   const strut = mesh(new THREE.BoxGeometry(.03, .214, .008), wood, ethosG, 0, .1, -.092, false); strut.rotation.x = .36; /* from behind the frame top down to the shelf, clear of the leaning back */
   ethosG.userData.paper = paper;
+  { const cg = new THREE.Group(); ethosG.add(cg); cg.position.set(.235, 0, .03);
+    mesh(new THREE.CylinderGeometry(.045, .05, .008, 24), brass, cg, 0, .004, 0, false);
+    mesh(new THREE.TorusGeometry(.03, .004, 8, 20), brass, cg, .052, .02, 0, false).rotation.y = Math.PI / 2; // finger loop
+    mesh(new THREE.CylinderGeometry(.017, .018, .09, 20), M(0xf3ead2, { roughness: .6 }), cg, 0, .053, 0, false);
+    mesh(new THREE.CylinderGeometry(.0015, .0015, .012, 6), M(0x1a1410), cg, 0, .104, 0, false); // wick
+    const fl = new THREE.Mesh(new THREE.SphereGeometry(.0085, 12, 10), new THREE.MeshBasicMaterial({ color: 0xffa53a, transparent: true, opacity: .92, depthWrite: false, toneMapped: false }));
+    fl.scale.set(.75, 1.9, .75); fl.position.set(0, .123, 0); cg.add(fl);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(.0045, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff3c4, toneMapped: false })); core.scale.set(.8, 1.6, .8); core.position.set(0, .118, 0); cg.add(core);
+    const gc = document.createElement('canvas'); gc.width = gc.height = 64; { const x = gc.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,190,110,.9)'); g.addColorStop(.35, 'rgba(255,150,60,.28)'); g.addColorStop(1, 'rgba(255,140,40,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(gc), transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending })); glow.scale.set(.32, .32, 1); glow.position.set(0, .122, 0); cg.add(glow);
+    ethosG.userData.flame = fl;
+    const tick = t => { requestAnimationFrame(tick); if (document.hidden) return; const f = .85 + Math.sin(t * .011) * .06 + Math.sin(t * .037) * .05 + (Math.random() - .5) * .06;
+      fl.scale.set(.75 * (2 - f) * .55 + .35, 1.9 * f, .75); fl.rotation.z = Math.sin(t * .006) * .08; glow.material.opacity = .55 + (f - .85) * 2.5; glow.scale.setScalar(.3 * f + .04); };
+    requestAnimationFrame(tick); }
   try { document.fonts.ready.then(paint).catch(() => { }); } catch (e) { }
 }
 // the on-screen rectangle of a mesh's front face (projected 3D box), so DOM animations can start right where the object is
@@ -4255,60 +4365,104 @@ function screenRect(obj, ix = .08, iy = .04) {
   const w = x1 - x0, h = y1 - y0; if (w < 4 || x1 < 0 || y1 < 0 || x0 > innerWidth || y0 > innerHeight) return null;
   return { left: x0 + w * ix, top: y0 + h * iy, width: w * (1 - 2 * ix), height: h * (1 - 2 * iy) };
 }
-const ETHOS_CSS = document.createElement('style'); ETHOS_CSS.textContent = `.ethos{position:fixed;inset:0;z-index:61;background:rgba(10,7,4,0);transition:background .6s,backdrop-filter .6s}
-.ethos.on{background:rgba(10,7,4,.68);backdrop-filter:blur(4px)}
-.ethos .lt{position:fixed;display:flex;flex-direction:column;background:radial-gradient(120% 90% at 50% 45%,#f8f1df 0%,#efe3c6 70%,#e2d0a8 100%);color:#2b2118;border-radius:4px;box-shadow:0 30px 80px rgba(0,0,0,.55),inset 0 0 40px rgba(120,90,40,.18);overflow:hidden;transform-origin:50% 60%}
-.ethos .in{flex:1;overflow:auto;padding:30px 26px 22px;font:18px/1.62 Georgia,"Times New Roman",serif;overscroll-behavior:contain}
-.ethos .in.ko{font:17px/1.75 "Nanum Myeongjo","Noto Serif KR","Batang",Georgia,serif;word-break:keep-all}
+const ETHOS_CSS = document.createElement('style'); ETHOS_CSS.textContent = `.ethos{position:fixed;inset:0;z-index:61;background:rgba(8,5,2,0);transition:background .7s,backdrop-filter .7s;overflow:hidden}
+.ethos.on{background:radial-gradient(90% 70% at 50% 62%,rgba(70,38,10,.55),rgba(6,3,1,.88));backdrop-filter:blur(5px)}
+.ethos .cdl{position:fixed;inset:0;pointer-events:none;background:radial-gradient(60% 45% at 50% 100%,rgba(255,170,80,.22),transparent 70%);opacity:0;transition:opacity 1.2s;animation:ethF 3.2s infinite ease-in-out}
+.ethos.on .cdl{opacity:1}@keyframes ethF{0%,100%{filter:brightness(1)}37%{filter:brightness(1.25)}52%{filter:brightness(.85)}71%{filter:brightness(1.12)}}
+.ethos .mt{position:fixed;width:3px;height:3px;border-radius:50%;background:rgba(255,214,150,.7);pointer-events:none;animation:ethM linear infinite;opacity:0}
+@keyframes ethM{0%{transform:translate(0,0);opacity:0}15%{opacity:.8}85%{opacity:.6}100%{transform:translate(var(--dx),-46vh);opacity:0}}
+.ethos .lt{position:fixed;display:flex;flex-direction:column;background:radial-gradient(120% 90% at 50% 45%,#f8f1df 0%,#efe3c6 70%,#dcc79c 100%);color:#2b2118;border-radius:4px;box-shadow:0 30px 90px rgba(0,0,0,.6),0 0 0 1px rgba(120,90,40,.15),inset 0 0 50px rgba(120,80,30,.22);overflow:hidden;transform-origin:50% 60%}
+.ethos .lt::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(120,90,40,.035) 0 1px,transparent 1px 4px),radial-gradient(80% 60% at 20% 10%,rgba(255,255,255,.25),transparent 60%)}
+.ethos .tm{padding:12px 20px 10px;border-bottom:1px solid rgba(120,90,40,.16);font:600 12px/1.45 system-ui,sans-serif;color:#7a6038;letter-spacing:.01em}
+.ethos .tm b{color:#3b2414}.ethos .tm .pb{margin-top:7px;height:4px;border-radius:4px;background:rgba(120,90,40,.14);overflow:hidden}.ethos .tm .pb i{display:block;height:100%;width:0;background:linear-gradient(90deg,#c9a25a,#8a5a1c);border-radius:4px;transition:width 1.6s cubic-bezier(.3,.7,.2,1)}
+.ethos .in{flex:1;overflow:auto;padding:22px 26px 18px;font:18px/1.62 Georgia,"Times New Roman",serif;overscroll-behavior:contain;position:relative}
+.ethos .in.ko{font:17px/1.8 "Nanum Myeongjo","Noto Serif KR","Batang",Georgia,serif;word-break:keep-all}
 .ethos .kick{font:700 11px/1.2 system-ui,sans-serif;letter-spacing:.18em;color:#9a7a3c;text-transform:uppercase;margin-bottom:14px}
 .ethos .dt{font-weight:700;font-size:1.06em;margin:0 0 14px}
 .ethos .bd{margin:0;text-indent:2.2em;text-align:justify}.ethos .ko .bd{text-align:left}
-.ethos .s{opacity:0;filter:blur(3px);transition:opacity .9s,filter .9s}.ethos .s.v{opacity:1;filter:none}
-.ethos .sg{margin:22px 0 0;text-align:right}.ethos .sg b{font-style:italic;font-weight:600}
+.ethos .s{opacity:0;filter:blur(4px);color:#7a5a2a;transition:opacity 1s,filter 1s,color 2.2s}.ethos .s.v{opacity:1;filter:none;color:#2b2118}
+.ethos .s.key.v{color:#6b3d0c;background:linear-gradient(transparent 62%,rgba(214,170,80,.38) 62%) no-repeat;background-size:0 100%;animation:ethU 1.4s .6s forwards}
+@keyframes ethU{to{background-size:100% 100%}}
+.ethos .s.td{position:relative}.ethos .s.td.v{text-shadow:0 0 14px rgba(255,190,90,.55)}
+.ethos .tdl{display:inline-block;margin:0 0 12px;padding:5px 10px;border-radius:999px;background:rgba(201,162,90,.18);font:700 11.5px/1.3 system-ui,sans-serif;color:#7a5422}
+.ethos .sg{margin:22px 0 0;text-align:right}.ethos .sg b{display:inline-block;font-style:italic;font-weight:600;font-size:1.12em;clip-path:inset(0 100% 0 0)}.ethos .sg.v b{animation:ethW 1.6s .3s forwards cubic-bezier(.4,0,.3,1)}
+@keyframes ethW{to{clip-path:inset(0 0 0 0)}}
 .ethos .nt{margin:22px 0 0;font:12.5px/1.5 system-ui,sans-serif;color:#8a7350}
-.ethos .bar{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;border-top:1px solid rgba(120,90,40,.18)}
-.ethos .bar button{border:0;border-radius:999px;padding:8px 14px;font:600 13px system-ui,sans-serif;cursor:pointer;background:#3b2414;color:#f7efdc}
-.ethos .bar .lg{background:rgba(59,36,20,.1);color:#3b2414}
-@media (prefers-reduced-motion:reduce){.ethos .s{transition:none}}`; document.head.appendChild(ETHOS_CSS);
-let ethosOpen = null;
+.ethos .seal{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;z-index:3;pointer-events:none}
+.ethos .seal i{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 38% 34%,#d2453a,#8e1a14 62%,#5e0d09);box-shadow:0 4px 10px rgba(60,0,0,.45),inset 0 -3px 6px rgba(0,0,0,.35),inset 0 3px 5px rgba(255,160,140,.35);display:grid;place-items:center;font:700 34px/1 Georgia,serif;color:rgba(255,215,200,.55);text-shadow:0 -1px 0 rgba(0,0,0,.4)}
+.ethos .seal i:nth-child(1){clip-path:polygon(0 0,58% 0,44% 38%,60% 62%,40% 100%,0 100%)}.ethos .seal i:nth-child(2){clip-path:polygon(58% 0,100% 0,100% 100%,40% 100%,60% 62%,44% 38%)}
+.ethos .bar{display:flex;gap:8px;justify-content:flex-end;align-items:center;padding:10px 14px;border-top:1px solid rgba(120,90,40,.18);flex-wrap:wrap}
+.ethos .bar button{border:0;border-radius:999px;padding:9px 14px;font:600 13px system-ui,sans-serif;cursor:pointer;background:#3b2414;color:#f7efdc}
+.ethos .bar .lg,.ethos .bar .wr{background:rgba(59,36,20,.1);color:#3b2414}.ethos .bar .lg{margin-right:auto}
+.ethos .hint{position:fixed;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));text-align:center;font:600 12px system-ui,sans-serif;color:rgba(255,226,180,.65);pointer-events:none;transition:opacity .5s}
+@media (prefers-reduced-motion:reduce){.ethos .s,.ethos .cdl{transition:none;animation:none}.ethos .mt{display:none}.ethos .sg b{clip-path:none;animation:none}.ethos .s.key.v{animation:none;background-size:100% 100%}}`; document.head.appendChild(ETHOS_CSS);
+// time awareness, the letter's own subject: which day of 2027 this is, how much of it is left, how much of today is left
+function ethosTime(lang) {
+  const td = String(A.today()), y = +td.slice(0, 4), d = new Date(td + 'T00:00:00'), now = new Date(), ko = lang === 'ko';
+  const left = Math.max(0, 24 * 60 - (now.getHours() * 60 + now.getMinutes())), lh = Math.floor(left / 60), lm = left % 60;
+  if (y < 2027) { const dd = Math.round((new Date('2027-01-01T00:00:00') - d) / 864e5);
+    return { html: ko ? '<b>2027년까지 D-' + dd + '</b> · 새로운 모습으로 다시 태어나기 직전' : '<b>D-' + dd + ' to 2027</b> · on the eve of being reborn', p: 1 }; }
+  const doy = Math.round((d - new Date(y + '-01-01T00:00:00')) / 864e5) + 1, tot = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 366 : 365;
+  return { html: ko ? '<b>' + y + '년의 ' + doy + '번째 날</b> · 남은 날 ' + (tot - doy) + '일 · 오늘 남은 시간 <b>' + lh + '시간 ' + lm + '분</b>' : '<b>Day ' + doy + ' of ' + y + '</b> · ' + (tot - doy) + ' days left · <b>' + lh + 'h ' + lm + 'm</b> left today', p: doy / tot };
+}
+const ETHOS_SAY = ['삶은 선물이야. 오늘 1분도 허투루 쓰지 말자 💪', '다시 태어난 기분으로… 오늘도 한 걸음 🕯️', '지나간 시간은 못 돌려도, 오늘은 내 거다', '희망은 안 잃었어. 일하자! ✍️', '매 순간이 영원한 행복일 수 있다… 좋아, 집중!'];
+let ethosOpen = null, ethosN = 0;
 function openEthos() {
   if (ethosOpen) return;
   let lang = localStorage.getItem('onepct.ethosLang') || 'en';
   const ov = document.createElement('div'); ov.className = 'ethos'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', '2027 에토스');
-  ov.innerHTML = '<div class="lt"><div class="in"></div><div class="bar"><button class="lg"></button><button class="cl">가슴에 새기기</button></div></div>';
-  const lt = ov.querySelector('.lt'), inn = ov.querySelector('.in'), lg = ov.querySelector('.lg');
-  const fill = reveal => { const E = ETHOS[lang]; inn.className = 'in' + (lang === 'ko' ? ' ko' : '');
-    inn.innerHTML = '<div class="kick">2027 · Ethos</div><p class="dt">' + E.date + '</p><p class="bd">' + E.body.map(t => '<span class="s">' + t + '</span>').join(' ') + '</p><p class="sg s">' + E.sign[0] + '<br><b>' + E.sign[1] + '</b></p><p class="nt s">' + E.note + '</p>';
+  ov.innerHTML = '<div class="cdl"></div><div class="lt"><div class="tm"></div><div class="in"></div><div class="bar"><button class="lg"></button><button class="wr">📜 오늘을 기록하기</button><button class="cl">가슴에 새기기</button></div><div class="seal"><i>Д</i><i>Д</i></div></div><div class="hint">탭하면 바로 다 보여요</div>';
+  if (!REDUCE) for (let i = 0; i < 18; i++) { const m = document.createElement('i'); m.className = 'mt'; m.style.left = (Math.random() * 100) + 'vw'; m.style.top = (60 + Math.random() * 45) + 'vh'; m.style.setProperty('--dx', ((Math.random() - .5) * 60) + 'px'); m.style.animationDuration = (7 + Math.random() * 8) + 's'; m.style.animationDelay = (Math.random() * 6) + 's'; const z = .6 + Math.random() * 1.2; m.style.width = m.style.height = (2 * z) + 'px'; ov.prepend(m); }
+  const lt = ov.querySelector('.lt'), inn = ov.querySelector('.in'), lg = ov.querySelector('.lg'), tm = ov.querySelector('.tm'), seal = ov.querySelector('.seal'), hint = ov.querySelector('.hint');
+  const td = String(A.today()), dayN = Math.round(new Date(td + 'T00:00:00') / 864e5), TODAY = [3, 5, 7, 6, 0, 8, 1, 2][dayN % 8]; // today's sentence (the key line most often)
+  let timers = [], revealed = false;
+  const fill = reveal => { const E = ETHOS[lang]; timers.forEach(clearTimeout); timers = []; inn.className = 'in' + (lang === 'ko' ? ' ko' : '');
+    const T = ethosTime(lang); tm.innerHTML = T.html + '<div class="pb"><i></i></div>'; requestAnimationFrame(() => requestAnimationFrame(() => tm.querySelector('.pb i').style.width = (T.p * 100).toFixed(1) + '%'));
+    inn.innerHTML = '<div class="kick">2027 · Ethos</div><span class="tdl">' + (lang === 'ko' ? '🕯️ 오늘의 문장: ' : '🕯️ Today: ') + E.body[TODAY].replace(/<\/?i>/g, '') + '</span><p class="dt">' + E.date + '</p><p class="bd">' + E.body.map((t, i) => '<span class="s' + (i === 3 ? ' key' : '') + (i === TODAY ? ' td' : '') + '">' + t + '</span>').join(' ') + '</p><p class="sg s">' + E.sign[0] + '<br><b>' + E.sign[1] + '</b></p><p class="nt s">' + E.note + '</p>';
     lg.textContent = lang === 'en' ? '한국어' : 'English';
-    const ss = [...inn.querySelectorAll('.s')]; if (!reveal || REDUCE) ss.forEach(e => e.classList.add('v')); else ss.forEach((e, i) => setTimeout(() => e.classList.add('v'), 120 + i * 520)); };
+    const ss = [...inn.querySelectorAll('.s')]; if (!reveal || REDUCE) { ss.forEach(e => e.classList.add('v')); revealed = true; hint.style.opacity = 0; }
+    else ss.forEach((e, i) => timers.push(setTimeout(() => { e.classList.add('v'); if (e.classList.contains('td') || e.classList.contains('key')) e.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); if (i === ss.length - 1) { revealed = true; hint.style.opacity = 0; } }, 150 + i * 560))); };
   const W = Math.min(innerWidth * .94, 600), H = Math.min(innerHeight * .9, 860), r1 = { left: (innerWidth - W) / 2, top: (innerHeight - H) / 2, width: W, height: H };
   const r0 = screenRect(ethosG.userData.paper, 0, 0) || { left: innerWidth / 2 - 45, top: innerHeight / 2 - 58, width: 90, height: 116 };
   const px = r => ({ left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
-  Object.assign(lt.style, px(r1)); document.body.appendChild(ov); ethosOpen = ov; requestAnimationFrame(() => ov.classList.add('on'));
+  Object.assign(lt.style, px(r1)); document.body.appendChild(ov); ethosOpen = ov; ethosN++; requestAnimationFrame(() => ov.classList.add('on'));
   const paper = ethosG.userData.paper; paper.visible = false; // it has left its frame
-  const T1 = REDUCE ? 0 : 900; inn.style.opacity = 0;
+  const T1 = REDUCE ? 0 : 900, TS = REDUCE ? 0 : 520; inn.style.opacity = 0; tm.style.opacity = 0;
   lt.animate([Object.assign(px(r0), { transform: 'perspective(1400px) rotateX(10deg)' }), Object.assign(px(r1), { transform: 'perspective(1400px) rotateX(-4deg)', offset: .75 }), Object.assign(px(r1), { transform: 'none' })], { duration: T1, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' });
-  setTimeout(() => { inn.style.transition = 'opacity .4s'; inn.style.opacity = 1; fill(true); }, T1 * .8);
+  // the wax seal presses, cracks and falls apart, then the ink comes up
+  const halves = [...seal.children];
+  seal.animate([{ transform: 'scale(1.6)', opacity: 0 }, { transform: 'scale(.94)', opacity: 1, offset: .7 }, { transform: 'scale(1)', opacity: 1 }], { duration: REDUCE ? 0 : 420, delay: T1 * .6, fill: 'both', easing: 'ease-out' });
+  timers.push(setTimeout(() => { if (alarmOn()) { noise(.08, 3200, 900, .1); beep(140, .06, .05, 'triangle'); }
+    halves.forEach((h, i) => h.animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(' + (i ? 46 : -46) + 'px,90px) rotate(' + (i ? 38 : -42) + 'deg)', opacity: 0 }], { duration: REDUCE ? 0 : 700, fill: 'forwards', easing: 'cubic-bezier(.5,0,.8,.4)' })); }, T1 * .6 + 420 + TS));
+  timers.push(setTimeout(() => { inn.style.transition = tm.style.transition = 'opacity .5s'; inn.style.opacity = tm.style.opacity = 1; fill(true); }, T1 * .6 + 420 + TS + 350));
+  if (alarmOn()) noise(.5, 1400, 500, .04); // paper slipping out of the frame
+  // a tap on the letter while the ink is still coming up shows it all at once (it opens on every launch, so it never makes you wait)
+  inn.addEventListener('pointerdown', () => { if (revealed) return; timers.forEach(clearTimeout); timers = []; halves.forEach(h => h.style.opacity = 0); seal.style.display = 'none'; inn.style.opacity = tm.style.opacity = 1; fill(false); });
+  ov.querySelector('.hint').addEventListener('click', () => { });
   lg.onclick = () => { lang = lang === 'en' ? 'ko' : 'en'; localStorage.setItem('onepct.ethosLang', lang); fill(false); };
   let closing = false;
-  const close = async () => {
-    if (closing) return; closing = true; removeEventListener('keydown', onKey, true); ov.classList.remove('on');
-    const r2 = screenRect(paper.parent, .1, .08) || r0; inn.style.opacity = 0;
+  const close = async then => {
+    if (closing) return; closing = true; removeEventListener('keydown', onKey, true); timers.forEach(clearTimeout); ov.classList.remove('on');
+    const r2 = screenRect(paper.parent, .1, .08) || r0; inn.style.opacity = 0; tm.style.opacity = 0; seal.style.display = 'none';
     await lt.animate([px(r1), Object.assign(px(r2), { opacity: .6 })], { duration: REDUCE ? 0 : 520, easing: 'cubic-bezier(.5,0,.75,.3)', fill: 'forwards' }).finished.catch(() => { });
     paper.visible = true; ov.remove(); ethosOpen = null;
+    if (then) then(); else if (W_ok()) setTimeout(() => say(ETHOS_SAY[(ethosN + dayN) % ETHOS_SAY.length], 2.6), 500);
   };
+  const W_ok = () => W.state === 'sit' && !busy && !calling && !W.out && !introOn;
   const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }; addEventListener('keydown', onKey, true);
-  ov.querySelector('.cl').onclick = close; ov.addEventListener('pointerdown', e => { if (e.target === ov) close(); });
-  if (alarmOn()) noise(.5, 1400, 500, .04); // paper slipping out of the frame
+  ov.querySelector('.cl').onclick = () => close();
+  ov.querySelector('.wr').onclick = () => close(() => openScroll());
+  ov.addEventListener('pointerdown', e => { if (e.target === ov || e.target.classList.contains('cdl')) close(); });
   setTimeout(() => ov.querySelector('.cl').focus({ preventScroll: true }), T1 + 50);
 }
-// once a year (the first visit of each year — so 1 Jan 2027 opens with it), when nothing else is on screen
-setTimeout(function ethosAuto(n = 0) {
-  const y = String(A.today()).slice(0, 4); if (localStorage.getItem('onepct.ethosY') === y || A.sample) return;
-  const busyUI = document.querySelector('.rules,.onev:not([hidden]),.rm-scroll:not([hidden]),.pomov,.ethos') || introOn || document.body.classList.contains('holo');
+// every time the app is opened, and again on coming back after 10+ minutes away (a home-screen app often resumes without reloading); waits until nothing else is on screen
+function ethosAuto(n = 0) {
+  const busyUI = document.querySelector('.rules,.onev:not([hidden]),.rm-scroll:not([hidden]),.pomov,.ethos') || introOn || document.body.classList.contains('holo') || document.hidden;
   if (busyUI) { if (n < 90) setTimeout(() => ethosAuto(n + 1), 2000); return; }
-  localStorage.setItem('onepct.ethosY', y); openEthos();
-}, 4000);
+  openEthos();
+}
+setTimeout(ethosAuto, 4000);
+{ let hidAt = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) hidAt = Date.now(); else if (hidAt && Date.now() - hidAt > 10 * 60e3) { hidAt = 0; setTimeout(ethosAuto, 1200); } }); }
 /* ---------- 💡 office lights: switch them off and the worker digs a desk lamp out of his drawer (left of the cat photo, shining on the books + keyboard);
    the intern borrows a smaller one, puts it right of her cactus, runs the plug to the socket on the pipe station (bottom-right of its right side) and only then switches it on ---------- */
 const drw = new THREE.Group(); desk.add(drw); drw.position.set(-.72, .6, -.3);
@@ -4487,4 +4641,4 @@ function lampTick(dt) {
   if (LT.cordHand) { if (plug.position.distanceToSquared(cordAt) > .0004) { cordAt.copy(plug.position); setCord('hand'); } } else cordAt.x = 1e9;
 }
 window.ROOM = { bakeSrc: () => ({ scene, R: RV + .25, objs: [desk, station, coolerG, vendG, coffeeG, tableG, sodaG, intG, plant, crate.g, ...walls.map(w => w.grp), ...pillars] }), // tools/bake: what the floor lightmap is baked from
-  playBall, ball: () => ball, setHQ, get hq() { return !!HQ.fx; }, get mwDoor() { return mwDoor; }, openRules, openEthos, editWord, showKeys, lights: () => ({ off: LT.off, k: LTS.k, w: LW.on, i: LI.on, wRun: LT.wRun, iRun: LT.iRun, cord: !!lcord }), lightsToggle, follow: w => w ? lockOn(w) : unFollow(), following: () => follow, iAct: () => intern.act, dog: () => dog, dogDo: async k => { const f = ({ beg: dogBeg, vend: dogVend, crate: dogCrate, roam: dogRoam, zoom: dogZoom, bark: dogBark, drink: dogDrink })[k]; if (!f) return; const h0 = dog.hold; dog.hold = true; try { await f(); } finally { dog.hold = h0; } }, obst: () => (refreshObst(), OBST), one: () => ONE, tomato() { const d = A.today(); A.S.pomo = A.S.pomo || {}; A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save(); crateRun(); return crate.shown; }, get crate() { return [crate.shown, pomoTotal(), crate.busy, intern.errand]; }, arrive: () => internArrive(), get vms() { return VMS; }, get bite() { return BITE; }, get sip() { SIP.ph = ((performance.now() / 1000) % 1); return SIP; }, ierr: k => internErrand(k), get wik() { return wIK; }, get tbag() { return TB && [TB.d, TB.n, TB.cap, tbag.g.visible, TB.placed]; }, errand, get word() { return word.text; }, holo(k) { holos.forEach((h, i) => (k == null || i === k) && h && h.perform()); }, get ikdbg() { const m = new THREE.Vector3(), h = new THREE.Vector3(), top = new THREE.Vector3(0, iIK.h, 0); I.mouth.getWorldPosition(m); I.R.hand.getWorldPosition(h); if (iIK.item) iIK.item.localToWorld(top); return { k: +iIK.k.toFixed(2), mode: iIK.mode, rimToMouth: +top.distanceTo(m).toFixed(3), handToTarget: +h.distanceTo(iIK.target).toFixed(3), sol: iIK.sol.map(v => +v.toFixed(2)), mouth: m.toArray().map(v => +v.toFixed(2)), hand: h.toArray().map(v => +v.toFixed(2)) }; }, idrink(table) { if (table) { iCup.visible = true; iCup.position.set(INT_SEAT[0] + .17, .745 + .0375, .52); iCup.rotation.set(0, 0, 0); return iDrink(iCup, .0375, true); } heldI = can2; can2.visible = true; intern.pose = 'can'; return iDrink(can2, .06, false); }, get iobj() { return intern; }, get can2() { return can2; }, get dq() { return { q: queue.length, busy, tubeBusy, wDel, iDel, pumping, away, calling, pomoScene, introOn, panicOn, inBag: night.inBag, iw: intern.where, ihere: intern.here, W: W.state }; }, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), set pomoLeft(ms) { pomoEnd = Date.now() + ms; pomoHalf = true; }, snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
+  playBall, ball: () => ball, setHQ, get hq() { return !!HQ.fx; }, get mwDoor() { return mwDoor; }, openRules, openEthos, iact: a => setIAct(a), get lap() { return LAP; }, get intG() { return intG; }, editWord, showKeys, lights: () => ({ off: LT.off, k: LTS.k, w: LW.on, i: LI.on, wRun: LT.wRun, iRun: LT.iRun, cord: !!lcord }), lightsToggle, follow: w => w ? lockOn(w) : unFollow(), following: () => follow, iAct: () => intern.act, dog: () => dog, dogDo: async k => { const f = ({ beg: dogBeg, vend: dogVend, crate: dogCrate, roam: dogRoam, zoom: dogZoom, bark: dogBark, drink: dogDrink })[k]; if (!f) return; const h0 = dog.hold; dog.hold = true; try { await f(); } finally { dog.hold = h0; } }, obst: () => (refreshObst(), OBST), one: () => ONE, tomato() { const d = A.today(); A.S.pomo = A.S.pomo || {}; A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save(); crateRun(); return crate.shown; }, get crate() { return [crate.shown, pomoTotal(), crate.busy, intern.errand]; }, arrive: () => internArrive(), get vms() { return VMS; }, get bite() { return BITE; }, get sip() { SIP.ph = ((performance.now() / 1000) % 1); return SIP; }, ierr: k => internErrand(k), get wik() { return wIK; }, get tbag() { return TB && [TB.d, TB.n, TB.cap, tbag.g.visible, TB.placed]; }, errand, get word() { return word.text; }, holo(k) { holos.forEach((h, i) => (k == null || i === k) && h && h.perform()); }, get ikdbg() { const m = new THREE.Vector3(), h = new THREE.Vector3(), top = new THREE.Vector3(0, iIK.h, 0); I.mouth.getWorldPosition(m); I.R.hand.getWorldPosition(h); if (iIK.item) iIK.item.localToWorld(top); return { k: +iIK.k.toFixed(2), mode: iIK.mode, rimToMouth: +top.distanceTo(m).toFixed(3), handToTarget: +h.distanceTo(iIK.target).toFixed(3), sol: iIK.sol.map(v => +v.toFixed(2)), mouth: m.toArray().map(v => +v.toFixed(2)), hand: h.toArray().map(v => +v.toFixed(2)) }; }, idrink(table) { if (table) { iCup.visible = true; iCup.position.set(INT_SEAT[0] + .17, .745 + .0375, .52); iCup.rotation.set(0, 0, 0); return iDrink(iCup, .0375, true); } heldI = can2; can2.visible = true; intern.pose = 'can'; return iDrink(can2, .06, false); }, get iobj() { return intern; }, get can2() { return can2; }, get dq() { return { q: queue.length, busy, tubeBusy, wDel, iDel, pumping, away, calling, pomoScene, introOn, panicOn, inBag: night.inBag, iw: intern.where, ihere: intern.here, W: W.state }; }, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), set pomoLeft(ms) { pomoEnd = Date.now() + ms; pomoHalf = true; }, snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };

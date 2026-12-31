@@ -662,7 +662,7 @@ function goalChart(g){let pts=[],tg=null,unit='',bars=false;const A=logsOf(g.id)
 /* ===== CAPSULE ===== */
 function vCapsule(){const ser=series(),cur=ser[ser.length-1].v;const days=new Set(S.logs.map(l=>l.d)).size;
  let h=`<h1>💌 타임캡슐</h1><p class="hsub">쌓인 기록이 증거가 돼요. 포인트로 사무실을 꾸미고, 한 해의 끝에서 열어 볼 편지도 여기에.</p>`;
- h+=`<blockquote class="ethq"><small>2027 · ETHOS</small>삶은 선물이고, 삶은 행복이다.<br>1분 1분이 행복의 영원일 수 있었다.<cite>— 도스토옙스키, 형에게 보낸 편지 (1849. 12. 22.)</cite></blockquote>`;
+ h+=`<blockquote class="ethq"><small>2027 · ETHOS</small>삶은 선물이고, 삶은 행복이다.<br>매 순간이 영원한 행복이 될 수도 있었다.<cite>— 도스토옙스키, 형에게 보낸 편지 (1849. 12. 22.)</cite></blockquote>`;
  if(M3D)h+=shopCard();
  if(!M3D){const t=today();h+=`<section class="card"><div class="ttl">📜 오늘 기록 <small>${fmtD(t)} · ${areasOn(t)}/${S.set.daily}</small></div><div class="log8">${GOALS.map(g=>{const on=g.monthly?savedIn(monthKey(t)):dayLogs(t).some(l=>l.g===g.id);return `<button data-open="${g.id}" style="--gc:${g.c}" class="${on?'on':''}"><span>${esc(g.e)}</span>${esc(g.n)}${on?' ✓':''}</button>`}).join('')}</div></section>`}
  if(!M3D)h+=shopCard();
