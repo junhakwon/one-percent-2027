@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const RAPIER_URL = 'https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs';
-const SHELLS = 20, EYE_Y = .036, EYE_X = .045, EYE_R = .019, EYE_Z = .0951; // big puppy eyes; EYE_Z = the fur surface in front of them (dog_skin.py prints it)
+const SHELLS = 20, EYE_Y = .035, EYE_X = .043, EYE_R = .014, EYE_Z = .0909; // big puppy eyes; EYE_Z = the fur surface in front of them (dog_skin.py prints it)
 const reflect = []; // materials that mirror the room softly; dimmed together with the office lights
 let envTex = null;
 function env(renderer) { if (!envTex) { const p = new THREE.PMREMGenerator(renderer), r = new RoomEnvironment(renderer); envTex = p.fromScene(r, .04).texture; p.dispose(); } return envTex; }
@@ -24,7 +24,7 @@ function furMaterial() {
     s.vertexShader = '#ifndef USE_UV1\nattribute vec2 uv1;\n#endif\nattribute float shell; uniform float furN; varying float vH; varying vec2 vS;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vH = (shell + 1.) / furN; vS = uv * 4.6; float fl = uv1.x / 20.;
       vec3 comb = vec3(0., -.55, -.85); comb -= normal * dot(comb, normal);   // hair lies back and down
-      transformed += normal * fl * vH * (1. - .3 * vH) + comb * fl * vH * vH * .75; if (fl < .003) transformed -= normal * .004;`);
+      transformed += normal * fl * vH * (1. - .3 * vH) + comb * fl * vH * vH * 1.25; if (fl < .003) transformed -= normal * .004;`);
     s.fragmentShader = 'uniform sampler2D furMap; varying float vH; varying vec2 vS;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       vec4 tuft = texture2D(furMap, vS); if (tuft.r < vH * .92) discard;
       float clump = texture2D(furMap, vS * .13).g;
@@ -52,7 +52,7 @@ export function dressDog(o) {
     joints.forEach((j, i) => { j.position.copy(was[i][0]); j.quaternion.copy(was[i][1]); j.scale.copy(was[i][2]); });
     for (const h of hide) h.visible = false;
     const glint = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
-    eyes.forEach((e, i) => { const s = i ? 1 : -1; e.geometry = new THREE.SphereGeometry(EYE_R, 24, 18); e.material = shiny(new THREE.MeshStandardMaterial({ color: 0x2b1408, roughness: .3 }), .12, renderer); e.position.set(s * EYE_X, EYE_Y, EYE_Z - EYE_R * .45); e.rotation.y = s * .12; /* warm dark brown, set into the face */
+    eyes.forEach((e, i) => { const s = i ? 1 : -1; e.geometry = new THREE.SphereGeometry(EYE_R, 24, 18).scale(1, .72, 1); /* almond */ e.material = shiny(new THREE.MeshStandardMaterial({ color: 0x2b1408, roughness: .3 }), .12, renderer); e.position.set(s * EYE_X, EYE_Y, EYE_Z - EYE_R * .45); e.rotation.y = s * .38; /* warm dark brown, set into the face */
       // two catchlights: what makes a puppy look alive and sweet instead of sleepy
       const g1 = new THREE.Mesh(new THREE.SphereGeometry(EYE_R * .2, 10, 8), glint); g1.position.set(EYE_R * .28, EYE_R * .32, EYE_R * .9); e.add(g1);
       const g2 = new THREE.Mesh(new THREE.SphereGeometry(EYE_R * .09, 8, 6), glint); g2.position.set(-EYE_R * .25, -EYE_R * .3, EYE_R * .95); e.add(g2); });

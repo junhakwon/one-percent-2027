@@ -22,31 +22,32 @@ def seg(bone, a, b, r1, r2, o=(0, 0, 0)):
     for i in range(n + 1): t = i / n; r = r1 + (r2 - r1) * t; ell(bone, a.lerp(b, t), (r, r, r), o)
 
 HIP = Vector((0, .42, -.2)); HEAD = HIP + Vector((0, .25, .5)); NECK = HIP + Vector((0, .12, .39))
-# puppy proportions: a bigger round head (HS), short soft muzzle, big eyes (EX, EY, ER: where room.js / corner.js seat the eyeballs), chubby legs
-HS = 1.15; EX, EY, ER = .045, .036, .019   # eyes: modest, close-set, facing forward (big glassy bulging ones read as scary)
-B = 1.08  # trunk girth
+# realistic golden retriever, modelled after studio reference models: head in proportion, muzzle as long as the skull with a clear
+# stop, small dark almond eyes at the stop (EX, EY, ER: where corner.js seats the eyeballs), big soft ears, long straight legs
+HS = 1.0; EX, EY, ER = .043, .035, .014
+B = 1.0  # trunk girth
 # trunk (spine space)
 for c, r in [((0, .07, -.05), (.115, .12, .125)), ((0, .085, .12), (.105, .11, .15)), ((0, .045, .29), (.12, .15, .15)), ((0, .04, .4), (.098, .125, .085)), ((0, -.075, .24), (.065, .04, .13)), ((0, -.03, .43), (.08, .1, .06))]:
     ell('rib' if c[2] > .1 else 'spine', c, (r[0] * B, r[1] * B, r[2]), HIP)
 for s in (-1, 1): ell('rib', (s * .058, .06, .36), (.055, .1, .085), HIP); ell('spine', (s * .06, .03, -.03), (.06, .11, .105), HIP)
 # neck, thick at the shoulders and joining the back of the skull
 seg('neck', (0, .13, .4), (0, .235, .475), .086, .07, HIP); ell('neck', (0, .1, .45), (.06, .09, .05), HIP, rx=.4)
-# head: big round dome, soft stop, short rounded muzzle, chubby cheeks (all scaled by HS about the head joint)
+# head: skull, occiput, a clear stop, a long deep muzzle, cheeks, soft brows over the eyes, lip pads (scaled by HS about the head joint)
 def hd_(c, r): ell('head', tuple(v * HS for v in c), tuple(v * HS for v in r), HEAD)
-for c, r in [((0, .025, -.01), (.104, .094, .1)), ((0, .062, -.035), (.074, .05, .066)), ((0, -.016, .085), (.046, .034, .06)), ((0, -.036, .092), (.046, .032, .052)), ((0, -.022, .12), (.036, .03, .026))]: hd_(c, r)
+for c, r in [((0, .025, -.01), (.092, .085, .098)), ((0, .055, -.05), (.06, .04, .055)), ((0, .04, .045), (.05, .034, .05)), ((0, -.012, .1), (.044, .04, .075)), ((0, -.03, .12), (.045, .034, .07)), ((0, -.018, .17), (.036, .03, .035))]: hd_(c, r)
 for s in (-1, 1):
-    hd_((s * .036, .07, .035), (.03, .02, .026));  # soft brows, above the eyes (not over them)
-    hd_((s * .05, -.042, .03), (.05, .04, .05)); hd_((s * .024, -.046, .098), (.026, .023, .04))
+    hd_((s * .032, .056, .05), (.028, .018, .024))  # soft brows just above the eyes
+    hd_((s * .05, -.03, .02), (.045, .045, .05)); hd_((s * .022, -.04, .13), (.026, .024, .055))
 # legs
 for side, x in (('L', -.085), ('R', .085)):
     o = HIP + Vector((x, 0, .4)); f, k = 'f' + side, 'fk' + side
-    seg(f, (0, .02, 0), (0, -.2, 0), .058, .044, o); ell(f, (0, -.12, -.03), (.022, .06, .026), o)
-    ko = o + Vector((0, -.21, 0)); seg(k, (0, 0, 0), (0, -.165, .004), .043, .038, ko); ell(k, (0, -.18, .024), (.05, .03, .058), ko)
-    for tx in (-.03, -.01, .01, .03): ell(k, (tx, -.186, .072 - abs(tx) * .4), (.016, .016, .02), ko)
+    seg(f, (0, .02, 0), (0, -.2, 0), .052, .038, o); ell(f, (0, -.12, -.03), (.022, .06, .026), o)
+    ko = o + Vector((0, -.21, 0)); seg(k, (0, 0, 0), (0, -.165, .004), .036, .031, ko); ell(k, (0, -.18, .024), (.043, .026, .054), ko)
+    for tx in (-.028, -.009, .009, .028): ell(k, (tx, -.186, .068 - abs(tx) * .4), (.014, .014, .018), ko)
     o = HIP + Vector((x, 0, 0)); b, k = 'b' + side, 'bk' + side
-    ell(b, (0, -.05, 0), (.064, .11, .085), o); seg(b, (0, -.06, 0), (0, -.2, -.012), .06, .045, o); ell(b, (0, -.1, -.055), (.024, .07, .034), o)
-    ko = o + Vector((0, -.21, 0)); seg(k, (0, 0, -.01), (0, -.165, .002), .043, .038, ko); ell(k, (0, -.18, .024), (.05, .03, .058), ko)
-    for tx in (-.03, -.01, .01, .03): ell(k, (tx, -.186, .072 - abs(tx) * .4), (.016, .016, .02), ko)
+    ell(b, (0, -.05, 0), (.064, .11, .085), o); seg(b, (0, -.06, 0), (0, -.2, -.012), .056, .04, o); ell(b, (0, -.1, -.055), (.024, .07, .034), o)
+    ko = o + Vector((0, -.21, 0)); seg(k, (0, 0, -.01), (0, -.165, .002), .036, .031, ko); ell(k, (0, -.18, .024), (.043, .026, .054), ko)
+    for tx in (-.028, -.009, .009, .028): ell(k, (tx, -.186, .068 - abs(tx) * .4), (.014, .014, .018), ko)
 # tail: rest curve of the rig (first joint +.35 rad up?, then .22 per joint); same maths as three.js rotation.x = a
 p, a, tails = HIP + Vector((0, .07, -.06)), 0, []
 for i in range(4):
@@ -79,11 +80,11 @@ E = np.array([e.vertices[:] for e in body.data.edges]); deg = np.bincount(E.rave
 for _ in range(7):
     s = np.zeros_like(Wt); np.add.at(s, E[:, 0], Wt[E[:, 1]]); np.add.at(s, E[:, 1], Wt[E[:, 0]]); Wt = .4 * Wt + .6 * s / np.maximum(deg, 1)
 
-FUR, LIGHT, DARK, PAW, LIP = map(lin, ('cf8d3c', 'efcf98', 'a8672a', 'e6c08a', '3a2418'))
+FUR, LIGHT, DARK, PAW, LIP = map(lin, ('d9a560', 'f0d9ab', 'b98544', 'ead0a0', '2e1d14'))   # pale cream-gold, not orange
 def mix(a, b, t): return a + (b - a) * np.asarray(t)[..., None]
 def paint(P):
     h = P - np.array(HEAD); s = P - np.array(HIP); hd = ss(.36, .44, s[:, 2]) * ss(.12, .2, s[:, 1])
-    c = np.tile(FUR, (len(P), 1)); L = np.full(len(P), .024)
+    c = np.tile(FUR, (len(P), 1)); L = np.full(len(P), .019)   # a flat-lying retriever coat, not a curly doodle
     c = mix(c, DARK, ss(.13, .21, s[:, 1]) * (1 - hd) * .4)                                              # darker saddle
     mid = ss(.105, .02, np.abs(s[:, 0])) * ss(.24, .31, P[:, 1])                                          # only the middle of the trunk, never the legs
     c = mix(c, LIGHT, np.maximum(ss(.0, -.13, s[:, 1]), ss(.33, .5, s[:, 2]) * ss(.17, -.02, s[:, 1])) * mid * .8)   # belly, bib
@@ -94,7 +95,7 @@ def paint(P):
     c = np.where(hd[:, None] > .5, mix(mix(np.tile(FUR, (len(P), 1)), LIGHT, ss(.07, .16, h[:, 2]) * .35), DARK, ss(.05, .1, h[:, 1]) * .25), c)
     L = np.where(hd > .5, .014 - .011 * ss(-.03, .05, h[:, 2]), L);   # short velvet fur on the face, fluffier behind it L = L * (1 - .75 * np.exp(-((np.linalg.norm(P - (np.array(NECK) + np.array([0, .076, .065])), axis=1) - .1) / .02) ** 2) * (np.abs((P - np.array(NECK)) @ np.array([0, .763, .646]) - .1) < .022))   # flattened under the collar
     eye = np.sqrt((np.abs(h[:, 0]) - EX) ** 2 + (h[:, 1] - EY) ** 2) ; c = mix(c, LIP, ss(ER + .003, ER - .003, eye) * (h[:, 2] > .03) * .35); L = np.where((eye < ER + .005) & (h[:, 2] > .03), .002, np.where((eye < ER + .03) & (h[:, 2] > .02), np.minimum(L, .0025 + .06 * np.maximum(eye - ER - .005, 0)), L))   # bare rim + short fur around the big eyes
-    c = mix(c, LIP, ss(-.07, -.08, h[:, 1]) * ss(.1, .13, h[:, 2]) * (hd > .5) * .5)                     # thin lip line under the muzzle
+    c = mix(c, LIP, ss(.007, .002, np.abs(h[:, 1] + .05)) * ss(.01, .03, h[:, 2]) * ss(.012, .02, np.abs(h[:, 0])) * (hd > .5) * .85)   # dark lip line along the mouth
     return c, L
 def finish(o, col, L, weights, rot=None):
     me = o.data; n = len(me.vertices)
@@ -116,14 +117,14 @@ c, L = paint(P); finish(body, c, L, Wt); parts = [body]
 def extra(name, bone, items, col, ln, faces, res=.0028):
     o = mods(metab(name, items, res), faces, 1); p = coords(o.data); C, LL = col(p), np.full(len(p), ln); finish(o, C, LL, rigid(len(p), bone)); parts.append(o)
 Z = Matrix.Identity(3).to_quaternion()
-JO = HEAD + Vector((0, -.07, .06)); extra('jaw', 'jaw', [(0, JO + Vector(c), r, Z) for c, r in [((0, .0, .04), (.036, .015, .046)), ((0, -.002, .01), (.044, .02, .032))]], lambda p: mix(np.tile(LIGHT, (len(p), 1)), LIP, ss(.055, .1, p[:, 2] - JO.z) * .25), .004, 500)
+JO = HEAD + Vector((0, -.07, .06)); extra('jaw', 'jaw', [(0, JO + Vector(c), r, Z) for c, r in [((0, .012, .06), (.03, .013, .062)), ((0, .006, .012), (.04, .02, .035))]], lambda p: mix(np.tile(FUR, (len(p), 1)) * .6 + np.tile(LIGHT, (len(p), 1)) * .4, LIP, ss(.06, .12, p[:, 2] - JO.z) * .35), .004, 500)   # tucked up under the muzzle, coat-coloured
 for s, b in ((-1, 'earL'), (1, 'earR')):
-    R = Matrix.Rotation(s * .22, 3, 'Z'); EO = HEAD + Vector((s * .1, .062, -.005)); q = R.to_quaternion()
-    it = [(0, EO + R @ Vector((s * x, y, z)), tuple(v * 1.15 for v in r), q) for x, y, z, r in [(.004, -.005, .005, (.018, .03, .046)), (.014, -.055, .015, (.0135, .055, .058)), (.018, -.104, .02, (.012, .045, .05))]]
+    R = Matrix.Rotation(s * .22, 3, 'Z'); EO = HEAD + Vector((s * .082, .072, -.02)); q = R.to_quaternion()   # big soft flaps from the top of the skull down to the jaw
+    it = [(0, EO + R @ Vector((s * x, y, z)), tuple(v * 1.25 for v in r), q) for x, y, z, r in [(.004, -.005, .005, (.018, .03, .046)), (.014, -.06, .015, (.0135, .055, .058)), (.018, -.115, .02, (.012, .045, .05))]]
     extra(b, b, it, lambda p: mix(np.tile(DARK, (len(p), 1)), FUR, ss(-.02, -.13, p[:, 1] - EO.y) * .5), .017, 700)
 # the nose sits ON the muzzle tip (found by a ray), so it can never sink inside it
 NY = -.012 * HS; ok, loc, *_ = body.ray_cast(Vector((0, HEAD.y + NY, 1)), Vector((0, 0, -1))); NZ = (loc.z if ok else HEAD.z + .17) - HEAD.z; print('NOSE_Z', round(NZ, 4))
-BLK = lin('14110f'); extra('nose', 'head', [(0, HEAD + Vector(c), r, Z) for c, r in [((0, NY, NZ - .002), (.022, .016, .015)), ((0, NY - .013, NZ - .006), (.008, .009, .008))]], lambda p: np.tile(BLK, (len(p), 1)), 0, 400, .0022)
+BLK = lin('14110f'); extra('nose', 'head', [(0, HEAD + Vector(c), r, Z) for c, r in [((0, NY, NZ - .002), (.026, .019, .017)), ((0, NY - .015, NZ - .007), (.009, .01, .009))]], lambda p: np.tile(BLK, (len(p), 1)), 0, 400, .0022)
 
 bpy.ops.object.select_all(action='DESELECT')
 for o in parts: o.select_set(True)
