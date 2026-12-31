@@ -768,14 +768,14 @@ const W_BOX = [.21, .02, .56, .12], I_BOX = [.205, .02, .54, .125];
 
 // worker's right arm reaching a world point (coordinate descent, like the intern's iIK); wIK.k blends the pose to it
 const wIK = { k: 0, target: new THREE.Vector3(), sol: [-1.3, 0, .1, -.4] }, _wv = new THREE.Vector3(), _wv2 = new THREE.Vector3();
-const W_LIM = [[-3.1, .6], [-1.5, 1.5], [-.8, 1.3], [-2.65, 0]], W_SEEDS = [[-1.2, 0, .1, -1.5], [-.8, .35, .2, -1.2], [-1.6, -.2, 0, -.9], [-.4, .2, .3, -1.8]];
+const W_LIM = [[-3.1, .6], [-1.5, 1.5], [-.8, 1.3], [-2.65, 0]], W_SEEDS = [[-1.2, 0, .1, -1.5], [-.8, .35, .2, -1.2], [-1.6, -.2, 0, -.9], [-.4, .2, .3, -1.8], [-1.0, .25, .15, -2.3], [-1.5, .45, .25, -2.1], [-.6, .1, .35, -2.5], [-2, 1.4, -.2, -1.45], [-1.7, 1.2, 0, -1.9], [-2.3, 1.45, -.4, -1.1], [-1.4, 1.0, .2, -2.2]]; /* the last seven: hand to the face (the shoulder must twist far in) */
 function wArmIK() {
   const R = W.R, base = [R.sh.rotation.x, R.sh.rotation.y, R.sh.rotation.z, R.el.rotation.x], q = wIK.sol;
   const set = a => { R.sh.rotation.set(a[0], a[1], a[2]); R.el.rotation.x = a[3]; R.sh.updateMatrixWorld(true); };
   const cost = () => { R.hand.getWorldPosition(_wv); return _wv.distanceToSquared(wIK.target) + 2e-4 * q[1] * q[1]; };
   W.root.updateMatrixWorld(true);
   const solve = (s, n) => { q.splice(0, 4, ...s); set(q); let c = cost(), st = .3; for (let it = 0; it < n; it++) { for (let j = 0; j < 4; j++) for (const d of [st, -st]) { const o = q[j]; q[j] = clamp(o + d, W_LIM[j][0], W_LIM[j][1]); set(q); const c2 = cost(); if (c2 < c) c = c2; else q[j] = o; } st *= .62; } return c; };
-  let best = q.slice(), bc = solve(best, 14);
+  let bc = solve(q.slice(), 14), best = q.slice(); /* copy after the solve: the warm result itself */
   if (bc > 4e-4) for (const s of W_SEEDS) { const c = solve(s, 16); if (c < bc) { bc = c; best = q.slice(); } } /* a straight arm is a local minimum when the target is close: try bent-elbow starts */
   q.splice(0, 4, ...best);
   set(base.map((b, i) => lerp(b, q[i], wIK.k)));
@@ -789,6 +789,12 @@ function applyPose(dt, t) {
   W.LL.hip.rotation.x = cur.hl; W.LR.hip.rotation.x = cur.hr; W.LL.kn.rotation.x = cur.kl; W.LR.kn.rotation.x = cur.kr;
   let dy = W.yawT - W.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); W.yaw += dy * (REDUCE ? 1 : 1 - Math.exp(-dt * 9));
   W.root.position.set(W.x, 0, W.z); W.root.rotation.y = W.yaw; W.root.visible = !W.out;
+  { const B = BITE.W, on = !!(heldR && heldR.userData.bite && (W.arms === 'eat' || W.sitAct === 'eat') && heldR.visible);
+    if (on && !B.on) B.t0 = t; B.on = on; if (on) B.item = heldR;
+    if (on || B.k > 0) { B.k = clamp(B.k + (on ? dt * 5 : -dt * 5), 0, 1); if (B.item) biteAim(B, B.item, mouth, W.yaw, wIK, t); wIK.k = B.k; if (!B.k) B.item = null; } }
+  { const on = !!(heldR && heldR.userData.sip && W.arms === 'drink' && heldR.visible);
+    if (on && !SIP.on) SIP.t0 = t; SIP.on = on; if (on) SIP.item = heldR;
+    if (on || SIP.k > 0) { SIP.k = clamp(SIP.k + (on ? dt * 3.5 : -dt * 3.5), 0, 1); if (SIP.item) sipAim(SIP.item, t); wIK.k = SIP.k; if (!SIP.k) SIP.item = null; } }
   if (wIK.k > 0) wArmIK();
   if (vmHolds.size) vmHoldTick('W');
   mouth.rotation.z = W.state === 'sit' && idleVar !== 'stretch' && W.call !== 'love' ? 0 : Math.PI; mouth.position.y = mouth.rotation.z ? .145 : .13; if (W.mz) mouth.position.z = W.mz[mouth.rotation.z ? 1 : 0]; // frown at desk, smile when moving
@@ -1725,7 +1731,7 @@ const bottle = mesh(new THREE.CylinderGeometry(.17, .17, .5, 24), new THREE.Mesh
 const bubbles = Array.from({ length: 6 }, (_, i) => mesh(new THREE.SphereGeometry(.018, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8 }), coolerG, (i % 3 - 1) * .06, 1.08, ((i >> 1) % 2 - .5) * .08, false));
 bubbles.forEach(b => b.visible = false);
 const stream = mesh(new THREE.CylinderGeometry(.008, .008, .16, 6), new THREE.MeshBasicMaterial({ color: 0x93c5fd, transparent: true, opacity: .8 }), coolerG, -.07, .76, .24, false); stream.visible = false;
-const cup = mesh(new THREE.CylinderGeometry(.032, .022, .075, 14), M(0xffffff, { roughness: .9 }), scene, 0, 0, 0); cup.visible = false;
+const cup = mesh(new THREE.CylinderGeometry(.032, .022, .075, 14), M(0xffffff, { roughness: .9 }), scene, 0, 0, 0); cup.visible = false; cup.userData.sip = { h: .0375, r: .03 };
 
 const vendG = new THREE.Group(); scene.add(vendG); vendG.position.set(-3.55, 0, .7); vendG.rotation.y = Math.PI / 2;
 // US-style glass-front snack machine: hollow cabinet, lit white interior, 5 rows x 5 spiral coils (A1..E5),
@@ -1873,6 +1879,7 @@ function mkCrackers() {
 }
 const mkCracker = () => { const c = mesh(new THREE.BoxGeometry(.046, .008, .046), M(0xd99a3e, { roughness: .85 }), scene, 0, 0, 0, false); c.visible = false; return c; };
 const wPlate = mkCrackers(), iPlate = mkCrackers(), wCrk = mkCracker(), iCrk = mkCracker();
+wCrk.userData.bite = iCrk.userData.bite = { axis: 'z', L: .023 };
 const wBox = mesh(new THREE.BoxGeometry(.085, .13, .04), M(0xb91c1c, { roughness: .5 }), scene, 0, 0, 0, false); wBox.visible = false;
 const crunch = () => alarmOn() && noise(.09, 2200, 5200, .04);
 let lastBreak = performance.now() - 17 * 60e3;   // first break possible after a few minutes, then at most every ~20 min
@@ -1914,7 +1921,7 @@ function mugGrip(tilt) {
   mugAx.set(Math.cos(W.yaw), 0, -Math.sin(W.yaw)); mugQt.setFromAxisAngle(mugAx, -tilt); mugQ.premultiply(mugQt);
 }
 function breakTick(dt, t) {
-  if (heldR) { W.R.hand.getWorldPosition(heldR.position); heldR.rotation.y = W.yaw; }
+  if (heldR) { W.R.hand.getWorldPosition(heldR.position); heldR.rotation.y = W.yaw; if (BITE.W.k > 0 && BITE.W.item === heldR) biteItem(BITE.W, heldR, W.R.hand, mouth); else if (SIP.k > 0 && SIP.item === heldR) sipItem(heldR); }
   const cp = W.state === 'sit' && idleVar === 'coffee' && coffee > 0 && !mugCarry ? cupPhase(idleT) : null;
   mugK = cp ? cp.k : lerp(mugK, 0, 1 - Math.exp(-dt * 7));
   mugGrip(mugCarry || !cp ? 0 : cp.tilt); mug.parent.worldToLocal(tmp3);
@@ -2582,6 +2589,38 @@ const SODA_AT = [-2.72, 1.68];
 
 /* ---------- vending for real: pay (bill + quarters), key in the code or press the drink, it drops, bend down, push the flap, take it ----------
    Dynamic parts live in their own group that copies the machine's transform (flatten() merges everything inside vendG/sodaG). */
+
+/* ---------- eating = the snack really touches the mouth: the arm (IK) brings it up until its end meets the lips, holds for the bite,
+   lowers it to the chest while chewing. Items say how to hold them: userData.bite = { axis: 'y'|'z', L: half length along that axis } ---------- */
+const BITE = { W: { on: false, k: 0, t0: 0, up: 0 }, I: { on: false, k: 0, t0: 0, up: 0 } }, _bm = new THREE.Vector3(), _bh = new THREE.Vector3(), _bf = new THREE.Vector3(), _bd = new THREE.Vector3(), _bq = new THREE.Quaternion(), _bq2 = new THREE.Quaternion(), _bY = new THREE.Vector3(0, 1, 0), _bZ = new THREE.Vector3(0, 0, 1);
+function biteAim(B, item, mouthObj, yaw, ik, t) {
+  mouthObj.getWorldPosition(_bm); _bf.set(Math.sin(yaw), 0, Math.cos(yaw));
+  const L = item.userData.bite.L, ph = ((t - B.t0) / 2.4) % 1;
+  B.up = ph < .3 ? ease(ph / .3) : ph < .58 ? 1 : 1 - ease((ph - .58) / .42);
+  _bh.copy(_bm).addScaledVector(_bf, .27); _bh.y -= .3;                       // resting in front of the chest
+  _bd.copy(_bm).addScaledVector(_bf, .03 + L); _bd.y -= .02;                  // the hand, one snack-length in front of the lips
+  ik.target.lerpVectors(_bh, _bd, B.up);
+}
+function biteItem(B, item, hand, mouthObj) { // the snack sits between the fingers and the mouth, its end pointing at the lips
+  hand.getWorldPosition(_bh); mouthObj.getWorldPosition(_bm); _bd.subVectors(_bm, _bh); const dist = _bd.length(); _bd.normalize();
+  const L = item.userData.bite.L; item.position.copy(_bh).addScaledVector(_bd, clamp(dist - L, .02, .05));
+  _bq.setFromUnitVectors(item.userData.bite.axis === 'z' ? _bZ : _bY, _bd); item.quaternion.slerp(_bq, B.k);
+}
+
+/* drinking = the rim on the lips: the can (or cup) tilts toward his face, its top edge resting on the mouth, his right hand on its side.
+   Items say how: userData.sip = { h: half height, r: radius } */
+const SIP = { on: false, k: 0, t0: 0, item: null }, _sr = new THREE.Vector3(), _sa = new THREE.Vector3();
+function sipAim(item, t) {
+  const { h, r } = item.userData.sip, u = ((t - SIP.t0) / 2.4) % 1, phi = .55 + .75 * (.5 - .5 * Math.cos(u * TAU)); // tip up, sip, ease back
+  mouth.getWorldPosition(_bm); _bf.set(Math.sin(W.yaw), 0, Math.cos(W.yaw)); _sr.set(-Math.cos(W.yaw), 0, Math.sin(W.yaw));
+  _sa.set(0, Math.cos(phi), 0).addScaledVector(_bf, -Math.sin(phi)).normalize(); SIP.ax = _sa;
+  _bd.copy(_bm).addScaledVector(_bf, r * .75).addScaledVector(_sa, -h);      // can centre: its top edge on the lips
+  wIK.target.copy(_bd).addScaledVector(_sr, r + .012);                        // the hand holds its side
+}
+function sipItem(item) {
+  const { r } = item.userData.sip; W.R.hand.getWorldPosition(_bh); _sr.set(-Math.cos(W.yaw), 0, Math.sin(W.yaw));
+  item.position.copy(_bh).addScaledVector(_sr, -(r + .012)); _bq.setFromUnitVectors(_bY, SIP.ax || _bY); item.quaternion.slerp(_bq, SIP.k);
+}
 const VZ = .37;
 function vmMake(g, o) {
   const x = new THREE.Group(); scene.add(x); x.position.copy(g.position); x.rotation.copy(g.rotation);
@@ -2700,7 +2739,7 @@ async function vmSnack(stuck, itemOv, pick, a = VA.W) {
     let typed = '';
     for (const ch of code) { const [px, py] = keyAt(ch); await vmPush(a, vm, px, py, .362, .046, .034); typed += ch; vm.lcd(typed, typed.length < 2 ? 'SELECT' : '$' + price.toFixed(2) + ' ✓'); }
     await aDrop(a, .35); vm.lcd('VENDING…'); if (alarmOn()) noise(1.2, 120, 90, .06);
-    if (!itemOv) scene.add(item); item.visible = true; item.castShadow = true;
+    if (!itemOv) { scene.add(item); item.userData.bite = { axis: 'y', L: ROWGEO[r][1] / 2 }; } item.visible = true; item.castShadow = true;
     const s0 = src.position.clone(), put = (lx, ly, lz, rz) => { item.position.copy(vm.pt(lx, ly, lz)); item.rotation.set(0, vendG.rotation.y, rz); };
     await step(1.2 * (stuck ? .6 : 1), u => put(s0.x, s0.y, lerp(s0.z, stuck ? .23 : .27, u), Math.sin(u * TAU * 2) * .03));
     if (stuck) { a.say('어…? 걸렸다 😱', 1.3); await wait(1.0); a.pose(a.shake); a.say(a.k === 'I' ? '앗 제 과자…!! 😭' : '으아아 내 과자!! 💢', 1.5); const v0 = vendG.position.clone();
@@ -2729,7 +2768,7 @@ async function vmSoda(picks, items, a = VA.W) {
   setTimeout(() => vm.lcd(...vm.o.idle), 2500);
 }
 
-const can = new THREE.Group(); scene.add(can); can.visible = false;
+const can = new THREE.Group(); scene.add(can); can.visible = false; can.userData.sip = { h: .066, r: .033 };
 const canM = M(0xdc2626, { roughness: .3, metalness: .5 });
 mesh(new THREE.CylinderGeometry(.033, .033, .12, 16), canM, can, 0, 0, 0); mesh(new THREE.CylinderGeometry(.03, .033, .012, 16), M(0xd1d5db, { metalness: .8, roughness: .2 }), can, 0, .066, 0);
 // smartphone (held in both hands)
@@ -3073,7 +3112,7 @@ function iArmIK() {
     ikC.copy(ikM).addScaledVector(ikV, .014).addScaledVector(ax, -iIK.h); iIK.axis = ax.clone();
     iIK.target.copy(ikC).addScaledVector(ikA, .042);
   } else I.root.updateMatrixWorld(true);
-  if (ikSolve(iIK.target, iIK.sol) > 4e-4 && iIK.mode === 'reach') { let best = iIK.sol.slice(), bc = ikSolve(iIK.target, best); for (const sd of W_SEEDS) { const q = sd.slice(), c = ikSolve(iIK.target, q); if (c < bc) { bc = c; best = q; } } iIK.sol = best; ikSet(best); }
+  if (ikSolve(iIK.target, iIK.sol) > 4e-4 && (iIK.mode === 'reach' || iIK.mode === 'bite')) { let best = iIK.sol.slice(), bc = ikSolve(iIK.target, best); for (const sd of W_SEEDS) { const q = sd.slice(), c = ikSolve(iIK.target, q); if (c < bc) { bc = c; best = q; } } iIK.sol = best; ikSet(best); }
   const q = base.map((b, i) => lerp(b, iIK.sol[i], k)); ikSet(q);
   // the held cup follows the hand: beside the palm, tilted toward the lips
   if (heldI && heldI === iIK.item) {
@@ -3188,8 +3227,12 @@ function internTick(dt, t) {
   if (!inter.on && !intern.errand && intern.where === 'desk' && !intern.meal && !intern.gone && !introOn && !mealPhase() && nightPhase() !== 'sleep' && !pomoEnd && (intern.errT = (intern.errT ?? 60) - dt) <= 0) {
     intern.errT = 150 + Math.random() * 150; internErrand(performance.now() - (intern.lastBreak ?? performance.now() - 15 * 60e3) > 18 * 60e3 && !nightPhase() && Math.random() < .4 ? 'snackbreak' : ['cooler', 'coffee', 'vend', 'soda', 'stroll', 'stroll'][Math.floor(Math.random() * 6)]); }
   if (heldI && !(iIK.k > 0 && heldI === iIK.item)) { I.R.hand.getWorldPosition(heldI.position); heldI.rotation.y = intern.yaw; }
+  { const B = BITE.I, on = !!(heldI && heldI.userData.bite && (intern.pose === 'snack' || intern.pose === 'eat') && heldI.visible && (!iIK.mode || iIK.mode === 'bite'));
+    if (on && !B.on) B.t0 = t; B.on = on; if (on) B.item = heldI;
+    if (on || B.k > 0) { B.k = clamp(B.k + (on ? dt * 5 : -dt * 5), 0, 1); if (B.item) { iIK.mode = 'bite'; iIK.item = null; biteAim(B, B.item, I.mouth, intern.yaw, iIK, t); iIK.k = B.k; } if (!B.k) { B.item = null; if (iIK.mode === 'bite') { iIK.mode = null; iIK.k = 0; } } } }
   internPose(dt, t);
   if (vmHolds.size) vmHoldTick('I');
+  if (BITE.I.k > 0 && BITE.I.item && heldI === BITE.I.item) biteItem(BITE.I, heldI, I.R.hand, I.mouth);
   if (iHeld === 'cap') iHandsMid(cap.position);
   else if (iHeld === 'scroll') { iHandsMid(rolled2.position); rolled2.rotation.y = intern.yaw; }
   else if (iHeld === 'tbag') { iHandsMid(tbag.g.position); tbag.g.position.y -= .2 * tbag.sc; tbag.g.position.addScaledVector(iFwd(tmp2), .06); tbag.g.rotation.y = intern.yaw; }
@@ -3380,7 +3423,7 @@ mesh(new THREE.CylinderGeometry(.035, .028, .085, 16, 1, true), M(0xf8fafc, { ro
 mesh(new THREE.CircleGeometry(.028, 16), M(0xf8fafc), iCoffee, 0, -.042, 0, false).rotation.x = Math.PI / 2;
 mesh(new THREE.CircleGeometry(.033, 16), M(0x3b1f0e, { roughness: .3 }), iCoffee, 0, .03, 0, false).rotation.x = -Math.PI / 2;
 mesh(new THREE.CylinderGeometry(.037, .036, .025, 16), M(0x92400e, { roughness: .9 }), iCoffee, 0, -.005, 0, false);   // cardboard sleeve
-const iSnack = new THREE.Group(); scene.add(iSnack); iSnack.visible = false;
+const iSnack = new THREE.Group(); scene.add(iSnack); iSnack.visible = false; iSnack.userData.bite = { axis: 'y', L: .065 };
 mesh(new THREE.BoxGeometry(.1, .13, .03), M(0xf59e0b, { roughness: .5 }), iSnack, 0, 0, 0, false); mesh(new THREE.BoxGeometry(.1, .03, .031), M(0xdc2626), iSnack, 0, .03, 0, false);
 const I_TO_BREAK = [[2.4, 1.7], [.1, 2.05], [-1.45, 1.25]], I_TBL_ITEM = new THREE.Vector3(TABLE[0] + .22, .765, TABLE[1] + .1);
 const ERR = {
@@ -4317,4 +4360,4 @@ function lampTick(dt) {
   if (LT.cordHand) { if (plug.position.distanceToSquared(cordAt) > .0004) { cordAt.copy(plug.position); setCord('hand'); } } else cordAt.x = 1e9;
 }
 window.ROOM = { bakeSrc: () => ({ scene, R: RV + .25, objs: [desk, station, coolerG, vendG, coffeeG, tableG, sodaG, intG, plant, crate.g, ...walls.map(w => w.grp), ...pillars] }), // tools/bake: what the floor lightmap is baked from
-  playBall, ball: () => ball, setHQ, get hq() { return !!HQ.fx; }, get mwDoor() { return mwDoor; }, openRules, editWord, showKeys, lights: () => ({ off: LT.off, k: LTS.k, w: LW.on, i: LI.on, wRun: LT.wRun, iRun: LT.iRun, cord: !!lcord }), lightsToggle, follow: w => w ? lockOn(w) : unFollow(), following: () => follow, iAct: () => intern.act, dog: () => dog, dogDo: async k => { const f = ({ beg: dogBeg, vend: dogVend, crate: dogCrate, roam: dogRoam, zoom: dogZoom, bark: dogBark, drink: dogDrink })[k]; if (!f) return; const h0 = dog.hold; dog.hold = true; try { await f(); } finally { dog.hold = h0; } }, obst: () => (refreshObst(), OBST), one: () => ONE, tomato() { const d = A.today(); A.S.pomo = A.S.pomo || {}; A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save(); crateRun(); return crate.shown; }, get crate() { return [crate.shown, pomoTotal(), crate.busy, intern.errand]; }, arrive: () => internArrive(), get vms() { return VMS; }, ierr: k => internErrand(k), get wik() { return wIK; }, get tbag() { return TB && [TB.d, TB.n, TB.cap, tbag.g.visible, TB.placed]; }, errand, get word() { return word.text; }, holo(k) { holos.forEach((h, i) => (k == null || i === k) && h && h.perform()); }, get ikdbg() { const m = new THREE.Vector3(), h = new THREE.Vector3(), top = new THREE.Vector3(0, iIK.h, 0); I.mouth.getWorldPosition(m); I.R.hand.getWorldPosition(h); if (iIK.item) iIK.item.localToWorld(top); return { k: +iIK.k.toFixed(2), mode: iIK.mode, rimToMouth: +top.distanceTo(m).toFixed(3), handToTarget: +h.distanceTo(iIK.target).toFixed(3), sol: iIK.sol.map(v => +v.toFixed(2)), mouth: m.toArray().map(v => +v.toFixed(2)), hand: h.toArray().map(v => +v.toFixed(2)) }; }, idrink(table) { if (table) { iCup.visible = true; iCup.position.set(INT_SEAT[0] + .17, .745 + .0375, .52); iCup.rotation.set(0, 0, 0); return iDrink(iCup, .0375, true); } heldI = can2; can2.visible = true; intern.pose = 'can'; return iDrink(can2, .06, false); }, get iobj() { return intern; }, get dq() { return { q: queue.length, busy, tubeBusy, wDel, iDel, pumping, away, calling, pomoScene, introOn, panicOn, inBag: night.inBag, iw: intern.where, ihere: intern.here, W: W.state }; }, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), set pomoLeft(ms) { pomoEnd = Date.now() + ms; pomoHalf = true; }, snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
+  playBall, ball: () => ball, setHQ, get hq() { return !!HQ.fx; }, get mwDoor() { return mwDoor; }, openRules, editWord, showKeys, lights: () => ({ off: LT.off, k: LTS.k, w: LW.on, i: LI.on, wRun: LT.wRun, iRun: LT.iRun, cord: !!lcord }), lightsToggle, follow: w => w ? lockOn(w) : unFollow(), following: () => follow, iAct: () => intern.act, dog: () => dog, dogDo: async k => { const f = ({ beg: dogBeg, vend: dogVend, crate: dogCrate, roam: dogRoam, zoom: dogZoom, bark: dogBark, drink: dogDrink })[k]; if (!f) return; const h0 = dog.hold; dog.hold = true; try { await f(); } finally { dog.hold = h0; } }, obst: () => (refreshObst(), OBST), one: () => ONE, tomato() { const d = A.today(); A.S.pomo = A.S.pomo || {}; A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save(); crateRun(); return crate.shown; }, get crate() { return [crate.shown, pomoTotal(), crate.busy, intern.errand]; }, arrive: () => internArrive(), get vms() { return VMS; }, get bite() { return BITE; }, get sip() { SIP.ph = ((performance.now() / 1000) % 1); return SIP; }, ierr: k => internErrand(k), get wik() { return wIK; }, get tbag() { return TB && [TB.d, TB.n, TB.cap, tbag.g.visible, TB.placed]; }, errand, get word() { return word.text; }, holo(k) { holos.forEach((h, i) => (k == null || i === k) && h && h.perform()); }, get ikdbg() { const m = new THREE.Vector3(), h = new THREE.Vector3(), top = new THREE.Vector3(0, iIK.h, 0); I.mouth.getWorldPosition(m); I.R.hand.getWorldPosition(h); if (iIK.item) iIK.item.localToWorld(top); return { k: +iIK.k.toFixed(2), mode: iIK.mode, rimToMouth: +top.distanceTo(m).toFixed(3), handToTarget: +h.distanceTo(iIK.target).toFixed(3), sol: iIK.sol.map(v => +v.toFixed(2)), mouth: m.toArray().map(v => +v.toFixed(2)), hand: h.toArray().map(v => +v.toFixed(2)) }; }, idrink(table) { if (table) { iCup.visible = true; iCup.position.set(INT_SEAT[0] + .17, .745 + .0375, .52); iCup.rotation.set(0, 0, 0); return iDrink(iCup, .0375, true); } heldI = can2; can2.visible = true; intern.pose = 'can'; return iDrink(can2, .06, false); }, get iobj() { return intern; }, get dq() { return { q: queue.length, busy, tubeBusy, wDel, iDel, pumping, away, calling, pomoScene, introOn, panicOn, inBag: night.inBag, iw: intern.where, ihere: intern.here, W: W.state }; }, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), set pomoLeft(ms) { pomoEnd = Date.now() + ms; pomoHalf = true; }, snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
