@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const RAPIER_URL = 'https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs';
-const SHELLS = 20, EYE_Y = .04, EYE_X = .05;
+const SHELLS = 20, EYE_Y = .03, EYE_X = .057, EYE_R = .025, EYE_Z = .0912; // big puppy eyes; EYE_Z = the fur surface in front of them (dog_skin.py prints it)
 const reflect = []; // materials that mirror the room softly; dimmed together with the office lights
 let envTex = null;
 function env(renderer) { if (!envTex) { const p = new THREE.PMREMGenerator(renderer), r = new RoomEnvironment(renderer); envTex = p.fromScene(r, .04).texture; p.dispose(); } return envTex; }
@@ -51,7 +51,11 @@ export function dressDog(o) {
     skin.castShadow = !isLite(); skin.receiveShadow = fur.receiveShadow = true;
     joints.forEach((j, i) => { j.position.copy(was[i][0]); j.quaternion.copy(was[i][1]); j.scale.copy(was[i][2]); });
     for (const h of hide) h.visible = false;
-    eyes.forEach((e, i) => { e.geometry = new THREE.SphereGeometry(.017, 18, 14); e.material = shiny(new THREE.MeshStandardMaterial({ color: 0x120903, roughness: .12 }), .28, renderer); e.position.set((i ? 1 : -1) * EYE_X, EYE_Y, .088 - .0105); });
+    const glint = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+    eyes.forEach((e, i) => { const s = i ? 1 : -1; e.geometry = new THREE.SphereGeometry(EYE_R, 24, 18); e.material = shiny(new THREE.MeshStandardMaterial({ color: 0x0b0503, roughness: .08 }), .35, renderer); e.position.set(s * EYE_X, EYE_Y, EYE_Z - EYE_R * .05); e.rotation.y = s * .28;
+      // two catchlights: what makes a puppy look alive and sweet instead of sleepy
+      const g1 = new THREE.Mesh(new THREE.SphereGeometry(EYE_R * .26, 10, 8), glint); g1.position.set(-s * EYE_R * .1 + EYE_R * .25, EYE_R * .35, EYE_R * .9); e.add(g1);
+      const g2 = new THREE.Mesh(new THREE.SphereGeometry(EYE_R * .12, 8, 6), glint); g2.position.set(-EYE_R * .3, -EYE_R * .35, EYE_R * .93); e.add(g2); });
     D.fur = fur; D.skin = skin; const p = new THREE.Vector3();
     D.furTick = cam => { const l = isLite(); fur.visible = !l; skinMat.color.setScalar(l ? 1 : U.root.value); if (l) return;
       const d = cam.position.distanceTo(D.root.getWorldPosition(p)), n = d < 2.6 ? 20 : d < 4.5 ? 14 : d < 7.5 ? 8 : 4; ig.instanceCount = n; U.n.value = n; };

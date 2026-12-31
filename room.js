@@ -3314,7 +3314,7 @@ const dog = (() => {
   const noseM = mesh(new THREE.SphereGeometry(.026, 10, 8), blk, head, 0, -.012, .205); // nose
   const jaw = new THREE.Group(); head.add(jaw); jaw.position.set(0, -.07, .06);
   const jawM = mesh(new THREE.BoxGeometry(.07, .022, .1), light, jaw, 0, 0, .05);
-  const tongue = mesh(new THREE.BoxGeometry(.04, .008, .07), pink, jaw, 0, .012, .07, false);
+  const tongue = mesh(new THREE.CapsuleGeometry(.019, .035, 6, 14), M(0xf07a8c, { roughness: .3 }), jaw, 0, .01, .075, false); tongue.rotation.x = Math.PI / 2 + .25; tongue.scale.set(1.05, 1, .3); // soft, wet, a little droopy
   const eyes = [-1, 1].map(s => mesh(new THREE.SphereGeometry(.017, 10, 8), blk, head, s * .05, .04, .088, false));
   const ears = [-1, 1].map(s => { const e = new THREE.Group(); head.add(e); e.position.set(s * .095, .06, -.005); const m = mesh(new THREE.SphereGeometry(.07, 12, 10), darkF, e, s * .018, -.075, 0); m.scale.set(.35, 1, .72); e.rotation.z = s * .22; return e; });
   const leg = (par, x, y, z, thick) => { const g = new THREE.Group(); par.add(g); g.position.set(x, y, z);
