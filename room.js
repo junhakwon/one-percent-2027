@@ -997,7 +997,7 @@ const overR = () => clamp(4.5 / Math.tan(hfov()), 12, 30);
 let follow = null; // 'W' | 'I' | 'D': the camera rides with that character until released
 const FNAME = { W: '직원', I: '인턴', D: '강아지' };
 function followHead(v) { const o = follow === 'W' ? (W.root.visible ? W.head : null) : follow === 'I' ? (I.root.visible ? I.head : null) : follow === 'D' ? (dog.root.visible ? dog.head : null) : null; if (!o) return null; o.getWorldPosition(v); v.y = Math.max(.35, v.y - (follow === 'D' ? .12 : .32)); return v; }
-function lockOn(who) { if (wallOpen >= 0) closeWall(true); const was = follow === who; follow = who; mode = 'follow'; if (!was) { cam.tr = clamp(2.4 / Math.tan(hfov()), 4.2, 8); cam.tph = 1.08; } fchip.hidden = false; fchip.querySelector('b').textContent = FNAME[who]; fchip.setAttribute('aria-label', `${FNAME[who]} 따라가기 끄기`); A.haptic(6); }
+function lockOn(who) { if (wallOpen >= 0) closeWall(true); const was = follow === who; follow = who; mode = 'follow'; if (!was) { if (who === 'D') { cam.tr = clamp(1.05 / Math.tan(hfov()), 1.9, 3.4); cam.tph = 1.16; } else { cam.tr = clamp(2.4 / Math.tan(hfov()), 4.2, 8); cam.tph = 1.08; } } /* the puppy is small: come close enough to see its face */ fchip.hidden = false; fchip.querySelector('b').textContent = FNAME[who]; fchip.setAttribute('aria-label', `${FNAME[who]} 따라가기 끄기`); A.haptic(6); }
 function unFollow() { if (!follow) return; follow = null; fchip.hidden = true; if (mode === 'follow') { mode = 'over'; cam.tph = .9; cam.tr = overR(); cam.ttgt.set(0, .9, 0); } }
 function resetCam() { follow = null; fchip.hidden = true; mode = 'over'; cam.tph = .9; cam.tr = overR(); cam.ttgt.set(0, .9, 0); A.haptic(5); }
 function aimWall(k) { if (follow) { follow = null; fchip.hidden = true; } mode = 'wall'; cam.tphi = TH(k) + Math.PI; cam.tph = 1.38; cam.tr = clamp(3.1 / Math.tan(hfov()), 7.5, 16) ; const d = dirOf(k); cam.ttgt.set(d.x * (AP - .3), BY + .25, d.z * (AP - .3)); }
@@ -1049,7 +1049,7 @@ function updateCam(dt) {
   const k = REDUCE ? 1 : 1 - Math.exp(-dt * 4.5);
   if (!drag.on) { const f = dt * 60; cam.tphi += cam.vphi * f; cam.vphi *= Math.pow(.9, f); } // swipe inertia per second, not per frame (same glide on 60 and 120 Hz screens)
   if (follow) { if (followHead(tmpF)) cam.ttgt.copy(tmpF); else unFollow(); }
-  cam.tph = clamp(cam.tph, .35, 1.42); cam.tr = clamp(cam.tr, follow ? 2.6 : 5, 40);
+  cam.tph = clamp(cam.tph, .35, 1.42); cam.tr = clamp(cam.tr, follow === 'D' ? 1.5 : follow ? 2.6 : 5, 40);
   let dp = cam.tphi - cam.phi; dp = Math.atan2(Math.sin(dp), Math.cos(dp)); cam.phi += dp * k;
   cam.ph = lerp(cam.ph, cam.tph, k); cam.r = lerp(cam.r, cam.tr, k); cam.tgt.lerp(cam.ttgt, k);
   const s = Math.sin(cam.ph);
@@ -1297,10 +1297,11 @@ const word = (() => {
     U.a.value = show; U.rev.value = Math.min(1.05, born / 2.2);
     inner.children.forEach(l => { if (l.material.opacity !== undefined && l.userData.op) l.material.opacity = l.userData.op * show * Math.min(1, born / 2.2); });
     pm.opacity = .8 * show;
-    // top-centre of the view, sized to fit between the date (left) and the growth index (right)
-    const d = 4, th = Math.tan(camera.fov * Math.PI / 360), vh = th * d, vw = vh * camera.aspect;
-    const wWorld = vw * 2 * .46, sc = Math.min(vh * .22, wWorld / (aspect * (tw / W)));
-    grpW.position.set(0, vh * .74, -d); inner.scale.setScalar(sc * (innerHeight < 720 ? .8 : 1) * (innerWidth < 360 ? .88 : 1));
+    // landscape: top-centre, between the date (left) and the growth index (right). Portrait phones have no room there, so it
+    // floats in the clear band just under the HUD instead of on top of it
+    const d = 4, th = Math.tan(camera.fov * Math.PI / 360), vh = th * d, vw = vh * camera.aspect, port = camera.aspect < .9;
+    const wWorld = vw * 2 * (port ? .78 : .46), sc = Math.min(vh * (port ? .1 : .22), wWorld / (aspect * (tw / W)));
+    grpW.position.set(0, vh * (port ? .64 : .74), -d); inner.scale.setScalar(sc * (innerHeight < 720 ? .8 : 1) * (innerWidth < 360 ? .88 : 1));
     // slow levitation: bob, sway, a little tilt — clearly 3D as the extrusion layers shift
     const T = REDUCE ? 0 : t;
     inner.position.y = Math.sin(T * .9) * .06 * sc; inner.rotation.set(Math.sin(T * .55) * .12, Math.sin(T * .37) * .42, Math.sin(T * .7) * .03);
