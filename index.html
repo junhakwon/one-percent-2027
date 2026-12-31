@@ -33,6 +33,7 @@ input,textarea,select{font:inherit;color:inherit}
 [hidden]{display:none!important}
 h1{font-size:25px;letter-spacing:-.6px;margin:4px 0 2px;font-weight:800}
 .hsub{color:var(--sub);font-size:14px;margin:0 0 14px;line-height:1.5}
+.ethq{margin:0 0 16px;padding:14px 16px;border-left:3px solid #c9a25a;border-radius:10px;background:rgba(201,162,90,.1);font:15px/1.6 Georgia,"Nanum Myeongjo",serif}.ethq small{display:block;font:700 10px/1.2 system-ui,sans-serif;letter-spacing:.16em;color:#c9a25a;margin-bottom:6px}.ethq cite{display:block;margin-top:6px;font:12px/1.4 system-ui,sans-serif;font-style:normal;opacity:.7}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:17px;margin:0 0 12px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .ttl{font-size:15.5px;font-weight:750;margin:0 0 10px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;letter-spacing:-.3px;white-space:nowrap}
 .ttl small{margin-left:auto;font-weight:500;color:var(--mute);font-size:12.5px;text-align:right;white-space:normal;flex:1 1 130px}
@@ -661,6 +662,7 @@ function goalChart(g){let pts=[],tg=null,unit='',bars=false;const A=logsOf(g.id)
 /* ===== CAPSULE ===== */
 function vCapsule(){const ser=series(),cur=ser[ser.length-1].v;const days=new Set(S.logs.map(l=>l.d)).size;
  let h=`<h1>💌 타임캡슐</h1><p class="hsub">쌓인 기록이 증거가 돼요. 포인트로 사무실을 꾸미고, 한 해의 끝에서 열어 볼 편지도 여기에.</p>`;
+ h+=`<blockquote class="ethq"><small>2027 · ETHOS</small>삶은 선물이고, 삶은 행복이다.<br>1분 1분이 행복의 영원일 수 있었다.<cite>— 도스토옙스키, 형에게 보낸 편지 (1849. 12. 22.)</cite></blockquote>`;
  if(M3D)h+=shopCard();
  if(!M3D){const t=today();h+=`<section class="card"><div class="ttl">📜 오늘 기록 <small>${fmtD(t)} · ${areasOn(t)}/${S.set.daily}</small></div><div class="log8">${GOALS.map(g=>{const on=g.monthly?savedIn(monthKey(t)):dayLogs(t).some(l=>l.g===g.id);return `<button data-open="${g.id}" style="--gc:${g.c}" class="${on?'on':''}"><span>${esc(g.e)}</span>${esc(g.n)}${on?' ✓':''}</button>`}).join('')}</div></section>`}
  if(!M3D)h+=shopCard();

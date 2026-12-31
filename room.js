@@ -162,6 +162,7 @@ root.innerHTML = `
 </div>
 <button id="fchip" hidden>📍 <b></b> 따라가는 중 <i aria-hidden="true">✕</i></button>
 <div class="rm-menu" id="menu" role="group" aria-label="메뉴" hidden>
+ <button data-m="ethos">🕯️ 2027 에토스 (도스토옙스키의 편지)</button>
  <button data-m="paper">📝 목표 작성지 (SMART)</button>
  <button data-m="shop">🛒 사무실 상점</button>
  <button data-m="capsule">💌 타임캡슐 · 설정 · 백업</button>
@@ -1111,6 +1112,7 @@ function pick(x, y) {
   if (I.root.visible && ray.intersectObject(I.root, true)[0]) { lockOn('I'); if (intern.act === 'nap') sayI(['(꾸벅꾸벅…) 앗 안 잤어요!! 😳', 'zzz… 아 네 선배님…? 💤'][Math.floor(Math.random() * 2)], 1.8); else sayI(['넵! 부르셨어요? 🙋', '오늘도 1% 성장 중입니다! 💪', '뽀모도로 한 판 어때요? 🍅', '저 벽, 오늘 하나 채워 봐요! 📜'][Math.floor(Math.random() * 4)], 1.8); A.haptic(6); return; }
   if (ray.intersectObjects([phone, handset], true)[0]) { if (!calling && !busy && W.state === 'sit') startCall(); else if (!calling) say('지금은 바빠요! 📵', 1.2); return; }
   { const bi = BOOKS.findIndex(B => ray.intersectObject(B.g, true)[0]); if (bi >= 0) { pickBook(bi); return; } }
+  if (ray.intersectObject(ethosG, true)[0]) { openEthos(); return; }
   if (ray.intersectObject(bookStand, true)[0]) { openRules(); return; }
   for (const [g2, kind] of [[coolerG, 'cooler'], [vendG, 'vend'], [coffeeG, 'coffee'], [sodaG, 'soda']]) if (ray.intersectObject(g2, true)[0]) { errand(kind).then(ok => { if (!ok) say('지금은 못 가요! 😵', 1.2); }); return; }
   const hw = ray.intersectObject(W.root, true)[0];
@@ -1480,6 +1482,7 @@ addEventListener('pointerdown', e => { if (!menu.hidden && !e.target.closest('#m
 menu.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; const m = b.dataset.m; menu.hidden = !(m === 'cloud' && window.CLOUD && window.CLOUD.user && !window.CLOUD.offArm);
   if (m === 'lights') lightsToggle();
   else if (m === 'word') editWord();
+  else if (m === 'ethos') openEthos();
   else if (m === 'keys') showKeys();
   else if (m === 'holo') { A.S.set.holo = A.S.set.holo === 0 ? 1 : 0; A.save(); A.toast(A.S.set.holo === 0 ? '✨ 홀로그램을 껐어요' : '✨ 홀로그램이 다시 떠요'); }
   else if (m === 'hq') setHQ(!HQ.on, true);
@@ -4180,15 +4183,6 @@ const RULES_CSS = document.createElement('style'); RULES_CSS.textContent = `.rul
 .rules ol{margin:0;padding:14px 22px 22px 58px;overflow:auto;font:16px/1.5 Georgia,"Times New Roman",serif;overscroll-behavior:contain;flex:1}
 .rules li{padding:7px 0;border-bottom:1px solid #ece3cf}.rules li::marker{color:#b8860b;font-weight:700}
 .rules .rx{position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:18px;cursor:pointer;z-index:4}`; document.head.appendChild(RULES_CSS);
-// the book's on-screen rectangle (from its 3D box), so the open-book animation starts right where it stands on the shelf
-function bookRect() {
-  const bk = bookStand.userData.book, c = renderer.domElement.getBoundingClientRect(); if (!bk || !bk.visible) return null;
-  const bx = new THREE.Box3().setFromObject(bk), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-  for (let i = 0; i < 8; i++) { v.set(i & 1 ? bx.max.x : bx.min.x, i & 2 ? bx.max.y : bx.min.y, i & 4 ? bx.max.z : bx.min.z).project(camera); if (v.z > 1) return null;
-    const px = c.left + (v.x + 1) / 2 * c.width, py = c.top + (1 - v.y) / 2 * c.height; x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); }
-  const w = x1 - x0, h = y1 - y0; if (w < 4 || x1 < 0 || y1 < 0 || x0 > innerWidth || y0 > innerHeight) return null;
-  return { left: x0 + w * .08, top: y0 + h * .04, width: w * .84, height: h * .92 }; // the front face, without the tilt's depth
-}
 let rulesOpen = null;
 function openRules() {
   if (rulesOpen) return;
@@ -4198,7 +4192,7 @@ function openRules() {
   if (url) ov.querySelector('.cf').style.backgroundImage = 'url(' + url + ')';
   const bk3 = ov.querySelector('.bk3'), cv = ov.querySelector('.cv'), kids = [...ov.querySelectorAll('.pg>*')];
   const W = Math.min(innerWidth * .96, 640), H = Math.min(innerHeight * .92, 880), r1 = { left: (innerWidth - W) / 2, top: (innerHeight - H) / 2, width: W, height: H };
-  const r0 = bookRect() || { left: innerWidth / 2 - 40, top: innerHeight / 2 - 52, width: 80, height: 104 };
+  const r0 = screenRect(bookStand.userData.book) || { left: innerWidth / 2 - 40, top: innerHeight / 2 - 52, width: 80, height: 104 };
   const px = r => ({ left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
   Object.assign(bk3.style, px(r1)); document.body.appendChild(ov); sfx.pop(); A.haptic && A.haptic(12);
   const book = bookStand.userData.book, fast = REDUCE, anims = [];
@@ -4215,7 +4209,7 @@ function openRules() {
   const close = async () => {
     if (closing) return; closing = true; removeEventListener('keydown', onKey, true); ov.classList.remove('on');
     anims.forEach(a => a.cancel());
-    const T3 = fast ? 0 : 380, T4 = fast ? 0 : 460, r2 = bookRect() || r0, list = [];
+    const T3 = fast ? 0 : 380, T4 = fast ? 0 : 460, r2 = screenRect(bookStand.userData.book) || r0, list = [];
     kids.forEach(k => list.push(k.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T3 * .5, fill: 'forwards' })));
     list.push(cv.animate([{ transform: 'rotateY(-178deg)', opacity: 0 }, { transform: 'rotateY(-90deg)', opacity: 1, offset: .4 }, { transform: 'rotateY(0deg)', opacity: 1 }], { duration: T3, fill: 'forwards', easing: 'ease-in' }));
     await Promise.all(list.map(a => a.finished.catch(() => { })));
@@ -4226,6 +4220,95 @@ function openRules() {
   ov.querySelector('.rx').onclick = close; ov.addEventListener('pointerdown', e => { if (e.target === ov) close(); });
   setTimeout(() => ov.querySelector('.rx').focus({ preventScroll: true }), T1 + T2);
 }
+/* ---------- 🕯️ the 2027 ethos: Dostoevsky's letter to his brother (22 Dec 1849, the day his mock execution was called off), framed on top of the bookcase.
+   Tap it (or menu) and the letter lifts out of the frame to fill the screen; its sentences come in one by one. It opens by itself at the first visit of each year. ---------- */
+const ETHOS = {
+  en: { date: 'December 22, 1849', body: ['When I look back at the past and think how much time has been wasted in vain,', 'how much time was lost in delusions, in errors, in idleness, in ignorance of how to live,', 'how I did not value time, how often I sinned against my heart and spirit—my heart bleeds.', 'Life is a gift, life is happiness, each minute might have been an eternity of happiness.', '<i>If youth knew!</i>', 'Now, changing my life, I am being reborn into a new form.', 'Brother! I swear to you that I shall not lose hope and shall preserve my spirit and heart in purity.', 'I shall be reborn to a better thing.', 'That is my whole hope, my whole comfort!'], sign: ['Your brother,', 'Fyodor Dostoevsky'], note: 'Letter to his brother Mikhail, written hours after his mock execution was called off.' },
+  ko: { date: '1849년 12월 22일', body: ['지난날을 돌아보며, 얼마나 많은 시간을 헛되이 흘려보냈는지 생각하면,', '망상과 실수와 게으름 속에서, 어떻게 살아야 하는지도 모른 채 잃어버린 시간들,', '시간을 귀하게 여기지 않았던 나, 내 마음과 영혼을 거슬렀던 그 많은 날들을 떠올리면—가슴에서 피가 흐른다.', '삶은 선물이고, 삶은 행복이다. 1분 1분이 행복의 영원일 수 있었다.', '<i>젊음이 그것을 알았더라면!</i>', '이제 삶을 바꾸며, 나는 새로운 모습으로 다시 태어난다.', '형제여! 맹세하건대 나는 희망을 잃지 않을 것이며, 내 영혼과 마음을 깨끗이 지킬 것이다.', '나는 더 나은 존재로 다시 태어날 것이다.', '그것이 나의 모든 희망이요, 나의 모든 위안이다!'], sign: ['당신의 형제,', '표도르 도스토옙스키'], note: '모의 처형이 취소된 그날, 형 미하일에게 쓴 편지.' }
+};
+const ethosG = new THREE.Group(); scene.add(ethosG); ethosG.position.set(STAND_AT[0] + .12, 1.15, STAND_AT[1] - .02);
+{ // a small standing frame: walnut moulding, cream letter behind glass, a brass plate, a back strut
+  const c = document.createElement('canvas'); c.width = 480; c.height = 620; const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = MAXANI;
+  const paint = () => { const x = c.getContext('2d'), w = c.width, h = c.height, E = ETHOS.en;
+    const g = x.createRadialGradient(w / 2, h / 2, 60, w / 2, h / 2, h * .75); g.addColorStop(0, '#f7efdc'); g.addColorStop(1, '#e6d6b4'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    x.fillStyle = '#2b2118'; x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.font = '600 21px Georgia,"Times New Roman",serif'; x.fillText(E.date, 34, 56);
+    x.font = '17.5px Georgia,"Times New Roman",serif'; const words = E.body.join(' ').replace(/<\/?i>/g, '').split(' '); let line = '', y = 92; const L = w - 68;
+    for (const wd of words) { const t = line ? line + ' ' + wd : wd; if (x.measureText(t).width > L) { x.fillText(line, 34, y); y += 25; line = wd; } else line = t; } x.fillText(line, 34, y);
+    x.textAlign = 'right'; x.font = '17.5px Georgia,"Times New Roman",serif'; x.fillText(E.sign[0], w - 34, y + 46); x.font = 'italic 600 19px Georgia,"Times New Roman",serif'; x.fillText(E.sign[1], w - 34, y + 74);
+    tx.needsUpdate = true; };
+  paint();
+  const FW = .26, FH = FW * 620 / 480, B = .022, wood = M(0x3b2414, { roughness: .45 }), brass = M(0xc9a25a, { roughness: .3, metalness: .7 });
+  const lean = new THREE.Group(); ethosG.add(lean); lean.rotation.x = -.16; // leans back on its strut
+  mesh(new THREE.BoxGeometry(FW + 2 * B, FH + 2 * B, .012), wood, lean, 0, FH / 2 + B, -.004);
+  for (const [w, h, x, y] of [[FW + 2 * B, B, 0, B / 2], [FW + 2 * B, B, 0, FH + B * 1.5], [B, FH, -(FW + B) / 2, FH / 2 + B], [B, FH, (FW + B) / 2, FH / 2 + B]]) mesh(new THREE.BoxGeometry(w, h, .02), wood, lean, x, y, .006);
+  const paper = mesh(new THREE.PlaneGeometry(FW, FH), new THREE.MeshStandardMaterial({ map: tx, roughness: .85 }), lean, 0, FH / 2 + B, .0035, false);
+  mesh(new THREE.BoxGeometry(.11, .022, .004), brass, lean, 0, B / 2, .018, false); // brass plate on the bottom rail
+  const strut = mesh(new THREE.BoxGeometry(.03, .214, .008), wood, ethosG, 0, .1, -.092, false); strut.rotation.x = .36; /* from behind the frame top down to the shelf, clear of the leaning back */
+  ethosG.userData.paper = paper;
+  try { document.fonts.ready.then(paint).catch(() => { }); } catch (e) { }
+}
+// the on-screen rectangle of a mesh's front face (projected 3D box), so DOM animations can start right where the object is
+function screenRect(obj, ix = .08, iy = .04) {
+  if (!obj || !obj.visible) return null; const c = renderer.domElement.getBoundingClientRect(), bx = new THREE.Box3().setFromObject(obj), v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (let i = 0; i < 8; i++) { v.set(i & 1 ? bx.max.x : bx.min.x, i & 2 ? bx.max.y : bx.min.y, i & 4 ? bx.max.z : bx.min.z).project(camera); if (v.z > 1) return null;
+    const px = c.left + (v.x + 1) / 2 * c.width, py = c.top + (1 - v.y) / 2 * c.height; x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); }
+  const w = x1 - x0, h = y1 - y0; if (w < 4 || x1 < 0 || y1 < 0 || x0 > innerWidth || y0 > innerHeight) return null;
+  return { left: x0 + w * ix, top: y0 + h * iy, width: w * (1 - 2 * ix), height: h * (1 - 2 * iy) };
+}
+const ETHOS_CSS = document.createElement('style'); ETHOS_CSS.textContent = `.ethos{position:fixed;inset:0;z-index:61;background:rgba(10,7,4,0);transition:background .6s,backdrop-filter .6s}
+.ethos.on{background:rgba(10,7,4,.68);backdrop-filter:blur(4px)}
+.ethos .lt{position:fixed;display:flex;flex-direction:column;background:radial-gradient(120% 90% at 50% 45%,#f8f1df 0%,#efe3c6 70%,#e2d0a8 100%);color:#2b2118;border-radius:4px;box-shadow:0 30px 80px rgba(0,0,0,.55),inset 0 0 40px rgba(120,90,40,.18);overflow:hidden;transform-origin:50% 60%}
+.ethos .in{flex:1;overflow:auto;padding:30px 26px 22px;font:18px/1.62 Georgia,"Times New Roman",serif;overscroll-behavior:contain}
+.ethos .in.ko{font:17px/1.75 "Nanum Myeongjo","Noto Serif KR","Batang",Georgia,serif;word-break:keep-all}
+.ethos .kick{font:700 11px/1.2 system-ui,sans-serif;letter-spacing:.18em;color:#9a7a3c;text-transform:uppercase;margin-bottom:14px}
+.ethos .dt{font-weight:700;font-size:1.06em;margin:0 0 14px}
+.ethos .bd{margin:0;text-indent:2.2em;text-align:justify}.ethos .ko .bd{text-align:left}
+.ethos .s{opacity:0;filter:blur(3px);transition:opacity .9s,filter .9s}.ethos .s.v{opacity:1;filter:none}
+.ethos .sg{margin:22px 0 0;text-align:right}.ethos .sg b{font-style:italic;font-weight:600}
+.ethos .nt{margin:22px 0 0;font:12.5px/1.5 system-ui,sans-serif;color:#8a7350}
+.ethos .bar{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;border-top:1px solid rgba(120,90,40,.18)}
+.ethos .bar button{border:0;border-radius:999px;padding:8px 14px;font:600 13px system-ui,sans-serif;cursor:pointer;background:#3b2414;color:#f7efdc}
+.ethos .bar .lg{background:rgba(59,36,20,.1);color:#3b2414}
+@media (prefers-reduced-motion:reduce){.ethos .s{transition:none}}`; document.head.appendChild(ETHOS_CSS);
+let ethosOpen = null;
+function openEthos() {
+  if (ethosOpen) return;
+  let lang = localStorage.getItem('onepct.ethosLang') || 'en';
+  const ov = document.createElement('div'); ov.className = 'ethos'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', '2027 에토스');
+  ov.innerHTML = '<div class="lt"><div class="in"></div><div class="bar"><button class="lg"></button><button class="cl">가슴에 새기기</button></div></div>';
+  const lt = ov.querySelector('.lt'), inn = ov.querySelector('.in'), lg = ov.querySelector('.lg');
+  const fill = reveal => { const E = ETHOS[lang]; inn.className = 'in' + (lang === 'ko' ? ' ko' : '');
+    inn.innerHTML = '<div class="kick">2027 · Ethos</div><p class="dt">' + E.date + '</p><p class="bd">' + E.body.map(t => '<span class="s">' + t + '</span>').join(' ') + '</p><p class="sg s">' + E.sign[0] + '<br><b>' + E.sign[1] + '</b></p><p class="nt s">' + E.note + '</p>';
+    lg.textContent = lang === 'en' ? '한국어' : 'English';
+    const ss = [...inn.querySelectorAll('.s')]; if (!reveal || REDUCE) ss.forEach(e => e.classList.add('v')); else ss.forEach((e, i) => setTimeout(() => e.classList.add('v'), 120 + i * 520)); };
+  const W = Math.min(innerWidth * .94, 600), H = Math.min(innerHeight * .9, 860), r1 = { left: (innerWidth - W) / 2, top: (innerHeight - H) / 2, width: W, height: H };
+  const r0 = screenRect(ethosG.userData.paper, 0, 0) || { left: innerWidth / 2 - 45, top: innerHeight / 2 - 58, width: 90, height: 116 };
+  const px = r => ({ left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  Object.assign(lt.style, px(r1)); document.body.appendChild(ov); ethosOpen = ov; requestAnimationFrame(() => ov.classList.add('on'));
+  const paper = ethosG.userData.paper; paper.visible = false; // it has left its frame
+  const T1 = REDUCE ? 0 : 900; inn.style.opacity = 0;
+  lt.animate([Object.assign(px(r0), { transform: 'perspective(1400px) rotateX(10deg)' }), Object.assign(px(r1), { transform: 'perspective(1400px) rotateX(-4deg)', offset: .75 }), Object.assign(px(r1), { transform: 'none' })], { duration: T1, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' });
+  setTimeout(() => { inn.style.transition = 'opacity .4s'; inn.style.opacity = 1; fill(true); }, T1 * .8);
+  lg.onclick = () => { lang = lang === 'en' ? 'ko' : 'en'; localStorage.setItem('onepct.ethosLang', lang); fill(false); };
+  let closing = false;
+  const close = async () => {
+    if (closing) return; closing = true; removeEventListener('keydown', onKey, true); ov.classList.remove('on');
+    const r2 = screenRect(paper.parent, .1, .08) || r0; inn.style.opacity = 0;
+    await lt.animate([px(r1), Object.assign(px(r2), { opacity: .6 })], { duration: REDUCE ? 0 : 520, easing: 'cubic-bezier(.5,0,.75,.3)', fill: 'forwards' }).finished.catch(() => { });
+    paper.visible = true; ov.remove(); ethosOpen = null;
+  };
+  const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }; addEventListener('keydown', onKey, true);
+  ov.querySelector('.cl').onclick = close; ov.addEventListener('pointerdown', e => { if (e.target === ov) close(); });
+  if (alarmOn()) noise(.5, 1400, 500, .04); // paper slipping out of the frame
+  setTimeout(() => ov.querySelector('.cl').focus({ preventScroll: true }), T1 + 50);
+}
+// once a year (the first visit of each year — so 1 Jan 2027 opens with it), when nothing else is on screen
+setTimeout(function ethosAuto(n = 0) {
+  const y = String(A.today()).slice(0, 4); if (localStorage.getItem('onepct.ethosY') === y || A.sample) return;
+  const busyUI = document.querySelector('.rules,.onev:not([hidden]),.rm-scroll:not([hidden]),.pomov,.ethos') || introOn || document.body.classList.contains('holo');
+  if (busyUI) { if (n < 90) setTimeout(() => ethosAuto(n + 1), 2000); return; }
+  localStorage.setItem('onepct.ethosY', y); openEthos();
+}, 4000);
 /* ---------- 💡 office lights: switch them off and the worker digs a desk lamp out of his drawer (left of the cat photo, shining on the books + keyboard);
    the intern borrows a smaller one, puts it right of her cactus, runs the plug to the socket on the pipe station (bottom-right of its right side) and only then switches it on ---------- */
 const drw = new THREE.Group(); desk.add(drw); drw.position.set(-.72, .6, -.3);
@@ -4404,4 +4487,4 @@ function lampTick(dt) {
   if (LT.cordHand) { if (plug.position.distanceToSquared(cordAt) > .0004) { cordAt.copy(plug.position); setCord('hand'); } } else cordAt.x = 1e9;
 }
 window.ROOM = { bakeSrc: () => ({ scene, R: RV + .25, objs: [desk, station, coolerG, vendG, coffeeG, tableG, sodaG, intG, plant, crate.g, ...walls.map(w => w.grp), ...pillars] }), // tools/bake: what the floor lightmap is baked from
-  playBall, ball: () => ball, setHQ, get hq() { return !!HQ.fx; }, get mwDoor() { return mwDoor; }, openRules, editWord, showKeys, lights: () => ({ off: LT.off, k: LTS.k, w: LW.on, i: LI.on, wRun: LT.wRun, iRun: LT.iRun, cord: !!lcord }), lightsToggle, follow: w => w ? lockOn(w) : unFollow(), following: () => follow, iAct: () => intern.act, dog: () => dog, dogDo: async k => { const f = ({ beg: dogBeg, vend: dogVend, crate: dogCrate, roam: dogRoam, zoom: dogZoom, bark: dogBark, drink: dogDrink })[k]; if (!f) return; const h0 = dog.hold; dog.hold = true; try { await f(); } finally { dog.hold = h0; } }, obst: () => (refreshObst(), OBST), one: () => ONE, tomato() { const d = A.today(); A.S.pomo = A.S.pomo || {}; A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save(); crateRun(); return crate.shown; }, get crate() { return [crate.shown, pomoTotal(), crate.busy, intern.errand]; }, arrive: () => internArrive(), get vms() { return VMS; }, get bite() { return BITE; }, get sip() { SIP.ph = ((performance.now() / 1000) % 1); return SIP; }, ierr: k => internErrand(k), get wik() { return wIK; }, get tbag() { return TB && [TB.d, TB.n, TB.cap, tbag.g.visible, TB.placed]; }, errand, get word() { return word.text; }, holo(k) { holos.forEach((h, i) => (k == null || i === k) && h && h.perform()); }, get ikdbg() { const m = new THREE.Vector3(), h = new THREE.Vector3(), top = new THREE.Vector3(0, iIK.h, 0); I.mouth.getWorldPosition(m); I.R.hand.getWorldPosition(h); if (iIK.item) iIK.item.localToWorld(top); return { k: +iIK.k.toFixed(2), mode: iIK.mode, rimToMouth: +top.distanceTo(m).toFixed(3), handToTarget: +h.distanceTo(iIK.target).toFixed(3), sol: iIK.sol.map(v => +v.toFixed(2)), mouth: m.toArray().map(v => +v.toFixed(2)), hand: h.toArray().map(v => +v.toFixed(2)) }; }, idrink(table) { if (table) { iCup.visible = true; iCup.position.set(INT_SEAT[0] + .17, .745 + .0375, .52); iCup.rotation.set(0, 0, 0); return iDrink(iCup, .0375, true); } heldI = can2; can2.visible = true; intern.pose = 'can'; return iDrink(can2, .06, false); }, get iobj() { return intern; }, get can2() { return can2; }, get dq() { return { q: queue.length, busy, tubeBusy, wDel, iDel, pumping, away, calling, pomoScene, introOn, panicOn, inBag: night.inBag, iw: intern.where, ihere: intern.here, W: W.state }; }, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), set pomoLeft(ms) { pomoEnd = Date.now() + ms; pomoHalf = true; }, snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
+  playBall, ball: () => ball, setHQ, get hq() { return !!HQ.fx; }, get mwDoor() { return mwDoor; }, openRules, openEthos, editWord, showKeys, lights: () => ({ off: LT.off, k: LTS.k, w: LW.on, i: LI.on, wRun: LT.wRun, iRun: LT.iRun, cord: !!lcord }), lightsToggle, follow: w => w ? lockOn(w) : unFollow(), following: () => follow, iAct: () => intern.act, dog: () => dog, dogDo: async k => { const f = ({ beg: dogBeg, vend: dogVend, crate: dogCrate, roam: dogRoam, zoom: dogZoom, bark: dogBark, drink: dogDrink })[k]; if (!f) return; const h0 = dog.hold; dog.hold = true; try { await f(); } finally { dog.hold = h0; } }, obst: () => (refreshObst(), OBST), one: () => ONE, tomato() { const d = A.today(); A.S.pomo = A.S.pomo || {}; A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save(); crateRun(); return crate.shown; }, get crate() { return [crate.shown, pomoTotal(), crate.busy, intern.errand]; }, arrive: () => internArrive(), get vms() { return VMS; }, get bite() { return BITE; }, get sip() { SIP.ph = ((performance.now() / 1000) % 1); return SIP; }, ierr: k => internErrand(k), get wik() { return wIK; }, get tbag() { return TB && [TB.d, TB.n, TB.cap, tbag.g.visible, TB.placed]; }, errand, get word() { return word.text; }, holo(k) { holos.forEach((h, i) => (k == null || i === k) && h && h.perform()); }, get ikdbg() { const m = new THREE.Vector3(), h = new THREE.Vector3(), top = new THREE.Vector3(0, iIK.h, 0); I.mouth.getWorldPosition(m); I.R.hand.getWorldPosition(h); if (iIK.item) iIK.item.localToWorld(top); return { k: +iIK.k.toFixed(2), mode: iIK.mode, rimToMouth: +top.distanceTo(m).toFixed(3), handToTarget: +h.distanceTo(iIK.target).toFixed(3), sol: iIK.sol.map(v => +v.toFixed(2)), mouth: m.toArray().map(v => +v.toFixed(2)), hand: h.toArray().map(v => +v.toFixed(2)) }; }, idrink(table) { if (table) { iCup.visible = true; iCup.position.set(INT_SEAT[0] + .17, .745 + .0375, .52); iCup.rotation.set(0, 0, 0); return iDrink(iCup, .0375, true); } heldI = can2; can2.visible = true; intern.pose = 'can'; return iDrink(can2, .06, false); }, get iobj() { return intern; }, get can2() { return can2; }, get dq() { return { q: queue.length, busy, tubeBusy, wDel, iDel, pumping, away, calling, pomoScene, introOn, panicOn, inBag: night.inBag, iw: intern.where, ihere: intern.here, W: W.state }; }, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), set pomoLeft(ms) { pomoEnd = Date.now() + ms; pomoHalf = true; }, snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
