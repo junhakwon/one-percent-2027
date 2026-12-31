@@ -93,8 +93,9 @@ def paint(P):
     L = L + .012 * ss(.0, -.06, legz) * ss(.0, -.1, s[:, 1]) * ss(.12, .24, P[:, 1]) + .014 * ss(.36, .45, s[:, 2]) * ss(.18, .02, s[:, 1]) * ss(.25, .32, P[:, 1])   # long trousers and bib
     tail = ss(-.09, -.14, s[:, 2]) * (P[:, 1] > .3); c = mix(c, LIGHT, tail * .55); L = L + tail * .016
     c = np.where(hd[:, None] > .5, mix(mix(np.tile(FUR, (len(P), 1)), LIGHT, ss(.07, .16, h[:, 2]) * .35), DARK, ss(.05, .1, h[:, 1]) * .25), c)
-    L = np.where(hd > .5, .014 - .011 * ss(-.03, .05, h[:, 2]), L);   # short velvet fur on the face, fluffier behind it L = L * (1 - .75 * np.exp(-((np.linalg.norm(P - (np.array(NECK) + np.array([0, .076, .065])), axis=1) - .1) / .02) ** 2) * (np.abs((P - np.array(NECK)) @ np.array([0, .763, .646]) - .1) < .022))   # flattened under the collar
-    eye = np.sqrt((np.abs(h[:, 0]) - EX) ** 2 + (h[:, 1] - EY) ** 2) ; c = mix(c, LIP, ss(ER + .003, ER - .003, eye) * (h[:, 2] > .03) * .35); L = np.where((eye < ER + .005) & (h[:, 2] > .03), .002, np.where((eye < ER + .03) & (h[:, 2] > .02), np.minimum(L, .0025 + .06 * np.maximum(eye - ER - .005, 0)), L))   # bare rim + short fur around the big eyes
+    L = np.where(hd > .5, .014 - .0075 * ss(-.03, .05, h[:, 2]), L)   # short fur on the face (enough to read as fur, not clay), fluffier behind it
+    L = L * (1 - .75 * np.exp(-((np.linalg.norm(P - (np.array(NECK) + np.array([0, .076, .065])), axis=1) - .1) / .02) ** 2) * (np.abs((P - np.array(NECK)) @ np.array([0, .763, .646]) - .1) < .022))   # flattened under the collar
+    eye = np.sqrt((np.abs(h[:, 0]) - EX) ** 2 + (h[:, 1] - EY) ** 2) ; c = mix(c, LIP, ss(ER + .003, ER - .003, eye) * (h[:, 2] > .03) * .35); L = np.where((eye < ER + .005) & (h[:, 2] > .03), .002, np.where((eye < ER + .04) & (h[:, 2] > .02), np.minimum(L, .001 + .06 * np.maximum(eye - ER - .012, 0)), L))   # bare rim + short fur around the big eyes
     c = mix(c, LIP, ss(.007, .002, np.abs(h[:, 1] + .05)) * ss(.01, .03, h[:, 2]) * ss(.012, .02, np.abs(h[:, 0])) * (hd > .5) * .85)   # dark lip line along the mouth
     return c, L
 def finish(o, col, L, weights, rot=None):
