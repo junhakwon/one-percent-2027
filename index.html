@@ -20,7 +20,8 @@
 --sa-t:env(safe-area-inset-top);--sa-b:env(safe-area-inset-bottom)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 button{touch-action:manipulation}body.m3d{overscroll-behavior:none}#sheet,body.m3d #holo{overscroll-behavior:contain}
-html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",system-ui,sans-serif;-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:break-word}
+textarea::placeholder,input::placeholder{word-break:keep-all}
 body{padding:calc(var(--sa-t) + 10px) 0 calc(var(--sa-b) + 92px);min-height:100vh;background:
  radial-gradient(1200px 600px at 50% -10%,#1b2a5a 0%,rgba(7,11,24,0) 60%),
  radial-gradient(1.2px 1.2px at 12% 18%,rgba(255,255,255,.7),transparent),radial-gradient(1px 1px at 78% 9%,rgba(255,255,255,.6),transparent),
@@ -662,7 +663,7 @@ function goalChart(g){let pts=[],tg=null,unit='',bars=false;const A=logsOf(g.id)
 /* ===== CAPSULE ===== */
 function vCapsule(){const ser=series(),cur=ser[ser.length-1].v;const days=new Set(S.logs.map(l=>l.d)).size;
  let h=`<h1>💌 타임캡슐</h1><p class="hsub">쌓인 기록이 증거가 돼요. 포인트로 사무실을 꾸미고, 한 해의 끝에서 열어 볼 편지도 여기에.</p>`;
- h+=`<blockquote class="ethq"><small>2027 · ETHOS</small>삶은 선물이고, 삶은 행복이다.<br>매 순간이 영원한 행복이 될 수도 있었다.<cite>— 도스토옙스키, 형에게 보낸 편지 (1849. 12. 22.)</cite></blockquote>`;
+ h+=`<blockquote class="ethq"><small>2027 · ETHOS</small>삶은 선물이고, 삶은 행복이다.<br>매 순간이 영원한 행복이 될 수도 있었다.<cite>— 도스토옙스키, 형에게 보낸 편지 <span style="white-space:nowrap">(1849. 12. 22.)</span></cite></blockquote>`;
  if(M3D)h+=shopCard();
  if(!M3D){const t=today();h+=`<section class="card"><div class="ttl">📜 오늘 기록 <small>${fmtD(t)} · ${areasOn(t)}/${S.set.daily}</small></div><div class="log8">${GOALS.map(g=>{const on=g.monthly?savedIn(monthKey(t)):dayLogs(t).some(l=>l.g===g.id);return `<button data-open="${g.id}" style="--gc:${g.c}" class="${on?'on':''}"><span>${esc(g.e)}</span>${esc(g.n)}${on?' ✓':''}</button>`}).join('')}</div></section>`}
  if(!M3D)h+=shopCard();

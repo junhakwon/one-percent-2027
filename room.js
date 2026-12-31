@@ -2330,7 +2330,7 @@ function pomoDone() {
   hud(); setTimeout(crateRun, 2500);
   if (calm()) { say(n === 1 ? '5분 완료!! 시작이 반이에요 🎉' : `벌써 ${n}번째! 오늘 집중력 미쳤다 🔥`, 2.6);
     if (W.state === 'sit' || W.state === 'stand') { W.arms = 'cheer'; setTimeout(() => { if (W.arms === 'cheer') W.arms = null; }, 1800); } }
-  if (internFree()) setTimeout(() => sayI('짝짝짝 👏 해냈다!', 1.6), 900);
+  if (internFree()) setTimeout(() => { if (internFree()) sayI('짝짝짝 👏 해냈다!', 1.6); }, 900);
 }
 setInterval(() => {
   if (!pomoEnd) return;
@@ -2844,7 +2844,7 @@ async function mealRun() {
       let n = 0;
       while (mealPhase() === 'heat') {
         const [act, ln] = HEAT_LINES[n++ % HEAT_LINES.length];
-        if (intern.here && n % 4 === 3) { say('인턴! 밥은 먹었어? 🍚', 1.6); setTimeout(() => sayI(['아직요… 일이 너무 많아서요 (거짓말)', '편의점 다녀왔어요! 🍜', '다이어트 중입니다… 🥲'][n % 3], 2), 1400); }
+        if (intern.here && n % 4 === 3) { say('인턴! 밥은 먹었어? 🍚', 1.6); setTimeout(() => intern.here && !intern.gone && sayI(['아직요… 일이 너무 많아서요 (거짓말)', '편의점 다녀왔어요! 🍜', '다이어트 중입니다… 🥲'][n % 3], 2), 1400); }
         else say(ln, 1.8);
         W.arms = act === 'phone' ? 'phone' : act === 'peek' ? 'stoop' : null; W.smart = act === 'phone';
         if (!(await holdFor(act === 'phone' ? 9 : 6))) { W.smart = false; return; }
@@ -3035,7 +3035,7 @@ function lapCat(x, X, Y, sq, look) { // an orange tabby, side view, facing right
   x.fillStyle = '#111'; x.beginPath(); x.arc(18 + (look || 0), -16, 1.4, 0, TAU); x.fill(); x.fillStyle = '#f9a8d4'; x.fillRect(21.5, -13.5, 2, 1.5); x.restore(); }
 function lapDraw() {
   const x = intern.scrCtx, now = performance.now() / 1000, t = now - LAP.t0, k = LAP.show; if (!x) return;
-  const tabs = LAP.kind === 'sneak' || k === 'excel' || LAP.back, top = tabs ? 15 : 0;
+  const tabs = LAP.kind === 'sneak' || k === 'excel' || k === 'shop' || k === 'video' || LAP.back, top = tabs ? 15 : 0; /* shop + video live in the browser, so its tab bar stays put */
   x.save(); x.beginPath(); x.rect(0, 0, 256, 168); x.clip();
   if (k === 'video') { // TubeYou player: a cat-fail clip on a 6 s loop
     x.fillStyle = '#0f0f0f'; x.fillRect(0, 0, 256, 168); const V = [8, top + 4, 240, 118 - top * .4], u = t % 6;
@@ -3051,30 +3051,29 @@ function lapDraw() {
     lapCat(x, px, py, sq, look);
     if (u > 2.9 && u < 3.5) { x.fillStyle = '#fff'; x.font = '900 18px ' + FONT; x.fillText('쾅!', cx - 36, cy - 6); }
     if (u > 4.4) { x.fillStyle = 'rgba(0,0,0,.55)'; lapRR(x, V[0] + 70, V[1] + 8, 100, 18, 9); x.fill(); x.fillStyle = '#fff'; x.font = '700 9px ' + FONT; x.fillText('…원래 안 하려던 거임 😼', V[0] + 76, V[1] + 20); }
-    const pY = V[1] + V[3] + 4, pr = ((now / 3) % 600) / 600; x.fillStyle = '#444'; x.fillRect(8, pY, 240, 3); x.fillStyle = '#ff0033'; x.fillRect(8, pY, 240 * pr, 3); x.beginPath(); x.arc(8 + 240 * pr, pY + 1.5, 3, 0, TAU); x.fill();
+    const pY = V[1] + V[3] + 4, es = Math.floor(now + 7777) % 36000, pr = es / 36000; /* one clock: 10 h clip, real seconds */ x.fillStyle = '#444'; x.fillRect(8, pY, 240, 3); x.fillStyle = '#ff0033'; x.fillRect(8, pY, 240 * pr, 3); x.beginPath(); x.arc(8 + 240 * pr, pY + 1.5, 3, 0, TAU); x.fill();
     x.fillStyle = '#fff'; x.font = '700 10px ' + FONT; x.fillText('고양이 점프 실패 모음 10시간 😹', 8, pY + 17); x.fillStyle = '#aaa'; x.font = '600 7.5px ' + FONT;
-    const mm = Math.floor(pr * 600), tt = Math.floor(mm / 60) + ':' + String(mm % 60).padStart(2, '0'); x.fillText('조회수 1,284만회 · ' + tt + ':' + String(Math.floor(now) % 60).padStart(2, '0') + ' / 10:00:00 · 👍 31만', 8, pY + 28); }
+    const tt = Math.floor(es / 3600) + ':' + String(Math.floor(es / 60) % 60).padStart(2, '0') + ':' + String(es % 60).padStart(2, '0'); x.fillText('조회수 1,284만회 · ' + tt + ' / 10:00:00 · 👍 31만', 8, pY + 28); }
   else if (k === 'game') { // a brick-breaker, actually simulated; the paddle "AI" is her, so she misses now and then
     const G = LAP.g || (LAP.g = { bx: 128, by: 120, vx: 95, vy: -120, px: 128, err: 0, sc: 0, lives: 3, over: 0, br: Array.from({ length: 32 }, () => 1), last: now, lvl: 1 });
     let dt = Math.min(.08, now - G.last); G.last = now; x.fillStyle = '#0b1026'; x.fillRect(0, 0, 256, 168);
-    if (G.over > 0) { G.over -= dt; if (G.over <= 0) { Object.assign(G, { bx: 128, by: 120, vx: 95, vy: -120, sc: 0, lives: 3, br: G.br.map(() => 1) }); } }
-    else for (let s2 = 0; s2 < 2; s2++) { const d = dt / 2; G.bx += G.vx * d; G.by += G.vy * d;
+    if (G.over > 0) { G.over -= dt; if (G.over <= 0) { Object.assign(G, { bx: 128, by: 120, vx: 95, vy: -120, sc: 0, lives: 3, lvl: 1, br: G.br.map(() => 1) }); } }
+    else for (let s2 = 0; s2 < 2; s2++) { const d = dt / 2, py0 = G.by; G.bx += G.vx * d; G.by += G.vy * d;
       if (G.bx < 4 || G.bx > 252) { G.vx *= -1; G.bx = clamp(G.bx, 4, 252); } if (G.by < 18) { G.vy = Math.abs(G.vy); }
       const tgt = G.bx + G.err; G.px += clamp(tgt - G.px, -150 * d, 150 * d); G.px = clamp(G.px, 22, 234);
-      if (G.by > 150 && G.by < 156 && G.vy > 0 && Math.abs(G.bx - G.px) < 22) { G.vy = -Math.abs(G.vy) * 1.01; G.vx = (G.bx - G.px) * 5.5; G.err = (Math.random() - .5) * (Math.random() < .12 ? 70 : 24); }
+      if (py0 <= 152 && G.by >= 150 && G.vy > 0 && Math.abs(G.bx - G.px) < 22) { G.by = 150; G.vy = -Math.min(210, Math.abs(G.vy) * 1.01); G.vx = clamp((G.bx - G.px) * 5.5, -170, 170); G.err = (Math.random() - .5) * (Math.random() < .12 ? 70 : 24); }
       if (G.by > 172) { G.lives--; G.bx = G.px; G.by = 140; G.vy = -120; G.vx = (Math.random() - .5) * 160; if (intern.here && intern.act === 'game' && LAP.show === 'game' && !inter.on && Math.random() < .6) sayI(G.lives > 0 ? ['아 진짜!! 😤', '렉 걸렸어 렉!', '방금 건 무효야'][Math.floor(Math.random() * 3)] : '게임 오버… 한 판만 더 🥲', 1.4); if (G.lives <= 0) G.over = 2; }
       for (let i = 0; i < 32; i++) if (G.br[i]) { const X = 12 + (i % 8) * 29, Y = 26 + Math.floor(i / 8) * 11; if (G.bx > X && G.bx < X + 26 && G.by > Y && G.by < Y + 8) { G.br[i] = 0; G.vy *= -1; G.sc += 10; break; } }
-      if (G.br.every(v => !v)) { G.br = G.br.map(() => 1); G.lvl++; G.vy *= 1.1; } }
+      if (G.br.every(v => !v)) { G.br = G.br.map(() => 1); G.lvl++; G.vy = clamp(G.vy * 1.1, -210, 210); } }
     G.br.forEach((v, i) => { if (!v) return; x.fillStyle = ['#f43f5e', '#f59e0b', '#22c55e', '#3b82f6'][Math.floor(i / 8)]; x.fillRect(12 + (i % 8) * 29, 26 + Math.floor(i / 8) * 11, 26, 8); });
     x.fillStyle = '#e2e8f0'; x.fillRect(G.px - 20, 152, 40, 5); x.fillStyle = '#fff'; x.beginPath(); x.arc(G.bx, G.by, 3, 0, TAU); x.fill();
     x.font = '800 9px ' + FONT; x.fillText('SCORE ' + G.sc, 8, 12); x.fillText('STAGE ' + (86 + G.lvl), 104, 12); x.fillText('♥'.repeat(Math.max(0, G.lives)), 220, 12);
     if (G.over > 0) { x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(0, 60, 256, 40); x.fillStyle = '#f43f5e'; x.font = '900 20px ' + FONT; x.fillText('GAME OVER', 74, 88); } }
   else if (k === 'shop') { // 최저가몰: products scroll by, the cursor picks one, 담기 → the cart badge counts up
-    x.fillStyle = '#fff'; x.fillRect(0, top, 256, 168); x.fillStyle = '#f97316'; x.fillRect(0, top, 256, 18); x.fillStyle = '#fff'; x.font = '800 10px ' + FONT; x.fillText('최저가몰  🔍 겨울 니트', 6, top + 13);
-    x.fillStyle = '#fff'; x.fillText('🛒', 226, top + 13); x.fillStyle = '#ef4444'; x.beginPath(); x.arc(242, top + 6, 5, 0, TAU); x.fill(); x.fillStyle = '#fff'; x.font = '800 7px ' + FONT; x.fillText(String(LAP.cart), 240, top + 9);
+    x.fillStyle = '#fff'; x.fillRect(0, top, 256, 168);
     const P = [['니트', '#fca5a5', '19,900'], ['운동화', '#93c5fd', '39,000'], ['머그', '#fde68a', '8,900'], ['후드티', '#c4b5fd', '24,500'], ['가방', '#86efac', '32,000'], ['목도리', '#f9a8d4', '12,900'], ['키보드', '#cbd5e1', '45,000'], ['쿠션', '#fdba74', '15,800'], ['양말 5켤레', '#a5f3fc', '6,900']];
-    const sc = (t * 9) % 120, y0 = top + 22 - sc;
-    for (let i = 0; i < 12; i++) { const p = P[i % P.length], X = 6 + (i % 3) * 83, Y = y0 + Math.floor(i / 3) * 62; if (Y > 168 || Y < top - 60) continue;
+    const sc = (t * 9) % 186, y0 = top + 22 - sc; /* 3 rows = one full lap of the 9 products, so the loop is seamless */
+    for (let i = 0; i < 24; i++) { const p = P[i % P.length], X = 6 + (i % 3) * 83, Y = y0 + Math.floor(i / 3) * 62; if (Y > 168 || Y < top - 60) continue;
       x.fillStyle = '#f3f4f6'; lapRR(x, X, Y, 78, 58, 5); x.fill(); x.fillStyle = p[1]; lapRR(x, X + 18, Y + 5, 42, 28, 6); x.fill();
       x.fillStyle = '#111'; x.font = '700 8px ' + FONT; x.fillText(p[0], X + 4, Y + 43); x.fillStyle = '#ef4444'; x.font = '800 8.5px ' + FONT; x.fillText(p[2] + '원', X + 4, Y + 54); }
     x.fillStyle = '#fff'; x.fillRect(0, top, 256, 18); x.fillStyle = '#f97316'; x.fillRect(0, top, 256, 18); x.fillStyle = '#fff'; x.font = '800 10px ' + FONT; x.fillText('최저가몰  🔍 겨울 니트', 6, top + 13); x.fillText('🛒', 226, top + 13);
@@ -3086,11 +3085,11 @@ function lapDraw() {
   else if (k === 'excel') { // fake work: a spreadsheet with a wandering selection and a formula being typed
     x.fillStyle = '#fff'; x.fillRect(0, top, 256, 168); x.fillStyle = '#107c41'; x.fillRect(0, top, 256, 14); x.fillStyle = '#fff'; x.font = '700 8px ' + FONT; x.fillText('엑셀 — 3분기_매출분석_최종_진짜최종.xlsx', 5, top + 10);
     x.fillStyle = '#f3f3f3'; x.fillRect(0, top + 14, 256, 13); x.fillStyle = '#333'; x.font = '600 7.5px ' + FONT; const fm = '=SUMIF(B2:B14,"서울",D2:D14)', nT = Math.floor((t * 7) % (fm.length + 14)); x.fillText('fx  ' + fm.slice(0, Math.min(nT, fm.length)) + (Math.floor(t * 2) % 2 ? '|' : ''), 6, top + 23);
-    const gy = top + 28, cw = [16, 44, 34, 40, 40, 40, 42], rows = 10; let cx = 0; x.font = '600 7px ' + FONT;
+    const gy = top + 28, cw = [16, 44, 34, 40, 40, 40, 42], rows = 8; /* header + 7 rows end above the sheet tabs */ let cx = 0; x.font = '600 7px ' + FONT;
     x.fillStyle = '#e8eaed'; x.fillRect(0, gy, 256, 10); x.fillRect(0, gy, 16, 168);
     'ABCDEF'.split('').forEach((c, i) => { cx = cw.slice(0, i + 1).reduce((p, q) => p + q, 0); x.fillStyle = '#555'; x.fillText(c, cx + cw[i + 1] / 2 - 2, gy + 8); });
     const H = ['지역', '담당', '목표', '실적', '달성률', '비고'], R = ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '수원'];
-    const sel = Math.floor(t / .7), sr = 1 + sel % rows, sc2 = 1 + Math.floor(sel / 3) % 5;
+    const sel = Math.floor(t / .7), sr = 1 + sel % (rows - 1), sc2 = 1 + Math.floor(sel / 3) % 5;
     for (let r = 0; r < rows; r++) { const Y = gy + 10 + r * 12; x.fillStyle = '#555'; x.fillText(String(r + 1), 4, Y + 9);
       let X = 16; for (let c = 0; c < 6; c++) { const w = cw[c + 1]; x.strokeStyle = '#e2e2e2'; x.lineWidth = .6; x.strokeRect(X, Y, w, 12);
         let v = r === 0 ? H[c] : c === 0 ? R[r - 1] : c === 1 ? ['김', '이', '박', '최', '정'][r % 5] + '대리' : c === 5 ? (r % 4 ? '' : '확인 필요') : c === 4 ? (60 + (r * 37) % 55) + '%' : ((r * 7919 + c * 104729) % 9000 + 1000).toLocaleString();
@@ -3112,7 +3111,7 @@ function lapTick(dt) {
   if (!intern.scrCtx) return; const vis = I.root.visible && intern.where === 'desk', anim = intern.here && !intern.gone;
   const near = W.state !== 'sit' && !W.out && Math.hypot(W.x - intern.x, W.z - intern.z) < 2.4, danger = vis && (near || inter.on);
   const slack = ['shop', 'video', 'game'].includes(LAP.show);
-  if (danger && slack) { LAP.back = LAP.show; LAP.show = 'excel'; LAP.safeT = 0; LAP.caught++; if (Math.random() < .55) sayI(['(후다닥) 📊', '(Alt+Tab) 엑셀 최고~', '아 이 셀이 좀…🤔'][LAP.caught % 3], 1.2); lapDraw(); }
+  if (danger && slack) { LAP.back = LAP.show; LAP.show = 'excel'; LAP.safeT = 0; LAP.caught++; if (!inter.on && Math.random() < .55) sayI(['(후다닥) 📊', '(Alt+Tab) 엑셀 최고~', '아 이 셀이 좀…🤔'][LAP.caught % 3], 1.2); lapDraw(); }
   else if (!danger && LAP.back) { LAP.safeT += dt; if (LAP.safeT > 1.6) { LAP.show = LAP.back; LAP.back = null; lapDraw(); } }
   if (LAP.kind === 'sneak' && !LAP.back && vis) { LAP.peekT -= dt; // nervous habit: a quick flip to Excel and straight back
     if (LAP.peekT <= 0) { if (LAP.show === 'shop') { LAP.show = 'excel'; LAP.peekT = .7 + Math.random() * 1.1; } else { LAP.show = 'shop'; LAP.peekT = 2.5 + Math.random() * 4; } lapDraw(); } }
@@ -3123,10 +3122,10 @@ const ILIST = ['nap', 'video', 'game', 'sneak', 'snack', 'nap', 'spin', 'sneak',
 let iN = 0;
 function setIAct(a) { intern.act = a; intern.actT = IACTS[a][2] * (.8 + Math.random() * .4); drawLaptop(IACTS[a][1]); if (Math.random() < .7) sayI(IACTS[a][0], 1.8);
   if (a === 'plane') setTimeout(throwPlane, 1800);
-  if (a === 'spin' && !away && !busy && W.state === 'sit' && Math.random() < .6) setTimeout(() => say(['…저기요? 😑', '의자 부서진다… 😤', '나도 저 나이 땐…'][Math.floor(Math.random() * 3)], 1.6), 1400); }
+  if (a === 'spin' && !away && !busy && W.state === 'sit' && Math.random() < .6) setTimeout(() => intern.act === 'spin' && !away && !busy && W.state === 'sit' && say(['…저기요? 😑', '의자 부서진다… 😤', '나도 저 나이 땐…'][Math.floor(Math.random() * 3)], 1.6), 1400); }
 async function throwPlane() { if (!intern.here || intern.act !== 'plane' || inter.on) return; I.R.hand.getWorldPosition(tmp); const p0 = tmp.clone(), p1 = new THREE.Vector3(1.2 + Math.random(), .02, 2.6 + Math.random());
   plane.visible = true; await step(1.6, u => { plane.position.lerpVectors(p0, p1, u); plane.position.y = lerp(p0.y, p1.y, u) + Math.sin(u * Math.PI) * .9; plane.lookAt(lerp(p0.x, p1.x, u + .02), plane.position.y - .01, lerp(p0.z, p1.z, u + .02)); });
-  sayI('…추락했다 😅', 1.2); await wait(6); plane.visible = false; }
+  if (intern.here && !intern.gone && !inter.on) sayI('…추락했다 😅', 1.2); await wait(6); plane.visible = false; }
 function internPose(dt, t) {
   const P = { py: .55, sp: .04, sz: 0, hx: 0, hy: 0, hz: 0, ly: 0, ry: 0, lx: -.6, lz: .05, lex: -.9, rx: -.6, rz: -.05, rex: -.9, hl: -1.5, hr: -1.5, kl: 1.5, kr: 1.5 };
   const a = intern.pose || (intern.where === 'desk' ? intern.act : null);
@@ -3281,7 +3280,7 @@ async function interact(kind) {
       say(['이거 복사 10부만 부탁해 📄', '이 서류 스캔해서 메일로 보내 줘 📧', '이거 부장님 결재 받아 와 줄래? ✍️'][Math.floor(Math.random() * 3)], 2); await wait(1.2);
       intern.pose = 'take'; await wait(.5); W.carryPaper = false; paperSheet.position.set(INT_DESK[0] + .3, .752, INT_DESK[1] + .05); paperSheet.rotation.set(-Math.PI / 2, 0, .3); W.arms = null; intern.pose = 'listen';
       sayI(['넵! …근데 복사기가 어디 있죠? 😅', '스캔… 넵! (스캔 어떻게 하더라)', '넵!! 다녀오겠습니다 🫡'][Math.floor(Math.random() * 3)], 2); await wait(2.2);
-      say('…따라와, 알려 줄게 😮‍💨', 1.6); await wait(1.7);
+      say('모르면 언제든 물어봐 👍', 1.6); await wait(1.7);
     }
     else if (kind === 'soda') {
       if (act0 === 'nap') { intern.pose = 'jolt'; sayI('네?! 안 잤어요!! 😳', 1.4); await wait(1.4); }
@@ -3301,7 +3300,7 @@ async function interact(kind) {
       for (const c of chat) for (let i = 0; i < c.length; i++) { if (i % 2 === 0) { W.arms = i ? 'laugh' : 'drink'; say(c[i], 2); } else { intern.pose = 'can'; iDrink(can2, .06, false); sayI(c[i], 2.1); } await wait(2.2); W.arms = 'mug'; intern.pose = 'can'; }
       say('자, 이제 다시 일하자! 💪', 1.6); sayI('넵! 충전 완료 🔋', 1.6); await wait(1.4);
       W.arms = 'mug'; intern.pose = null;
-      const back = walkI([[.1, 2.05], [2.4, 1.7], INT_SEAT]).then(() => { heldI = null; can2.visible = false; intern.state = 'sit'; intern.where = 'desk'; intern.yawT = Math.PI; });
+      const back = wait(1.3).then(() => walkI([[.1, 2.05], [2.4, 1.7], INT_SEAT])).then( /* she lets him go first instead of walking shoulder to shoulder down the aisle */() => { heldI = null; can2.visible = false; intern.state = 'sit'; intern.where = 'desk'; intern.yawT = Math.PI; });
       await walk([[.1, 1.75], [.55, 1.3]]); heldR = null; can.visible = false; W.arms = null; await back;
     }
     else if (kind === 'assign') { const s = ASSIGN[Math.floor(Math.random() * ASSIGN.length)]; await talkSeq(s, i => i === 0 ? 'point' : null, () => 'listen'); }
@@ -3310,12 +3309,12 @@ async function interact(kind) {
     await walk([[.55, 1.3], HUB, SEAT]); W.yawT = Math.PI; await wait(.2); W.state = 'sit'; W.arms = null; idleVar = 'type'; idleT = 0;
   } catch (e) { console.error(e); }
   if (intern.where !== 'desk') { intern.x = INT_SEAT[0]; intern.z = INT_SEAT[1]; intern.state = 'sit'; intern.where = 'desk'; intern.walking = false; heldI = null; can2.visible = false; }
-  if (paperSheet.visible && !W.carryPaper) setTimeout(() => paperSheet.visible = false, 30000);
+  if (paperSheet.visible && !W.carryPaper) { clearTimeout(interact.pT); interact.pT = setTimeout(() => { if (!W.carryPaper) paperSheet.visible = false; }, 30000); }
   W.carryPaper = false; W.rpsShake = false; intern.pose = null; inter.on = false; away = false; inter.T = 150 + Math.random() * 120; errandT = Math.max(errandT, 25);
 }
 function internTick(dt, t) {
   lapTick(dt);
-  const vis = intern.here && !intern.gone && !intern.out; I.root.visible = vis; if (iHeld === 'tbag') tbag.g.visible = vis; if (!vis) { placeEl(bIntern, null, 0); zzz.forEach(z => z.visible = false); return; }
+  const vis = intern.here && !intern.gone && !intern.out; I.root.visible = vis; if (iHeld === 'tbag') tbag.g.visible = vis; if (!vis) { placeEl(bIntern, null, 0); sayIT = 0; zzz.forEach(z => z.visible = false); return; }
   if (pomoEnd && intern.where === 'desk' && !inter.on && intern.act !== 'focus') { intern.act = 'focus'; intern.actT = 9e9; drawLaptop('doc'); }
   else if (!pomoEnd && intern.act === 'focus' && intern.where === 'desk') intern.actT = Math.min(intern.actT, 1.5);
   if (!inter.on && intern.where === 'desk' && (intern.actT -= dt) < 0) setIAct(ILIST[iN++ % ILIST.length]);
@@ -3352,7 +3351,7 @@ async function internDeliver(e) {
   sfx.alarm(); alarmT = 1.8;
   if (intern.act === 'nap') { intern.pose = 'jolt'; sayI('헉! 안 잤어요!! 😳', 1.2); await wait(1.2); intern.pose = null; }
   sayI(W.out ? '선배님 화장실 가셨네… 제가 받을게요! 🙋' : calling ? '선배님 통화 중이시니까 제가! 🙋' : ['이건 제가 받을게요! 🙋', '두 개째다! 제가 할게요 🏃', '선배님, 이건 제가 붙일게요! 💪'][hash(e.id) % 3], 1.8);
-  if (!wDel && !W.out && !calling) {} else if (wDel && Math.random() < .6) setTimeout(() => say(['오, 고마워 인턴! 👍', '부탁해! 🙏', '역시 우리 인턴 😎'][Math.floor(Math.random() * 3)], 1.4), 1500);
+  if (!wDel && !W.out && !calling) {} else if (wDel && Math.random() < .6) setTimeout(() => !W.out && say(['오, 고마워 인턴! 👍', '부탁해! 🙏', '역시 우리 인턴 😎'][Math.floor(Math.random() * 3)], 1.4), 1500);
   intern.state = 'stand'; await wait(.45);
   await walkI([REACH]); intern.yawT = Math.PI; await wait(.3);
   doorPull = 0; intern.pose = 'door'; await wait(.35); click(); await doorOpen('door', true); alarmT = 0;
@@ -3492,7 +3491,7 @@ async function internMeal() {
     await walkI(I_MW_TO_T); intern.yawT = -Math.PI / 2; await wait(.3);
     heldI = null; tray2.position.set(TABLE[0] + .2, .765, TABLE[1]); tray2.rotation.set(0, Math.PI / 2, 0);
     intern.state = 'sit'; intern.pose = 'eat'; intern.atTable = true;
-    sayI('잘 먹겠습니다! 🙏', 1.5); if (W.sitAct) setTimeout(() => say('그래, 많이 먹어 😊', 1.5), 1300); await wait(2.5);
+    sayI('잘 먹겠습니다! 🙏', 1.5); if (W.sitAct) setTimeout(() => { if (W.sitAct && intern.atTable) say('그래, 많이 먹어 😊', 1.5); }, 1300); await wait(2.5);
     const order = [...BANTER].sort(() => Math.random() - .5); let n = 0;
     while (mealPhase()) {
       if (W.sitAct && Math.hypot(W.x - TABLE_SEAT[0], W.z - TABLE_SEAT[1]) < .2) { const b = order[n++ % order.length];
@@ -4104,7 +4103,7 @@ async function internWC(urgent) {
   try {
     intern.state = 'stand';
     if (urgent) { sayI(one(['선배님 저 잠깐만요!! 🚽💨', '급해급해급해!!', '으앗 화장실!! 🏃‍♀️']), 1.4); intern.pose = 'jolt'; await wait(.5); intern.pose = null; intern.run = true;
-      if (!away && !busy && Math.random() < .5) setTimeout(() => say('뛰지 마~ 넘어진다 😂', 1.5), 700); }
+      if (!away && !busy && Math.random() < .5) setTimeout(() => { if (!away && !busy && !W.out) say('뛰지 마~ 넘어진다 😂', 1.5); }, 700); }
     else { sayI(one(['화장실 다녀오겠습니다~ 🚻', '잠깐 손 좀 씻고 올게요 🧼', '물을 너무 마셨나 봐요 💧']), 1.6); await wait(.6); }
     await walkI([[4.2, 1.1], DIN]); intern.yawT = yawOut(); await wait(urgent ? .12 : .35);
     if (doorA > -.1) { intern.pose = 'push'; await doorTo(-.16, urgent ? .4 : 1.0); }
@@ -4293,7 +4292,7 @@ function openRules() {
   const r0 = screenRect(bookStand.userData.book) || { left: innerWidth / 2 - 40, top: innerHeight / 2 - 52, width: 80, height: 104 };
   const px = r => ({ left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
   Object.assign(bk3.style, px(r1)); document.body.appendChild(ov); sfx.pop(); A.haptic && A.haptic(12);
-  const book = bookStand.userData.book, fast = REDUCE, anims = [];
+  const book = bookStand.userData.book, fast = REDUCE, anims = [], prevF = document.activeElement;
   const run = (el, k, o) => { const a = el.animate(k, Object.assign({ fill: 'forwards' }, o)); anims.push(a); return a; };
   rulesOpen = ov; requestAnimationFrame(() => ov.classList.add('on'));
   if (book) book.visible = false; // it has left the shelf
@@ -4312,14 +4311,14 @@ function openRules() {
     list.push(cv.animate([{ transform: 'rotateY(-178deg)', opacity: 0 }, { transform: 'rotateY(-90deg)', opacity: 1, offset: .4 }, { transform: 'rotateY(0deg)', opacity: 1 }], { duration: T3, fill: 'forwards', easing: 'ease-in' }));
     await Promise.all(list.map(a => a.finished.catch(() => { })));
     await bk3.animate([px(r1), px(r2)], { duration: T4, fill: 'forwards', easing: 'cubic-bezier(.5,0,.75,.3)' }).finished.catch(() => { });
-    if (book) book.visible = true; ov.remove(); rulesOpen = null;
+    if (book) book.visible = true; ov.remove(); rulesOpen = null; if (prevF && prevF.isConnected && prevF.focus) prevF.focus({ preventScroll: true });
   };
   const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }; addEventListener('keydown', onKey, true);
   ov.querySelector('.rx').onclick = close; ov.addEventListener('pointerdown', e => { if (e.target === ov) close(); });
   setTimeout(() => ov.querySelector('.rx').focus({ preventScroll: true }), T1 + T2);
 }
 /* ---------- 🕯️ the 2027 ethos: Dostoevsky's letter to his brother (22 Dec 1849, the day his mock execution was called off), framed on top of the bookcase.
-   Tap it (or menu) and the letter lifts out of the frame to fill the screen; its sentences come in one by one. It opens by itself at the first visit of each year. ---------- */
+   Tap it (or menu) and the letter lifts out of the frame to fill the screen; its sentences come in one by one. It opens by itself on every launch (and after 10+ min away). ---------- */
 const ETHOS = {
   en: { date: 'December 22, 1849', body: ['When I look back at the past and think how much time has been wasted in vain,', 'how much time was lost in delusions, in errors, in idleness, in ignorance of how to live,', 'how I did not value time, how often I sinned against my heart and spirit—my heart bleeds.', 'Life is a gift, life is happiness, each minute might have been an eternity of happiness.', '<i>If youth knew!</i>', 'Now, changing my life, I am being reborn into a new form.', 'Brother! I swear to you that I shall not lose hope and shall preserve my spirit and heart in purity.', 'I shall be reborn to a better thing.', 'That is my whole hope, my whole comfort!'], sign: ['Your brother,', 'Fyodor Dostoevsky'], note: 'Letter to his brother Mikhail, written hours after his mock execution was called off.' },
   ko: { date: '1849년 12월 22일', body: ['지나온 날들을 돌아보면, 헛되이 흘려보낸 시간이 얼마나 많았던가.', '망상과 실수와 게으름 속에서, 어떻게 살아야 할지도 모른 채 잃어버린 시간은 또 얼마나 많았던가.', '시간의 소중함을 모르고, 내 마음과 영혼을 거스르며 살았던 날들을 생각하면—가슴이 찢어진다.', '삶은 선물이고, 삶은 행복이다. 매 순간이 영원한 행복이 될 수도 있었다.', '<i>젊어서 이걸 알았더라면!</i>', '이제 나는 삶을 바꾸어, 새로운 모습으로 다시 태어나려 한다.', '형! 맹세컨대 나는 결코 희망을 잃지 않을 것이고, 내 마음과 영혼을 깨끗하게 지켜 낼 것이다.', '나는 더 나은 사람으로 다시 태어날 것이다.', '그것이 내 희망의 전부이고, 내 위안의 전부다!'], sign: ['형의 동생,', '표도르 도스토옙스키'], note: '총살 직전에 사형이 면제된 그날, 형 미하일에게 보낸 편지.' }
@@ -4419,7 +4418,7 @@ function openEthos() {
   if (!REDUCE) for (let i = 0; i < 18; i++) { const m = document.createElement('i'); m.className = 'mt'; m.style.left = (Math.random() * 100) + 'vw'; m.style.top = (60 + Math.random() * 45) + 'vh'; m.style.setProperty('--dx', ((Math.random() - .5) * 60) + 'px'); m.style.animationDuration = (7 + Math.random() * 8) + 's'; m.style.animationDelay = (Math.random() * 6) + 's'; const z = .6 + Math.random() * 1.2; m.style.width = m.style.height = (2 * z) + 'px'; ov.prepend(m); }
   const lt = ov.querySelector('.lt'), inn = ov.querySelector('.in'), lg = ov.querySelector('.lg'), tm = ov.querySelector('.tm'), seal = ov.querySelector('.seal'), hint = ov.querySelector('.hint'); if (REDUCE) hint.remove();
   const td = String(A.today()), dayN = Math.round(new Date(td + 'T00:00:00') / 864e5), TODAY = [3, 5, 7, 6, 0, 8, 1, 2][dayN % 8]; // today's sentence (the key line most often)
-  let timers = [], revealed = false;
+  let timers = [], revealed = false; const prevF = document.activeElement;
   const fill = reveal => { const E = ETHOS[lang]; timers.forEach(clearTimeout); timers = []; inn.className = 'in' + (lang === 'ko' ? ' ko' : '');
     const T = ethosTime(lang); tm.innerHTML = T.html + '<div class="pb"><i></i></div>'; requestAnimationFrame(() => requestAnimationFrame(() => tm.querySelector('.pb i').style.width = (T.p * 100).toFixed(1) + '%'));
     inn.innerHTML = '<div class="kick">2027 · Ethos</div><span class="tdl">' + (lang === 'ko' ? '🕯️ 오늘의 문장: ' : '🕯️ Today: ') + E.body[TODAY].replace(/<\/?i>/g, '') + '</span><p class="dt">' + E.date + '</p><p class="bd">' + E.body.map((t, i) => '<span class="s' + (i === 3 ? ' key' : '') + (i === TODAY ? ' td' : '') + '">' + t + '</span>').join(' ') + '</p><p class="sg s">' + E.sign[0] + '<br><b>' + E.sign[1] + '</b></p><p class="nt s">' + E.note + '</p>';
@@ -4442,15 +4441,15 @@ function openEthos() {
   if (alarmOn()) noise(.5, 1400, 500, .04); // paper slipping out of the frame
   // a tap on the letter while the ink is still coming up shows it all at once (it opens on every launch, so it never makes you wait)
   inn.addEventListener('pointerdown', () => { if (revealed) return; timers.forEach(clearTimeout); timers = []; halves.forEach(h => h.style.opacity = 0); seal.style.display = 'none'; inn.style.opacity = tm.style.opacity = 1; fill(false); });
-  ov.querySelector('.hint').addEventListener('click', () => { });
+  const tk = setInterval(() => { if (!ov.isConnected) return clearInterval(tk); const T = ethosTime(lang), b = tm.querySelector('.pb'); tm.innerHTML = T.html; if (b) tm.appendChild(b); }, 30e3);
   lg.onclick = () => { lang = lang === 'en' ? 'ko' : 'en'; localStorage.setItem('onepct.ethosLang', lang); fill(false); };
   let closing = false;
   const close = async then => {
-    if (closing) return; closing = true; removeEventListener('keydown', onKey, true); timers.forEach(clearTimeout); ov.classList.remove('on');
+    if (closing) return; closing = true; removeEventListener('keydown', onKey, true); timers.forEach(clearTimeout); clearInterval(tk); ov.classList.remove('on');
     const r2 = screenRect(paper.parent, .1, .08) || r0; inn.style.opacity = 0; tm.style.opacity = 0; seal.style.display = 'none';
     await lt.animate([px(r1), Object.assign(px(r2), { opacity: .6 })], { duration: REDUCE ? 0 : 520, easing: 'cubic-bezier(.5,0,.75,.3)', fill: 'forwards' }).finished.catch(() => { });
-    paper.visible = true; ov.remove(); ethosOpen = null;
-    if (then) then(); else if (W_ok()) setTimeout(() => say(ETHOS_SAY[(ethosN + dayN) % ETHOS_SAY.length], 2.6), 500);
+    paper.visible = true; ov.remove(); ethosOpen = null; if (!then && prevF && prevF.isConnected && prevF.focus) prevF.focus({ preventScroll: true });
+    if (then) then(); else if (W_ok()) setTimeout(() => { if (W_ok() && !document.querySelector('.ethos,.rules,.rm-scroll:not([hidden]),.onev:not([hidden])')) say(ETHOS_SAY[(ethosN + dayN) % ETHOS_SAY.length], 2.6); }, 500);
   };
   const W_ok = () => W.state === 'sit' && !busy && !calling && !W.out && !introOn;
   const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }; addEventListener('keydown', onKey, true);
@@ -4460,13 +4459,14 @@ function openEthos() {
   setTimeout(() => ov.querySelector('.cl').focus({ preventScroll: true }), T1 + 50);
 }
 // every time the app is opened, and again on coming back after 10+ minutes away (a home-screen app often resumes without reloading); waits until nothing else is on screen
-function ethosAuto(n = 0) {
+function ethosAuto(n = 0, n0 = ethosN) {
+  if (ethosN !== n0 || (ethosOpen && ethosOpen.isConnected)) return; /* already shown since this was scheduled (opened by hand, or still open): don't show it twice */
   const busyUI = document.querySelector('.rules,.onev:not([hidden]),.rm-scroll:not([hidden]),.pomov,.ethos,.ov,#onb,#intro,.intro,#a4wrap,.tdo') || introOn || cine.mode || panicOn || document.body.classList.contains('holo') || document.hidden || ($('#sheet') && $('#sheet').classList.contains('on'));
-  if (busyUI) { if (n < 90) setTimeout(() => ethosAuto(n + 1), 2000); return; }
+  if (busyUI) { if (n < 90) setTimeout(() => ethosAuto(n + 1, n0), 2000); return; }
   openEthos();
 }
-setTimeout(ethosAuto, 4000);
-{ let hidAt = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) hidAt = Date.now(); else if (hidAt && Date.now() - hidAt > 10 * 60e3) { hidAt = 0; setTimeout(ethosAuto, 1200); } }); }
+{ const n0 = ethosN; setTimeout(() => ethosAuto(0, n0), 4000); }
+{ let hidAt = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) hidAt = Date.now(); else if (hidAt && Date.now() - hidAt > 10 * 60e3) { hidAt = 0; const n0 = ethosN; setTimeout(() => ethosAuto(0, n0), 1200); } }); }
 /* ---------- 💡 office lights: switch them off and the worker digs a desk lamp out of his drawer (left of the cat photo, shining on the books + keyboard);
    the intern borrows a smaller one, puts it right of her cactus, runs the plug to the socket on the pipe station (bottom-right of its right side) and only then switches it on ---------- */
 const drw = new THREE.Group(); desk.add(drw); drw.position.set(-.72, .6, -.3);
