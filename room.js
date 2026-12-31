@@ -717,7 +717,7 @@ function poseTarget(t) {
     else if (a === 'drink') Object.assign(P, { rx: -2.0, rex: -2.15, rz: .12, hx: -.35, sp: -.05 });
     else if (a === 'poke') Object.assign(P, { rx: -1.45, rex: -.25 + Math.sin(t * 14) * .15, rz: .1, hx: .1 });
     else if (a === 'stoop') Object.assign(P, { rx: -1.0, rex: -.2, sp: .75, hx: .3 });
-    else if (a === 'crouch') Object.assign(P, { py: .46, hl: -1.6, hr: -1.4, kl: 2.35, kr: 2.1, sp: .85, hx: .1, lx: -.5, lex: -.9, lz: .2 });
+    else if (a === 'crouch') Object.assign(P, { py: .42, hl: -1.65, hr: -1.45, kl: 2.45, kr: 2.2, sp: .6, hx: -.05, lx: -.5, lex: -.9, lz: .2 });
     else if (a === 'wallet') Object.assign(P, { rx: .35, rz: -.22, rex: -.75, hx: .15, hy: -.25 });
     else if (a === 'eat') Object.assign(P, { rx: -2.0, rex: -2.1 + Math.sin(t * 9) * .12, rz: .12, hx: .05 + Math.sin(t * 9) * .04 });
     else if (a === 'shake') Object.assign(P, { lx: -1.5, rx: -1.5, lex: -.1, rex: -.1, sp: .1 + Math.sin(t * 20) * .1 });
@@ -790,7 +790,7 @@ function applyPose(dt, t) {
   let dy = W.yawT - W.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); W.yaw += dy * (REDUCE ? 1 : 1 - Math.exp(-dt * 9));
   W.root.position.set(W.x, 0, W.z); W.root.rotation.y = W.yaw; W.root.visible = !W.out;
   if (wIK.k > 0) wArmIK();
-  if (vmHold) { W.R.hand.getWorldPosition(_wv2); vmHold.vm.x.worldToLocal(_wv2); vmHold.o.position.set(_wv2.x + vmHold.off[0], _wv2.y + vmHold.off[1], _wv2.z + vmHold.off[2]); }
+  if (vmHolds.size) vmHoldTick('W');
   mouth.rotation.z = W.state === 'sit' && idleVar !== 'stretch' && W.call !== 'love' ? 0 : Math.PI; mouth.position.y = mouth.rotation.z ? .145 : .13; if (W.mz) mouth.position.z = W.mz[mouth.rotation.z ? 1 : 0]; // frown at desk, smile when moving
 }
 const handsMid = v => { W.L.hand.getWorldPosition(v); W.R.hand.getWorldPosition(tmp2); return v.add(tmp2).multiplyScalar(.5); };
@@ -2625,82 +2625,107 @@ function vmMake(g, o) {
     press(px, py, z, w, h) { flash.position.set(px, py, z); flash.scale.set(w, h, 1); flash.material.opacity = .85; step(.35, u => flash.material.opacity = .85 * (1 - u)); } };
 }
 const VMS = {
-  snack: vmMake(vendG, { panel: [.305, 1.2], lcd: [.305, 1.56], lcdZ: .3585, bin: [-.1, .31], idle: ['$1.00-1.75', 'SELECT A1-E5'], pay: [-2.76, .58], binAt: [-2.71, .92] }),
-  soda: vmMake(sodaG, { panel: [.3, .51], lcd: [.3, .652], lcdZ: .3585, bin: [-.1, .31], idle: ['$1.50', 'ICE COLD'], pay: [-2.76, 1.56], binAt: [-2.71, 1.9] }),
+  snack: vmMake(vendG, { panel: [.305, 1.2], lcd: [.305, 1.56], lcdZ: .3585, bin: [-.1, .31], idle: ['$1.00-1.75', 'SELECT A1-E5'], pay: [-2.76, .58], binAt: [-2.6, .92] }),
+  soda: vmMake(sodaG, { panel: [.3, .51], lcd: [.3, .652], lcdZ: .3585, bin: [-.1, .31], idle: ['$1.50', 'ICE COLD'], pay: [-2.76, 1.56], binAt: [-2.6, 1.9] }),
 };
 const SNACK_KEYS = ['A', 'B', 'C', 'D', 'E', '1', '2', '3', '4', '5', '*', '#'];
 const keyAt = ch => { const i = SNACK_KEYS.indexOf(ch); return [.245 + (i % 3) * .06, 1.45 - Math.floor(i / 3) * .042]; };
-let vmHold = null; // the bill/coin riding in the hand, in its machine's frame
-async function wReach(v, dur = .45) { wIK.target.copy(v); const k0 = wIK.k; await step(dur, u => wIK.k = lerp(k0, 1, ease(u))); wIK.k = 1; }
-async function wDrop(dur = .35) { const k0 = wIK.k; await step(dur, u => wIK.k = k0 * (1 - ease(u))); wIK.k = 0; }
-async function wGlide(vm, a, b, dur) { await step(dur, u => wIK.target.copy(vm.pt(lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)))); }
-async function vmPay(vm, price) {
+// who is at the machine: the worker or the intern, behind one small interface (their own IK, poses, walk, speech, held item)
+const VA = {
+  W: { k: 'W', ik: wIK, walk: p => walk(p), face: y => W.yawT = y, pose: v => W.arms = v, say: (t, d) => say(t, d), hold: o => heldR = o, hand: () => W.R.hand, head: () => W.head, carry: 'mug', shake: 'shake' },
+  I: { k: 'I', get ik() { return iIK; }, walk: p => walkI(p), face: y => intern.yawT = y, pose: v => intern.pose = v, say: (t, d) => sayI(t, d), hold: o => heldI = o, hand: () => I.R.hand, head: () => I.head, carry: 'can', shake: 'push' },
+};
+const vmHolds = new Set(); // a bill or coin riding in someone's hand, in its machine's frame
+function vmHoldTick(who) { for (const h of vmHolds) if (h.a.k === who) { h.a.hand().getWorldPosition(_wv2); h.vm.x.worldToLocal(_wv2); h.o.position.set(_wv2.x + h.off[0], _wv2.y + h.off[1], _wv2.z + h.off[2]); } }
+const ikOn = a => { if (a.k === 'I') { iIK.mode = 'reach'; iIK.item = null; } };
+async function aReach(a, v, dur = .45) { ikOn(a); a.ik.target.copy(v); const k0 = a.ik.k; await step(dur, u => a.ik.k = lerp(k0, 1, ease(u))); a.ik.k = 1; }
+async function aDrop(a, dur = .35) { const k0 = a.ik.k; await step(dur, u => a.ik.k = k0 * (1 - ease(u))); a.ik.k = 0; }
+async function aGlide(a, vm, p0, p1, dur) { await step(dur, u => a.ik.target.copy(vm.pt(lerp(p0[0], p1[0], u), lerp(p0[1], p1[1], u), lerp(p0[2], p1[2], u)))); }
+const aFace = a => a.face(-Math.PI / 2);
+async function vmPay(a, vm, price) {
   const bills = Math.floor(price + 1e-6), coins = Math.round((price - bills) / .25); let paid = 0;
   vm.lcd('$' + price.toFixed(2), 'INSERT MONEY'); await wait(.3);
   const [bx, by] = vm.bill0, [kx, ky] = vm.coin0;
   for (let i = 0; i < bills; i++) {
-    if (wIK.k > 0) await wDrop(.3);
-    W.arms = 'wallet'; await wait(.45); vm.bill.rotation.set(-Math.PI / 2, 0, 0); vm.bill.visible = true; vmHold = { o: vm.bill, vm, off: [0, .004, -.042] }; if (alarmOn()) noise(.2, 3000, 1500, .03); await wait(.15); W.arms = null;
-    await wReach(vm.pt(bx, by + .002, VZ + .09), .55); vmHold = null; vm.bill.position.set(bx, by + .006, VZ + .045);
+    if (a.ik.k > 0) await aDrop(a, .3);
+    a.pose('wallet'); await wait(.45); vm.bill.rotation.set(-Math.PI / 2, 0, 0); vm.bill.visible = true; const h = { a, o: vm.bill, vm, off: [0, .004, -.042] }; vmHolds.add(h); if (alarmOn()) noise(.2, 3000, 1500, .03); await wait(.15); a.pose(null);
+    await aReach(a, vm.pt(bx, by + .002, VZ + .09), .55); vmHolds.delete(h); vm.bill.position.set(bx, by + .006, VZ + .045);
     vm.ledM.emissiveIntensity = 2.2; if (alarmOn()) noise(.8, 140, 110, .07);
-    await step(.85, u => { const e = ease(u); vm.bill.position.z = lerp(VZ + .045, VZ - .06, e); if (u < .35) wIK.target.copy(vm.pt(bx, by + .002, VZ + .09 - .04 * u / .35)); });
+    await step(.85, u => { vm.bill.position.z = lerp(VZ + .045, VZ - .06, ease(u)); if (u < .35) a.ik.target.copy(vm.pt(bx, by + .002, VZ + .09 - .03 * u / .35)); });
     vm.bill.visible = false; vm.ledM.emissiveIntensity = .5; paid += 1; vm.lcd('$' + paid.toFixed(2), paid < price ? '/ $' + price.toFixed(2) : 'MAKE SELECTION');
   }
   for (let i = 0; i < coins; i++) {
-    await wDrop(.3); W.arms = 'wallet'; await wait(.35); vm.coin.rotation.set(0, 0, Math.PI / 2); vm.coin.visible = true; vmHold = { o: vm.coin, vm, off: [0, .006, -.03] }; await wait(.12); W.arms = null;
-    await wReach(vm.pt(kx, ky - .004, VZ + .07), .45); vmHold = null; vm.coin.position.set(kx, ky, VZ + .04);
+    await aDrop(a, .3); a.pose('wallet'); await wait(.35); vm.coin.rotation.set(0, 0, Math.PI / 2); vm.coin.visible = true; const h = { a, o: vm.coin, vm, off: [0, .006, -.03] }; vmHolds.add(h); await wait(.12); a.pose(null);
+    await aReach(a, vm.pt(kx, ky - .004, VZ + .07), .45); vmHolds.delete(h); vm.coin.position.set(kx, ky, VZ + .04);
     await step(.22, u => vm.coin.position.z = lerp(VZ + .04, VZ - .02, u)); vm.coin.visible = false;
     if (alarmOn()) { beep(2600, .05, .03, 'triangle'); beep(1900, .06, .025, 'triangle', .07); beep(1500, .08, .02, 'triangle', .16); }
     paid += .25; vm.lcd('$' + paid.toFixed(2), paid < price - 1e-6 ? '/ $' + price.toFixed(2) : 'MAKE SELECTION');
   }
 }
-async function vmPush(vm, px, py, zf, w, h) {
-  const out = [px, py - .006, zf + .06], inn = [px, py - .006, zf + .036];
-  if (wIK.k < .99) await wReach(vm.pt(...out), .4); else await wGlide(vm, [wIK.target.x, 0, 0].length && out, out, .01);
-  await wGlide(vm, out, inn, .1); vm.press(px, py, zf + .0015, w, h); if (alarmOn()) beep(1500, .06, .035, 'square'); await wGlide(vm, inn, out, .12); await wait(.12);
+async function vmPush(a, vm, px, py, zf, w, h) { // fingertip just touches the key; the hand never goes past the panel
+  const out = [px, py - .006, zf + .065], inn = [px, py - .006, zf + .045];
+  if (a.ik.k < .99) await aReach(a, vm.pt(...out), .4); else { const c = vm.x.worldToLocal(a.ik.target.clone()); await aGlide(a, vm, [c.x, c.y, c.z], out, .3); }
+  await aGlide(a, vm, out, inn, .1); vm.press(px, py, zf + .0015, w, h); if (alarmOn()) beep(1500, .06, .035, 'square'); await aGlide(a, vm, inn, out, .12); await wait(.12);
 }
-async function vmGrab(vm, item, lp) { // walk to the bin, bend down, push the flap in, take the item out
-  await walk([vm.o.binAt]); W.yawT = -Math.PI / 2; await wait(.3);
-  W.arms = 'crouch'; await wait(.6);
-  const fx = lp[0], a = [fx, .3, VZ + .06], b = [fx, lp[1] + .02, lp[2] + .06];
-  await wReach(vm.pt(...a), .45);
-  await step(.4, u => { const e = ease(u); vm.flap.rotation.x = 1.15 * e; wIK.target.copy(vm.pt(lerp(a[0], b[0], e), lerp(a[1], b[1], e), lerp(a[2], b[2], e))); });
-  heldR = item; await wait(.15);
-  await step(.45, u => { const e = ease(u); wIK.target.copy(vm.pt(lerp(b[0], a[0], e), lerp(b[1], a[1] + .03, e), lerp(b[2], a[2] + .05, e))); vm.flap.rotation.x = 1.15 * (1 - Math.max(0, (u - .55) / .45)); });
+async function vmGrab(a, vm, item, lp) { // to the bin, squat, push the flap, take it out
+  await a.walk([vm.o.binAt]); aFace(a); await wait(.3);
+  a.pose('crouch'); await wait(.6);
+  const fx = lp[0], p0 = [fx, .31, VZ + .07], p1 = [fx, .29, VZ + .02]; // the hand stops at the opening: the flap swings in, it doesn't go through the cabinet
+  await aReach(a, vm.pt(...p0), .45);
+  await step(.4, u => { const e = ease(u); vm.flap.rotation.x = 1.15 * e; a.ik.target.copy(vm.pt(lerp(p0[0], p1[0], e), lerp(p0[1], p1[1], e), lerp(p0[2], p1[2], e))); });
+  const s0 = item.position.clone(), hp = new THREE.Vector3(); a.hand().getWorldPosition(hp); await step(.15, u => item.position.lerpVectors(s0, hp, u)); // it comes to the fingers
+  a.hold(item); item.visible = true;
+  await step(.45, u => { const e = ease(u); a.ik.target.copy(vm.pt(lerp(p1[0], p0[0], e), lerp(p1[1], p0[1] + .03, e), lerp(p1[2], p0[2] + .05, e))); vm.flap.rotation.x = 1.15 * (1 - Math.max(0, (u - .55) / .45)); });
   vm.flap.rotation.x = 0; if (alarmOn()) noise(.08, 700, 300, .05);
-  await wDrop(.35); W.arms = 'mug'; await wait(.35);
+  await aDrop(a, .35); a.pose(a.carry); await wait(.25);
+  await a.walk([[vm.o.binAt[0] + .42, vm.o.binAt[1]]]); aFace(a); await wait(.2); /* a step back before eating or drinking: no elbow in the machine */
 }
-// snack: pay, key the code, the coil turns the snack off the shelf, it drops behind the glass into the bin
-async function vmSnack(stuck, itemOv, pick) {
+// one person per machine: the second one waits a step back until it's free
+async function vmTurn(a, vm) {
+  if (!vm.busy) { vm.busy = a.k; return; }
+  await a.walk([[vm.o.pay[0] + .75, vm.o.pay[1] + .2]]); aFace(a);
+  for (let k = 0; k < 120 && vm.busy; k++) await wait(.5);
+  vm.busy = a.k;
+}
+const vmDone = (a, vm) => { if (vm.busy === a.k) vm.busy = null; if (a.k === 'I') { iIK.k = 0; iIK.mode = null; } else wIK.k = 0; vmHolds.forEach(h => h.a === a && vmHolds.delete(h)); };
+// snack: pay, key the code, the snack turns off its coil and drops behind the glass into the bin
+async function vmSnack(stuck, itemOv, pick, a = VA.W) {
   const vm = VMS.snack, r = pick ? pick[0] : Math.floor(Math.random() * 5), c = pick ? pick[1] : Math.floor(Math.random() * 5), code = 'ABCDE'[r] + (c + 1), price = 1 + ((r * 5 + c) % 4) * .25, word = WRAP[r][c][0];
-  await walk([vm.o.pay]); W.yawT = -Math.PI / 2; await wait(.35);
-  say(one([code + '번… 너로 정했다 👉', '오늘은 ' + word + '. ' + code + '!', '음… ' + code + ' 가자']), 1.4); await wait(.6);
-  await vmPay(vm, price);
-  let typed = '';
-  for (const ch of code) { const [px, py] = keyAt(ch); await vmPush(vm, px, py, .362, .046, .034); typed += ch; vm.lcd(typed, typed.length < 2 ? 'SELECT' : '$' + price.toFixed(2) + ' ✓'); }
-  await wDrop(.35); vm.lcd('VENDING…'); if (alarmOn()) noise(1.2, 120, 90, .06);
-  const src = shelf[r * 5 + c], item = itemOv || new THREE.Mesh(src.geometry, src.material); if (!itemOv) scene.add(item); item.visible = true; item.castShadow = true;
-  const s0 = src.position.clone(), L = new THREE.Vector3(), put = (lx, ly, lz, rz) => { item.position.copy(vm.pt(lx, ly, lz)); item.rotation.set(0, vendG.rotation.y, rz); };
-  await step(1.2 * (stuck ? .6 : 1), u => put(s0.x, s0.y, lerp(s0.z, stuck ? .23 : .27, u), Math.sin(u * TAU * 2) * .03));
-  if (stuck) { say('어…? 걸렸다 😱', 1.3); await wait(1.0); W.arms = 'shake'; say('으아아 내 과자!! 💢', 1.5); const v0 = vendG.position.clone();
-    await step(1.4, u => { vendG.position.x = v0.x + Math.sin(u * 60) * .025 * (1 - u); vm.x.position.copy(vendG.position); put(s0.x, s0.y, .23 + .04 * u, Math.sin(u * 50) * .1); }); vendG.position.copy(v0); vm.x.position.copy(v0); W.arms = null; }
-  const tz = .27, end = [lerp(s0.x, -.1, .5), .26, .26];
-  await step(.5, u => { const g = u * u; put(lerp(s0.x, end[0], u), lerp(s0.y, end[1], g), lerp(tz, end[2], u), u * 2.6); }); sfx.thunk(); vm.lcd('THANK YOU', 'TAKE ITEM ↓');
-  await wait(.35); await vmGrab(vm, item, end);
+  const src = shelf[r * 5 + c], item = itemOv || new THREE.Mesh(src.geometry, src.material);
+  await vmTurn(a, vm);
+  try {
+    await a.walk([vm.o.pay]); aFace(a); await wait(.35);
+    a.say(one([code + '번… 너로 정했다 👉', '오늘은 ' + word + '. ' + code + '!', '음… ' + code + ' 가자']), 1.4); await wait(.6);
+    await vmPay(a, vm, price);
+    let typed = '';
+    for (const ch of code) { const [px, py] = keyAt(ch); await vmPush(a, vm, px, py, .362, .046, .034); typed += ch; vm.lcd(typed, typed.length < 2 ? 'SELECT' : '$' + price.toFixed(2) + ' ✓'); }
+    await aDrop(a, .35); vm.lcd('VENDING…'); if (alarmOn()) noise(1.2, 120, 90, .06);
+    if (!itemOv) scene.add(item); item.visible = true; item.castShadow = true;
+    const s0 = src.position.clone(), put = (lx, ly, lz, rz) => { item.position.copy(vm.pt(lx, ly, lz)); item.rotation.set(0, vendG.rotation.y, rz); };
+    await step(1.2 * (stuck ? .6 : 1), u => put(s0.x, s0.y, lerp(s0.z, stuck ? .23 : .27, u), Math.sin(u * TAU * 2) * .03));
+    if (stuck) { a.say('어…? 걸렸다 😱', 1.3); await wait(1.0); a.pose(a.shake); a.say(a.k === 'I' ? '앗 제 과자…!! 😭' : '으아아 내 과자!! 💢', 1.5); const v0 = vendG.position.clone();
+      await step(1.4, u => { vendG.position.x = v0.x + Math.sin(u * 60) * .025 * (1 - u); vm.x.position.copy(vendG.position); put(s0.x, s0.y, .23 + .04 * u, Math.sin(u * 50) * .1); }); vendG.position.copy(v0); vm.x.position.copy(v0); a.pose(null); }
+    const end = [lerp(s0.x, -.1, .5), .26, .26];
+    await step(.5, u => put(lerp(s0.x, end[0], u), lerp(s0.y, end[1], u * u), lerp(.27, end[2], u), u * 2.6)); sfx.thunk(); vm.lcd('THANK YOU', 'TAKE ITEM ↓');
+    await wait(.35); await vmGrab(a, vm, item, end);
+  } finally { vmDone(a, vm); }
   setTimeout(() => vm.lcd(...vm.o.idle), 2500);
   return { item, word, code };
 }
-// soda: pay, press the drink's button, a can tumbles down into the bin
-async function vmSoda(picks, items) {
+// soda: pay, press the drink's button, the can tumbles into the bin
+async function vmSoda(picks, items, a = VA.W) {
   const vm = VMS.soda, price = 1.5 * picks.length;
-  await walk([vm.o.pay]); W.yawT = -Math.PI / 2; await wait(.35);
-  say(one([SODA[picks[0]][0] + '! 너로 정했다 🥤', '오늘은 ' + SODA[picks[0]][0] + ' 땡긴다', '음… ' + SODA[picks[0]][0] + ' 가자 🥤']), 1.4); await wait(.5);
-  await vmPay(vm, price);
-  for (const i of picks) { await vmPush(vm, .3, 1.62 - i * .17, .367, .17, .12); vm.lcd(SODA[i][0], 'VENDING…'); await wait(.25);
-    if (alarmOn()) noise(.6, 600, 150, .12); await wait(.45); sfx.thunk(); await wait(.2); }
-  await wDrop(.3); vm.lcd('THANK YOU', 'TAKE DRINK ↓');
-  const end = [-.12, .26, .26]; items.forEach((it, k) => { it.visible = true; it.position.copy(vm.pt(end[0] + k * .08, end[1], end[2])); it.rotation.set(Math.PI / 2, 0, 0); });
-  await vmGrab(vm, items[0], end); items.forEach(it => it.rotation.set(0, 0, 0));
+  await vmTurn(a, vm);
+  try {
+    await a.walk([vm.o.pay]); aFace(a); await wait(.35);
+    a.say(one([SODA[picks[0]][0] + '! 너로 정했다 🥤', '오늘은 ' + SODA[picks[0]][0] + ' 땡긴다', '음… ' + SODA[picks[0]][0] + ' 가자 🥤']), 1.4); await wait(.5);
+    await vmPay(a, vm, price);
+    for (const i of picks) { await vmPush(a, vm, .3, 1.62 - i * .17, .367, .17, .12); vm.lcd(SODA[i][0], 'VENDING…'); await wait(.25);
+      if (alarmOn()) noise(.6, 600, 150, .12); await wait(.45); sfx.thunk(); await wait(.2); }
+    await aDrop(a, .3); vm.lcd('THANK YOU', 'TAKE DRINK ↓');
+    const end = [-.12, .26, .26]; items.forEach((it, k) => { it.userData.vm = true; it.visible = true; it.position.copy(vm.pt(end[0] + k * .08, end[1], end[2])); it.rotation.set(Math.PI / 2, 0, 0); });
+    await vmGrab(a, vm, items[0], end);
+  } finally { items.forEach(it => { it.rotation.set(0, 0, 0); it.userData.vm = false; }); vmDone(a, vm); }
   setTimeout(() => vm.lcd(...vm.o.idle), 2500);
 }
 
@@ -2977,6 +3002,8 @@ function internPose(dt, t) {
   else if (a === 'carry') Object.assign(P, { lx: -1.0, rx: -1.0, lex: -.85, rex: -.85, lz: -.2, rz: .2 });
   else if (a === 'drink') Object.assign(P, { rx: -2.0, rex: -2.15, rz: .12, hx: -.35, sp: -.05 });
   else if (a === 'can') Object.assign(P, { rx: -.95, rex: -.85, rz: .08 });
+  else if (a === 'wallet') Object.assign(P, { rx: .35, rz: -.22, rex: -.75, hx: .15, hy: -.25 });
+  else if (a === 'crouch') Object.assign(P, { py: .44, hl: -1.6, hr: -1.4, kl: 2.35, kr: 2.1, sp: .6, hx: -.1, lx: -.5, lex: -.9, lz: .2 });
   else if (a === 'toss0' || a === 'toss1' || a === 'toss2') { Object.assign(P, { lx: -1.15, lex: -1.25 + Math.sin(t * 14) * .06, lz: .22, hx: .3, sp: .12 }); if (a === 'toss0') Object.assign(P, { sz: .45, sp: .3, hz: -.4, hx: .2 });
     if (a === 'toss1') Object.assign(P, { rx: -2.55, rex: -1.95, rz: -.12 }); else if (a === 'toss2') Object.assign(P, { rx: -3.35, rex: -.15, rz: -.05 }); }
   else if (a === 'phone') Object.assign(P, { lx: -.525, ly: -.8, lz: .012, lex: -1.704, rx: -.525, ry: .8, rz: -.012, rex: -1.704, hx: .45 });
@@ -3046,7 +3073,7 @@ function iArmIK() {
     ikC.copy(ikM).addScaledVector(ikV, .014).addScaledVector(ax, -iIK.h); iIK.axis = ax.clone();
     iIK.target.copy(ikC).addScaledVector(ikA, .042);
   } else I.root.updateMatrixWorld(true);
-  ikSolve(iIK.target, iIK.sol);
+  if (ikSolve(iIK.target, iIK.sol) > 4e-4 && iIK.mode === 'reach') { let best = iIK.sol.slice(), bc = ikSolve(iIK.target, best); for (const sd of W_SEEDS) { const q = sd.slice(), c = ikSolve(iIK.target, q); if (c < bc) { bc = c; best = q; } } iIK.sol = best; ikSet(best); }
   const q = base.map((b, i) => lerp(b, iIK.sol[i], k)); ikSet(q);
   // the held cup follows the hand: beside the palm, tilted toward the lips
   if (heldI && heldI === iIK.item) {
@@ -3131,8 +3158,10 @@ async function interact(kind) {
       await walk([[.1, 1.75], SODA_AT]); W.yawT = -Math.PI / 2; await iw; intern.yawT = Math.atan2(W.x - intern.x, W.z - intern.z);
       const i2 = Math.floor(Math.random() * SODA.length); can2M.color.set(SODA[i2][1]); canM.color.set(SODA[(i2 + 2) % SODA.length][1]);
       await vmSoda([i2, (i2 + 2) % SODA.length], [can, can2]); heldR = null; can.visible = false;
-      can2.visible = true; can2.position.copy(handsMid(tmp)); W.arms = 'offer'; W.yawT = Math.atan2(intern.x - W.x, intern.z - W.z); await wait(.4);
-      intern.pose = 'take'; await wait(.5); heldI = can2; intern.pose = 'can'; can.visible = true; heldR = can; W.arms = 'mug'; if (alarmOn()) noise(.35, 5000, 2500, .08); say('치익— 건배 🥤', 1.2); sayI('건배! 🥂', 1.2); await wait(1.3);
+      { /* colleagues keep a polite arm's length: she stands ~1.1 m away, they hand the can across with arms out */ const dx = intern.x - W.x, dz = intern.z - W.z, d = Math.hypot(dx, dz) || 1, R = 1.1; await walkI([[W.x + dx / d * R, W.z + dz / d * R]]); }
+      W.yawT = Math.atan2(intern.x - W.x, intern.z - W.z); intern.yawT = Math.atan2(W.x - intern.x, W.z - intern.z); await wait(.45);
+      can2.visible = true; can2.position.copy(handsMid(tmp)); W.arms = 'offer'; await wait(.45);
+      intern.pose = 'take'; await wait(.35); { const c0 = can2.position.clone(), h = new THREE.Vector3(); await step(.4, u => { I.R.hand.getWorldPosition(h); can2.position.lerpVectors(c0, h, ease(u)); }); } heldI = can2; intern.pose = 'can'; can.visible = true; heldR = can; W.arms = 'mug'; if (alarmOn()) noise(.35, 5000, 2500, .08); say('치익— 건배 🥤', 1.2); sayI('건배! 🥂', 1.2); await wait(1.3);
       const CHAT = [['요즘 회사 생활 어때? 할 만해?', '솔직히… 엑셀이 제일 무서워요 😅'], ['주말에 뭐 해?', '그냥 집에서 누워 있으려고요 🛌', '…그게 최고지 👍'], ['처음엔 다 어려워. 천천히 해도 돼', '감사합니다 선배님… 🥹'], ['인턴 끝나면 뭐 하고 싶어?', '선배님처럼 일 잘하는 사람이요! (진심)', '…아부는 커피로 받는다 😏'], ['퇴근하고 뭐 해?', '헬스장 등록했어요! 이번 달 3번 갔어요 💪', 'ㅋㅋ 나랑 똑같네']];
       const chat = [...CHAT].sort(() => Math.random() - .5).slice(0, 2);
       for (const c of chat) for (let i = 0; i < c.length; i++) { if (i % 2 === 0) { W.arms = i ? 'laugh' : 'drink'; say(c[i], 2); } else { intern.pose = 'can'; iDrink(can2, .06, false); sayI(c[i], 2.1); } await wait(2.2); W.arms = 'mug'; intern.pose = 'can'; }
@@ -3160,6 +3189,7 @@ function internTick(dt, t) {
     intern.errT = 150 + Math.random() * 150; internErrand(performance.now() - (intern.lastBreak ?? performance.now() - 15 * 60e3) > 18 * 60e3 && !nightPhase() && Math.random() < .4 ? 'snackbreak' : ['cooler', 'coffee', 'vend', 'soda', 'stroll', 'stroll'][Math.floor(Math.random() * 6)]); }
   if (heldI && !(iIK.k > 0 && heldI === iIK.item)) { I.R.hand.getWorldPosition(heldI.position); heldI.rotation.y = intern.yaw; }
   internPose(dt, t);
+  if (vmHolds.size) vmHoldTick('I');
   if (iHeld === 'cap') iHandsMid(cap.position);
   else if (iHeld === 'scroll') { iHandsMid(rolled2.position); rolled2.rotation.y = intern.yaw; }
   else if (iHeld === 'tbag') { iHandsMid(tbag.g.position); tbag.g.position.y -= .2 * tbag.sc; tbag.g.position.addScaledVector(iFwd(tmp2), .06); tbag.g.rotation.y = intern.yaw; }
@@ -3797,8 +3827,7 @@ async function internErrand(kind) {
       intern.lastBreak = performance.now();
       if (!(W.sitAct === null && away)) sayI(['저 5분만 쉬다 올게요~ 🍘', '크래커 타임! 🍪', '당 충전하러 갑니다 ⚡'][Math.floor(Math.random() * 3)], 1.8);
       await wait(.6); await walkI(I_TO_BREAK.concat([VEND_AT])); intern.yawT = -Math.PI / 2; await wait(.35);
-      intern.pose = 'stoop'; if (alarmOn()) noise(.5, 600, 150, .1); { const g0 = vendG.position.clone(); await step(.3, u => vendG.position.x = g0.x + Math.sin(u * 40) * .01 * (1 - u)); vendG.position.copy(g0); } sfx.thunk(); await wait(.8);
-      iSnack.visible = true; heldI = iSnack; intern.pose = 'carry'; await wait(.4);
+      await vmSnack(false, iSnack, [2, 0], VA.I); intern.pose = 'carry'; await wait(.3);
       await walkI([[-2.1, -.3], [-1.45, 1.25], [.5, 1.35], [2.0, 1.15], [2.1, -1.3], [.3, -1.75], I_TSEAT]); intern.yawT = -Math.PI / 2; await wait(.3);
       heldI = null; iSnack.visible = false; iPlate.position.set(TABLE[0] + .21, .765, TABLE[1] - .02); iPlate.rotation.y = -Math.PI / 2; iPlate.userData.cr.forEach(c => c.visible = true); iPlate.visible = true;
       intern.state = 'sit'; intern.atTable = true; intern.pose = null; await wait(.6);
@@ -3815,12 +3844,17 @@ async function internErrand(kind) {
     } else {
       const E = ERR[kind]; sayI(E.go, 1.8); await wait(.6);
       await walkI(I_TO_BREAK.concat([E.at])); intern.yawT = -Math.PI / 2; await wait(.35);
+      if (kind === 'vend' || kind === 'soda') {
+        if (kind === 'vend') await vmSnack(Math.random() < .15, E.item, null, VA.I); else { can2M.color.set(SODA[Math.floor(Math.random() * SODA.length)][1]); await vmSoda([Math.floor(Math.random() * SODA.length)], [E.item], VA.I); }
+        sayI(E.get, 1.4); intern.pose = kind === 'vend' ? 'carry' : 'can'; await wait(.4);
+      } else {
       intern.pose = 'stoop'; sayI(E.get, 1.4);
       if (kind === 'cooler') { stream.visible = true; bubbles.forEach(b => b.visible = true); if (alarmOn()) noise(1.2, 900, 400, .05); }
       else if (kind === 'coffee') { if (alarmOn()) noise(1.2, 700, 300, .05); }
       else { if (alarmOn()) noise(.5, 600, 150, .1); const G = kind === 'vend' ? vendG : sodaG, g0 = G.position.clone(); await step(.3, u => G.position.x = g0.x + Math.sin(u * 40) * .01 * (1 - u)); G.position.copy(g0); sfx.thunk(); }
       await wait(1.3); stream.visible = false; bubbles.forEach(b => b.visible = false);
       E.item.visible = true; heldI = E.item; intern.pose = kind === 'vend' ? 'carry' : 'can'; await wait(.4);
+      }
       // to the dining table (east chair), sit, enjoy it
       await walkI([[-2.1, -.3], [-1.45, 1.25], [.5, 1.35], [2.0, 1.15], [2.1, -1.3], [.3, -1.75], I_TSEAT]); intern.yawT = -Math.PI / 2; await wait(.3);
       heldI = null; E.item.position.copy(I_TBL_ITEM).y += kind === 'vend' ? .015 : .04; E.item.rotation.set(kind === 'vend' ? -Math.PI / 2 : 0, 0, 0);
@@ -4283,4 +4317,4 @@ function lampTick(dt) {
   if (LT.cordHand) { if (plug.position.distanceToSquared(cordAt) > .0004) { cordAt.copy(plug.position); setCord('hand'); } } else cordAt.x = 1e9;
 }
 window.ROOM = { bakeSrc: () => ({ scene, R: RV + .25, objs: [desk, station, coolerG, vendG, coffeeG, tableG, sodaG, intG, plant, crate.g, ...walls.map(w => w.grp), ...pillars] }), // tools/bake: what the floor lightmap is baked from
-  playBall, ball: () => ball, setHQ, get hq() { return !!HQ.fx; }, get mwDoor() { return mwDoor; }, openRules, editWord, showKeys, lights: () => ({ off: LT.off, k: LTS.k, w: LW.on, i: LI.on, wRun: LT.wRun, iRun: LT.iRun, cord: !!lcord }), lightsToggle, follow: w => w ? lockOn(w) : unFollow(), following: () => follow, iAct: () => intern.act, dog: () => dog, dogDo: async k => { const f = ({ beg: dogBeg, vend: dogVend, crate: dogCrate, roam: dogRoam, zoom: dogZoom, bark: dogBark, drink: dogDrink })[k]; if (!f) return; const h0 = dog.hold; dog.hold = true; try { await f(); } finally { dog.hold = h0; } }, obst: () => (refreshObst(), OBST), one: () => ONE, tomato() { const d = A.today(); A.S.pomo = A.S.pomo || {}; A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save(); crateRun(); return crate.shown; }, get crate() { return [crate.shown, pomoTotal(), crate.busy, intern.errand]; }, arrive: () => internArrive(), get vms() { return VMS; }, get wik() { return wIK; }, get tbag() { return TB && [TB.d, TB.n, TB.cap, tbag.g.visible, TB.placed]; }, errand, get word() { return word.text; }, holo(k) { holos.forEach((h, i) => (k == null || i === k) && h && h.perform()); }, get ikdbg() { const m = new THREE.Vector3(), h = new THREE.Vector3(), top = new THREE.Vector3(0, iIK.h, 0); I.mouth.getWorldPosition(m); I.R.hand.getWorldPosition(h); if (iIK.item) iIK.item.localToWorld(top); return { k: +iIK.k.toFixed(2), mode: iIK.mode, rimToMouth: +top.distanceTo(m).toFixed(3), handToTarget: +h.distanceTo(iIK.target).toFixed(3), sol: iIK.sol.map(v => +v.toFixed(2)), mouth: m.toArray().map(v => +v.toFixed(2)), hand: h.toArray().map(v => +v.toFixed(2)) }; }, idrink(table) { if (table) { iCup.visible = true; iCup.position.set(INT_SEAT[0] + .17, .745 + .0375, .52); iCup.rotation.set(0, 0, 0); return iDrink(iCup, .0375, true); } heldI = can2; can2.visible = true; intern.pose = 'can'; return iDrink(can2, .06, false); }, get iobj() { return intern; }, get dq() { return { q: queue.length, busy, tubeBusy, wDel, iDel, pumping, away, calling, pomoScene, introOn, panicOn, inBag: night.inBag, iw: intern.where, ihere: intern.here, W: W.state }; }, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), set pomoLeft(ms) { pomoEnd = Date.now() + ms; pomoHalf = true; }, snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
+  playBall, ball: () => ball, setHQ, get hq() { return !!HQ.fx; }, get mwDoor() { return mwDoor; }, openRules, editWord, showKeys, lights: () => ({ off: LT.off, k: LTS.k, w: LW.on, i: LI.on, wRun: LT.wRun, iRun: LT.iRun, cord: !!lcord }), lightsToggle, follow: w => w ? lockOn(w) : unFollow(), following: () => follow, iAct: () => intern.act, dog: () => dog, dogDo: async k => { const f = ({ beg: dogBeg, vend: dogVend, crate: dogCrate, roam: dogRoam, zoom: dogZoom, bark: dogBark, drink: dogDrink })[k]; if (!f) return; const h0 = dog.hold; dog.hold = true; try { await f(); } finally { dog.hold = h0; } }, obst: () => (refreshObst(), OBST), one: () => ONE, tomato() { const d = A.today(); A.S.pomo = A.S.pomo || {}; A.S.pomo[d] = (A.S.pomo[d] || 0) + 1; A.save(); crateRun(); return crate.shown; }, get crate() { return [crate.shown, pomoTotal(), crate.busy, intern.errand]; }, arrive: () => internArrive(), get vms() { return VMS; }, ierr: k => internErrand(k), get wik() { return wIK; }, get tbag() { return TB && [TB.d, TB.n, TB.cap, tbag.g.visible, TB.placed]; }, errand, get word() { return word.text; }, holo(k) { holos.forEach((h, i) => (k == null || i === k) && h && h.perform()); }, get ikdbg() { const m = new THREE.Vector3(), h = new THREE.Vector3(), top = new THREE.Vector3(0, iIK.h, 0); I.mouth.getWorldPosition(m); I.R.hand.getWorldPosition(h); if (iIK.item) iIK.item.localToWorld(top); return { k: +iIK.k.toFixed(2), mode: iIK.mode, rimToMouth: +top.distanceTo(m).toFixed(3), handToTarget: +h.distanceTo(iIK.target).toFixed(3), sol: iIK.sol.map(v => +v.toFixed(2)), mouth: m.toArray().map(v => +v.toFixed(2)), hand: h.toArray().map(v => +v.toFixed(2)) }; }, idrink(table) { if (table) { iCup.visible = true; iCup.position.set(INT_SEAT[0] + .17, .745 + .0375, .52); iCup.rotation.set(0, 0, 0); return iDrink(iCup, .0375, true); } heldI = can2; can2.visible = true; intern.pose = 'can'; return iDrink(can2, .06, false); }, get iobj() { return intern; }, get dq() { return { q: queue.length, busy, tubeBusy, wDel, iDel, pumping, away, calling, pomoScene, introOn, panicOn, inBag: night.inBag, iw: intern.where, ihere: intern.here, W: W.state }; }, get mug() { return mug; }, set idle(v) { idleVar = v; idleT = 0; }, set cut(v) { cine.force = v; }, set peek(v) { cine.peek = v; }, get cine() { return cine.mode + ':' + cine.stage; },startCall: i => startCall(CALLS[i]), openScroll, closeScroll, openWall, closeWall, resetCam, pickGoal, sendScroll, get busy() { return busy; }, get intro() { return introOn; }, set speed(v) { SPEED = v; }, set meal(v) { meal.force = v; }, set mealHour(v) { meal.hour = v; }, get meal() { return meal.stage + ':' + meal.on; }, set intern(v) { intern.here = v; }, set night(v) { night.force = v; }, get night() { return JSON.stringify({ pj: night.pj, bag: night.inBag, lie: +night.lie.toFixed(2), run: night.running, gone: !!intern.gone, dim: +night.dim.toFixed(2) }); }, interact, setIAct, internMeal, internErrand, get W() { return W; }, get I() { return intern; }, get IR() { return I; }, panic: () => panicScene(), pomo: () => pomoBegin(), set pomoLeft(ms) { pomoEnd = Date.now() + ms; pomoHalf = true; }, snackBreak: () => errand('break'), get door() { return [DIN, DOUT, doorA, [...openers]]; }, set food(v) { wFood = v; }, get food() { return +wFood.toFixed(2) + '/' + (meal.portion || 1); }, wc: (who, urgent) => who === 'I' ? internWC(!!urgent) : wcTrip(!!urgent), todoList: () => openTodoList(), pen: () => [[W.L, cur, 'lx', 'lz', 'lex', 'ly', W_BOX], [W.R, cur, 'rx', 'rz', 'rex', 'ry', W_BOX], [I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX], [I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX]].map(([a, c, kx, kz, ke, ky, B]) => +armPen(a, c[kx], ky ? c[ky] || 0 : 0, c[kz], c[ke], B).toFixed(5)) };
