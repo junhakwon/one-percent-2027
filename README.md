@@ -10,6 +10,12 @@ Safari로 https://junhakwon.github.io/one-percent-2027/ 를 열고 공유 → �
 - 폴백: WebGL 없음 / 로딩 실패 / 컨텍스트 손실 / 사용자가 2D 선택 시 기존 2D 화면.
 - 롤백: `git checkout v4-orbit` (행성 궤도 3D), `git checkout v3-2d` (3D 이전).
 
+## 🗓️ 플래너로 보기 (planner.js)
+- 메뉴 → "플래너로 보기" (2D는 타임캡슐 맨 위 버튼). 1년 12개월 × 31일을 한 장에.
+- 하루 칸의 가로 색 선 = 그날 한 목표들 (옅은 선 = 계획한 루틴 요일). 세로 색 띠 = 기간(마스킹테이프), 🚩/★ = 마일스톤.
+- 범례를 눌러 목표별로 켜고 끄기, 전체/분기 확대, 칸을 눌러 그날 바로 기록, 띠 끝 손잡이를 끌어 기간 수정, 포스터·배경화면 PNG 저장.
+- 데이터: `S.plan` {theme, hide, dow, spans, ev}. 2027 공휴일(대체공휴일 포함)은 planner.js의 HOL.
+
 ## 사실적인 코너 (corner.js)
 - 강아지: 한 덩어리로 이어진 스킨 메시 + 여러 겹의 털 셰이더 (tools/blender/dog_skin.py). 기존 포즈를 그대로 사용.
 - 침대·책장: 나뭇결, 천, 그림자를 Cycles로 구운 모델 하나 (tools/blender/corner.py).

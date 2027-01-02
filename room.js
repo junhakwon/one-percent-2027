@@ -162,6 +162,7 @@ root.innerHTML = `
 </div>
 <button id="fchip" hidden>📍 <b></b> 따라가는 중 <i aria-hidden="true">✕</i></button>
 <div class="rm-menu" id="menu" role="group" aria-label="메뉴" hidden>
+ <button data-m="planner">🗓️ 플래너로 보기 (1년 한눈에)</button>
  <button data-m="ethos">🕯️ 2027 에토스 (도스토옙스키의 편지)</button>
  <button data-m="paper">📝 목표 작성지 (SMART)</button>
  <button data-m="shop">🛒 사무실 상점</button>
@@ -1485,6 +1486,7 @@ menu.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if
   if (m === 'lights') lightsToggle();
   else if (m === 'word') editWord();
   else if (m === 'ethos') openEthos();
+  else if (m === 'planner') A.openPlanner();
   else if (m === 'keys') showKeys();
   else if (m === 'holo') { A.S.set.holo = A.S.set.holo === 0 ? 1 : 0; A.save(); A.toast(A.S.set.holo === 0 ? '✨ 홀로그램을 껐어요' : '✨ 홀로그램이 다시 떠요'); }
   else if (m === 'hq') setHQ(!HQ.on, true);
@@ -1546,7 +1548,7 @@ function hqWatch(dt) { if (!HQ.fx) return; HQ.acc += dt; if (++HQ.n < 120) retur
 try { if (localStorage.getItem('onepct.hq') === '1') setTimeout(() => setHQ(true), 4000); } catch (_) { }
 
 /* ---------- loop ---------- */
-let t = 0, last = performance.now(), scrT = 0, scrF = 0, scrF0 = 0, perfAcc = 0, perfN = 0, perfDone = false;
+let t = 0, last = performance.now(), scrT = 0, scrF = 0, scrF0 = 0, perfAcc = 0, perfN = 0, perfDone = false, perfCap = 0, perfSlow = 0;
 // performance overlay, only when the app is opened with ?stats: stats-gl graphs (FPS, CPU and GPU ms per frame) plus what one frame costs.
 // Counters add up over the whole frame (shadow pass and the high-quality passes included), so the numbers are the real per-frame totals.
 let STATS = null, statsEl = null, statsT = 0;
@@ -1558,13 +1560,19 @@ if (/[?&]stats\b/.test(location.search)) import('https://cdn.jsdelivr.net/npm/st
 function statsTick(now) { const i = renderer.info;
   if (now - statsT > 500) { statsT = now; statsEl.textContent = `${i.render.calls} draws · ${Math.round(i.render.triangles / 1e3)}k tris · ${i.memory.geometries} geo · ${i.memory.textures} tex · ${i.programs ? i.programs.length : 0} shaders · dpr ${renderer.getPixelRatio().toFixed(2)}${HQ.fx ? ' · HQ' : ''}${lite ? ' · lite' : ''}`; }
   STATS.update(); i.reset(); }
-const paused = () => document.hidden || document.body.classList.contains('holo') || lost || !document.body.classList.contains('m3d');
+const paused = () => document.hidden || document.body.classList.contains('holo') || document.body.classList.contains('plan') || lost || !document.body.classList.contains('m3d');
+let lastIn = 0, lastDraw = 0; ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart'].forEach(ev => addEventListener(ev, () => { lastIn = performance.now(); }, { passive: true, capture: true }));
+const TICKS = []; /* small per-frame animations (candle flame) ride the main loop instead of their own endless rAF */
 function frame(now) {
   requestAnimationFrame(frame);
   if (paused()) { last = now; return; }
+  /* battery: when nobody is touching the room and the camera isn't flying, draw at ~30 fps instead of 60-120 */
+  const idle = now - lastIn > 4000 && !cine.mode && !follow; if (idle && now - lastDraw < 30) return; lastDraw = now;
+  for (const f of TICKS) f(now);
   if (STATS) statsTick(now);
   const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt;
-  if (!perfDone && t > 2 && !HQ.fx) { perfAcc += dt; if (++perfN >= 90) { perfDone = true; if (perfAcc / perfN > .03 && !lite) { lite = true; renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); resize(); } } }
+  /* slow-device check keeps watching (a phone that heats up later slows down too); the idle 30 fps cap is allowed for */
+  if (!lite && t > 2 && !HQ.fx) { perfAcc += dt; perfN++; if (idle) perfCap++; if (perfN >= 90) { const slow = perfAcc / perfN > (perfCap > perfN / 2 ? .05 : .03); perfSlow = slow ? perfSlow + 1 : 0; if (slow && (!perfDone || perfSlow >= 2)) { lite = true; renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); resize(); } perfDone = true; perfAcc = perfN = perfCap = 0; } }
   hqWatch(dt); runAnims(dt);
   // idle frustration cycle
   if (W.state === 'sit' && !W.sitAct) { idleT += dt; if (idleT > (idleVar === 'type' ? 3.4 : idleVar === 'phone' ? 7 : idleVar === 'stare' ? 3.2 : idleVar === 'coffee' ? CUP_END : 2.2)) { const was = idleVar; if (idleVar === 'coffee' && coffee > 0) { coffee = Math.max(0, coffee - .25); if (!coffee) errandT = Math.min(errandT, 5); } idleT = 0; idleN++; idleVar = busy || away ? 'type' : IDLE[idleN % IDLE.length]; if (busy || calling || away) { } else if (was === 'phone') say(['…다시 일하자 😮‍💨', '(폰 내려놓기) 집중!', '헉 벌써 10분 지났네 😱'][idleN % 3], 1.5); else if (IDLE_SAY[idleVar]) say(idleVar === 'coffee' && coffee <= 0 ? '커피가 없네… 😩' : idleLine(idleVar), idleVar === 'phone' ? 2.2 : 1.7); }
@@ -3301,10 +3309,11 @@ async function interact(kind) {
       say(['인턴, 음료수 한 잔 할래? 내가 쏜다 🥤', '잠 깨러 가자. 음료수 사 줄게 🥤', '5분만 쉬었다 하자, 따라와 🥤'][Math.floor(Math.random() * 3)], 2); intern.pose = 'cheer'; await wait(1.6);
       sayI(['오 진짜요?! 감사합니다 🥹', '선배님 최고!! 😆', '저 콜라요 콜라!! 🥤'][Math.floor(Math.random() * 3)], 1.6); await wait(1.2);
       intern.pose = null; intern.where = 'away'; intern.state = 'stand'; await wait(.35);
-      const iw = wait(1).then(() => walkI([[2.4, 1.7], [.1, 2.05], [-1.45, 2.35]])); /* she waits her turn well back (~1.2-1.5 m), not right behind him at the machine */
-      await walk([[.1, 1.75], SODA_AT]); W.yawT = -Math.PI / 2; await iw; intern.yawT = Math.atan2(W.x - intern.x, W.z - intern.z);
+      /* he walks over first; she only sets off once he is at the machine, so they never walk in step, and waits ~1.4 m back */
+      await walk([[.1, 1.75], SODA_AT]); W.yawT = -Math.PI / 2;
+      const iw = walkI([[2.4, 1.7], [.1, 2.05], [-.85, 2.45]]); /* ~1.4 m from where he steps back to with the cans */
       const i2 = Math.floor(Math.random() * SODA.length); can2M.color.set(SODA[i2][1]); canM.color.set(SODA[(i2 + 2) % SODA.length][1]);
-      await vmSoda([i2, (i2 + 2) % SODA.length], [can, can2]); heldR = null; can.visible = false;
+      await vmSoda([i2, (i2 + 2) % SODA.length], [can, can2]); await iw; intern.yawT = Math.atan2(W.x - intern.x, W.z - intern.z); heldR = null; can.visible = false;
       { /* colleagues keep a polite arm's length: she stands ~1.35 m away, they hand the can across with arms out */ const dx = intern.x - W.x, dz = intern.z - W.z, d = Math.hypot(dx, dz) || 1, R = 1.35; await walkI([[W.x + dx / d * R, W.z + dz / d * R]]); }
       W.yawT = Math.atan2(intern.x - W.x, intern.z - W.z); intern.yawT = Math.atan2(W.x - intern.x, W.z - intern.z); await wait(.45);
       can2.visible = true; can2.position.copy(handsMid(tmp)); W.arms = 'offer'; await wait(.45);
@@ -3314,7 +3323,7 @@ async function interact(kind) {
       for (const c of chat) for (let i = 0; i < c.length; i++) { if (i % 2 === 0) { W.arms = i ? 'laugh' : 'drink'; say(c[i], 2); } else { intern.pose = 'can'; iDrink(can2, .06, false); sayI(c[i], 2.1); } await wait(2.2); W.arms = 'mug'; intern.pose = 'can'; }
       say('자, 이제 다시 일하자! 💪', 1.6); sayI('넵! 충전 완료 🔋', 1.6); await wait(1.4);
       W.arms = 'mug'; intern.pose = null;
-      await walk([[.1, 1.75], [.55, 1.3], HUB, SEAT]); heldR = null; can.visible = false; W.arms = null; /* he goes back to his desk first; she follows once he's clear, never shoulder to shoulder */
+      await walk([[-1.95, 1.05], HUB, SEAT]); heldR = null; /* back along the inside, not brushing past her */ can.visible = false; W.arms = null; /* he goes back to his desk first; she follows once he's clear, never shoulder to shoulder */
       const back = walkI([[.1, 2.05], [2.4, 1.7], INT_SEAT]).then(() => { heldI = null; can2.visible = false; intern.state = 'sit'; intern.where = 'desk'; intern.yawT = Math.PI; });
       await back;
     }
@@ -4392,9 +4401,9 @@ const ethosG = new THREE.Group(); scene.add(ethosG); ethosG.position.set(STAND_A
     const gc = document.createElement('canvas'); gc.width = gc.height = 64; { const x = gc.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,190,110,.9)'); g.addColorStop(.35, 'rgba(255,150,60,.28)'); g.addColorStop(1, 'rgba(255,140,40,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(gc), transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending })); glow.scale.set(.32, .32, 1); glow.position.set(0, .122, 0); cg.add(glow);
     ethosG.userData.flame = fl;
-    const tick = t => { requestAnimationFrame(tick); if (document.hidden || paused()) return; const f = .85 + Math.sin(t * .011) * .06 + Math.sin(t * .037) * .05 + (Math.random() - .5) * .06;
+    const tick = t => { const f = .85 + Math.sin(t * .011) * .06 + Math.sin(t * .037) * .05 + (Math.random() - .5) * .06;
       fl.scale.set(.75 * (2 - f) * .55 + .35, 1.9 * f, .75); fl.rotation.z = Math.sin(t * .006) * .08; glow.material.opacity = .55 + (f - .85) * 2.5; glow.scale.setScalar(.3 * f + .04); };
-    requestAnimationFrame(tick); }
+    TICKS.push(tick); }
   try { document.fonts.ready.then(paint).catch(() => { }); } catch (e) { }
 }
 // the on-screen rectangle of a mesh's front face (projected 3D box), so DOM animations can start right where the object is

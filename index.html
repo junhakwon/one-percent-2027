@@ -22,6 +22,7 @@
 button{touch-action:manipulation}body.m3d{overscroll-behavior:none}#sheet,body.m3d #holo{overscroll-behavior:contain}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",system-ui,sans-serif;-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:break-word}
 textarea::placeholder,input::placeholder{word-break:keep-all}
+body.plan #scrim{z-index:63}body.plan #sheet{z-index:64}body.plan #toast{z-index:66}
 body{padding:calc(var(--sa-t) + 10px) 0 calc(var(--sa-b) + 92px);min-height:100vh;background:
  radial-gradient(1200px 600px at 50% -10%,#1b2a5a 0%,rgba(7,11,24,0) 60%),
  radial-gradient(1.2px 1.2px at 12% 18%,rgba(255,255,255,.7),transparent),radial-gradient(1px 1px at 78% 9%,rgba(255,255,255,.6),transparent),
@@ -662,7 +663,7 @@ function goalChart(g){let pts=[],tg=null,unit='',bars=false;const A=logsOf(g.id)
 
 /* ===== CAPSULE ===== */
 function vCapsule(){const ser=series(),cur=ser[ser.length-1].v;const days=new Set(S.logs.map(l=>l.d)).size;
- let h=`<h1>💌 타임캡슐</h1><p class="hsub">쌓인 기록이 증거가 돼요. 포인트로 사무실을 꾸미고, 한 해의 끝에서 열어 볼 편지도 여기에.</p>`;
+ let h=`<h1>💌 타임캡슐</h1><p class="hsub">쌓인 기록이 증거가 돼요. 포인트로 사무실을 꾸미고, 한 해의 끝에서 열어 볼 편지도 여기에.</p><button class="big-btn" data-planner style="--gc:#c9a25a;margin:0 0 14px">🗓️ 플래너로 보기 · 1년 한눈에</button>`;
  h+=`<blockquote class="ethq"><small>2027 · ETHOS</small>삶은 선물이고, 삶은 행복이다.<br>매 순간이 영원한 행복이 될 수도 있었다.<cite>— 도스토옙스키, 형에게 보낸 편지 <span style="white-space:nowrap">(1849. 12. 22.)</span></cite></blockquote>`;
  if(M3D)h+=shopCard();
  if(!M3D){const t=today();h+=`<section class="card"><div class="ttl">📜 오늘 기록 <small>${fmtD(t)} · ${areasOn(t)}/${S.set.daily}</small></div><div class="log8">${GOALS.map(g=>{const on=g.monthly?savedIn(monthKey(t)):dayLogs(t).some(l=>l.g===g.id);return `<button data-open="${g.id}" style="--gc:${g.c}" class="${on?'on':''}"><span>${esc(g.e)}</span>${esc(g.n)}${on?' ✓':''}</button>`}).join('')}</div></section>`}
@@ -733,7 +734,7 @@ function celebrate(col){if(reduce)return;const c=$('#conf'),x=c.getContext('2d')
 
 /* ===== events ===== */
 document.addEventListener('click',e=>{
- const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+ const t=e.target.closest('button');if(!t||t.closest('.pl'))return;const d=t.dataset;if(d.planner!=null){window.APP.openPlanner();return}
  if(d.onb!=null){S.set.onb=1;save();if(M3D){closeHolo();render()}else render(true);return}
  if(d.open){VIEW=today();openLog(d.open);return}
  if(d.nav!=null){VIEW=today();render();return}
@@ -749,9 +750,10 @@ document.addEventListener('click',e=>{
  if(d.setpull!=null){ask('풀업 시작점','지금 반동 없이 연속으로 할 수 있는 최대 개수.',S.set.pullBase,'개',n=>{if(n>=0){S.set.pullBase=Math.round(n);save()}render();openGoal('pull')});return}
  if(d.setjpt!=null){ask('JPT 시작 점수','가장 최근 정기시험 점수.',S.set.jptBase,'점',n=>{if(n>0){S.set.jptBase=n;save()}render()});return}
  if(d.askok!=null){const v=parseFloat(String($('#askv').value).replace(/,/g,''));const cb=ASK;ASK=null;closeSheet();if(isFinite(v)&&cb)setTimeout(()=>cb(v),300);return}
- if(d.export!=null){const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const name='one-percent-2027-'+today()+'.json';const f=new File([b],name,{type:'application/json'});
-  S.set.lastBackup=today();save();
-  if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],title:'1% 2027 백업'}).catch(()=>{});else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3e4)}render();return}
+ if(d.export!=null){const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const nw=new Date(),name='one-percent-2027-'+today()+'-'+pad(nw.getHours())+pad(nw.getMinutes())+'.json';const f=new File([b],name,{type:'application/json'});
+  /* a failed share (not a cancel) falls back to a download, and only a backup that went somewhere counts as the last backup */
+  const ok=()=>{S.set.lastBackup=today();save();render()},dl=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3e4);toast('💾 백업 파일을 저장했어요');ok()};
+  if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],title:'1% 2027 백업'}).then(ok,e=>{if(!e||e.name!=='AbortError')dl()});else dl();return}
  if(d.import!=null){$('#impf').click();return}
  if(d.mode!=null){if(M3D)set2D();else if(CAN3D)go3D();return}
  if(d.lite!=null){S.set.lite=S.set.lite?0:1;save();toast(S.set.lite?'가벼운 그래픽 켬':'가벼운 그래픽 끔');if(M3D)setTimeout(()=>location.reload(),600);else render();return}
@@ -775,9 +777,11 @@ document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='impf'&&t.files[0]){t.files[0].text().then(s=>{const o=JSON.parse(s);if(!o||!Array.isArray(o.logs)||(o.logs.length&&!o.logs.some(l=>l&&l.d&&l.g)))throw 0;if(!confirm('백업('+o.logs.length+'개 기록)으로 지금 기록을 바꿀까요?'))return;o.upd=Date.now();localStorage.setItem(KEY,JSON.stringify(o));toast('복원 완료 · 다시 불러오는 중…');setTimeout(()=>location.reload(),700)}).catch(()=>toast('백업 파일을 읽지 못했어요'));t.value=''}});
 let lastDay=today(),rsT;
 addEventListener('resize',()=>{clearTimeout(rsT);rsT=setTimeout(()=>{if(false)render()},200)});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&today()!==lastDay){if(VIEW===lastDay)VIEW=today();lastDay=today();if(!SHK)render()}});
+/* day rollover: also while the app stays open past midnight (was only on return), so new records never land on yesterday */
+function dayRoll(){const t=today();if(t===lastDay)return;const was=lastDay;lastDay=t;if(VIEW===was)VIEW=t;if(SHK==='log'&&SH&&!SH.id&&SH.d===was&&!G[SH.g].monthly){readForm();SH.d=t;drawLog()}else if(!SHK)render()}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)dayRoll()});setInterval(dayRoll,15e3);
 /* ===== one-tap check (shared by 3D action bar and palette) ===== */
-function quickLog(gid){const g=G[gid];const d=today();const ex=dayLogs(d).filter(l=>l.g===gid);
+function quickLog(gid,d0){const g=G[gid];const d=d0&&d0<=today()?d0:today();const ex=dayLogs(d).filter(l=>l.g===gid);
  if(g.monthly){const m=logsOf('money').find(l=>l.d.startsWith(monthKey(d)));if(m||!S.set.saveM){VIEW=d;openLog(gid);return}}
  else if(ex.length){VIEW=d;openLog(gid,ex[ex.length-1].id);return}
  const last=logsOf(gid).slice(-1)[0];const f={};for(const x of g.f)if(!x.opt&&x.type==null){const v=last?.f?.[x.k]??x.p?.[1];if(v!=null)f[x.k]=v}
@@ -788,6 +792,7 @@ function quickLog(gid){const g=G[gid];const d=today();const ex=dayLogs(d).filter
  const k1=kr(g),v1=series().slice(-1)[0].v,pc=x=>Math.round(Math.max(0,Math.min(1,x))*100);
  const diff=(pc(k1.pct)!==pc(k0.pct)?' · 진도 '+pc(k0.pct)+'→'+pc(k1.pct)+'%':'')+(v1.toFixed(2)!==v0.toFixed(2)?' · 지수 '+v0.toFixed(2)+'→'+v1.toFixed(2):' · 오늘 '+areasOn(d)+'/'+S.set.daily);
  const undo=()=>{S.logs=S.logs.filter(l=>l.id!==e.id);(S.del=S.del||[]).push(e.id)};
+ if(d!==today()){toast('📅 '+fmtD(d)+' · '+g.e+' '+summ(g,e)+' 기록',undo);return}
  if(a0<S.set.daily&&areasOn(d)>=S.set.daily){celebrate('#7dd3fc');toast('🔥 오늘의 1% 달성'+diff,undo)}else toast(g.e+' '+summ(g,e)+diff,undo)}
 /* scroll note from the 3D room: goal + free text. Numbers stay optional (detail sheet). */
 function addNote(gid,text,acts){const g=G[gid];const d=today();const f={};if(g.monthly&&S.set.saveM&&!savedIn(monthKey(d)))f.won=S.set.saveM;
@@ -907,7 +912,7 @@ $('#holox').onclick=()=>{if(M3D)closeHolo();else go3D()};
 {let y0=0;const hx=()=>{const h=$('#holo'),y=M3D?h.scrollTop:scrollY;$('#holox').classList.toggle('hid',y>80&&y>y0+2);if(y<y0-2||y<=80)$('#holox').classList.remove('hid');y0=y};$('#holo').addEventListener('scroll',hx,{passive:true});addEventListener('scroll',hx,{passive:true})}
 function sync2DBtn(){const b=$('#holox');if(!M3D&&CAN3D){document.body.classList.add('back3d');b.textContent='🏢 사무실로';b.setAttribute('aria-label','3D 사무실로 돌아가기')}else{document.body.classList.remove('back3d');b.textContent='↩ 사무실'}}
 window.APP={get S(){return S},get sample(){return SAMPLE},save,GOALS,G,Y0,Y1,kr,status,leadCount,actCount,areasOn,dayLogs,logsOf,series,streak,bestStreak,savedIn,monthKey,today,fmtD,diffD,esc,toast,haptic,dayIdx,
- openLog:(g,a)=>{VIEW=today();openLog(g,null,a)},editLog:id=>{const l=S.logs.find(x=>x.id===id);if(l){VIEW=l.d;openLog(l.g,l.id)}},addNote,quickLog,summ,openGoal,openHolo,closeHolo,set2D,fallback2D,
+ openLog:(g,a)=>{VIEW=today();openLog(g,null,a)},openLogOn:(g,d)=>{VIEW=d&&d<=today()?d:today();openLog(g)},quickLogOn:(g,d)=>quickLog(g,d),openPlanner:()=>import('./planner.js').then(m=>m.openPlanner()).catch(e=>{console.error(e);toast('플래너를 열지 못했어요. 인터넷 연결을 확인해 주세요')}),editLog:id=>{const l=S.logs.find(x=>x.id===id);if(l){VIEW=l.d;openLog(l.g,l.id)}},addNote,quickLog,summ,openGoal,openHolo,closeHolo,set2D,fallback2D,
  SHOP,points,delLog,delLogs,exportNotes,openPaper,goalsComplete,get SAMPLE(){return SAMPLE},startSample};
 if(M3D){document.body.classList.add('m3d');if(!S.set.onb){S.set.onb=1;save()}render();setTimeout(()=>{if(!window.__orbitReady&&M3D)fallback2D('3D를 불러오지 못해 2D 모드로 보여요')},20000)}
 else{render(true);sync2DBtn()}
