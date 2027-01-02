@@ -93,7 +93,7 @@ const CSS = `
 .pl.zq .ft small{display:block}
 .pl em{font-style:normal}
 .pl .nt{font-size:12px;color:#7a6040;margin:10px 2px 0;line-height:1.55}
-.pl .pop{position:fixed;left:0;right:0;bottom:0;z-index:2;background:#fff8e8;border-top:2px solid #c9a25a;border-radius:20px 20px 0 0;box-shadow:0 -10px 40px rgba(60,30,0,.25);
+.pl .pop{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#fff8e8;border-top:2px solid #c9a25a;border-radius:20px 20px 0 0;box-shadow:0 -10px 40px rgba(60,30,0,.25);
  max-height:78vh;overflow:auto;padding:14px 16px calc(env(safe-area-inset-bottom) + 18px);transform:translateY(100%);transition:transform .28s cubic-bezier(.2,.8,.2,1);max-width:620px;margin:0 auto}
 .pl .pop.on{transform:none}
 .pl .pop h3{margin:0 0 2px;font-size:18px;letter-spacing:-.4px}
@@ -112,6 +112,18 @@ const CSS = `
 .pl .pf input{width:100%;font:inherit;font-size:15px;padding:9px 10px;border-radius:9px;border:1.5px solid #c9a25a;background:#fffaf0;color:#3b2a14}
 .pl .pf .row{display:flex;gap:6px;margin-top:8px}
 .pl .sh{font-size:12.5px;font-weight:800;color:#7c4a12;margin:12px 0 2px}
+.pl .sh.tg{display:block;width:100%;text-align:left;padding:8px 0 4px;min-height:32px}
+.pl .prog{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:12.5px;font-weight:750;color:#6b4a1c}
+.pl .prog i{flex:none;width:22px;height:22px;border-radius:50%;background:conic-gradient(#e0a526 calc(var(--p)*360deg),rgba(90,61,18,.14) 0);-webkit-mask:radial-gradient(circle,transparent 6px,#000 6.5px);mask:radial-gradient(circle,transparent 6px,#000 6.5px)}
+.pl .prog.hit{color:#a05a00}
+.pl .pr .why{display:inline-block;font-size:10.5px;font-weight:750;padding:1px 6px;border-radius:6px;margin-left:5px;vertical-align:1px;background:color-mix(in srgb,var(--c) 22%,#fff);color:#4a3210}
+.pl .ck{flex:none;width:40px;height:40px;border-radius:50%;box-shadow:inset 0 0 0 2.5px var(--c);display:grid;place-items:center;font-size:17px;font-weight:900;color:transparent;transition:transform .15s}
+.pl .ck:active{transform:scale(.9)}
+.pl .ck.on{background:var(--c);box-shadow:none;color:#1f1405}
+.pl .pr.just .ck{animation:plck .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes plck{0%{transform:scale(.6)}100%{transform:none}}
+.pl .pr.dn .t{color:#8a6a3a}
+.pl .qall{width:100%;margin:2px 0 6px;min-height:44px;font-size:14px}
 .pl .dw{display:flex;gap:4px;flex-wrap:wrap}
 .pl .dw button{width:34px;height:34px;border-radius:9px;font-size:13px;font-weight:750;background:#fffaf0;border:1.5px solid var(--c)}
 .pl .dw button.on{background:var(--c)}
@@ -173,9 +185,10 @@ const CSS = `
 .pl .ft.gd{color:#92400e;background:#fbe7b5}
 .pl .ft.gd::before{content:'🏅';display:block;font-size:11px;line-height:1.1}
 @media (min-width:760px){.pl .c{height:26px}.pl .c .rg{width:17px;height:17px;margin:-8.5px 0 0 -8.5px}.pl .hero .big b{font-size:52px}.pl .qh{font-size:12px}}
-@media (prefers-reduced-motion:reduce){.pl,.pl .pop{transition:none}.pl.ink .c.has .rg,.pl.ink .c.has .hz,.pl .c.tdy{animation:none}}
+@media (prefers-reduced-motion:reduce){.pl .pr.just .ck{animation:none}.pl,.pl .pop{transition:none}.pl.ink .c.has .rg,.pl.ink .c.has .hz,.pl .c.tdy{animation:none}}
 `;
 
+let popMore = false, lastQk = null;
 let inkOnce = false, host = null, root = null, ov = null, zoom = 0, drag = null, popD = null, form = null, onKey = null, hist = false;
 
 function dayMap() {
@@ -263,21 +276,32 @@ function render() {
 
 /* ===== the day popover ===== */
 function pop() { let el = ov.querySelector('.pop'); if (!el) { el = document.createElement('div'); el.className = 'pop'; el.setAttribute('role', 'dialog'); ov.appendChild(el); } return el; }
-function openPop(d) { popD = d; form = null; drawPop(); requestAnimationFrame(() => { const el = ov.querySelector('.pop'); el && el.classList.add('on'); el && el.querySelector('button') && el.querySelector('button').focus({ preventScroll: true }); }); }
+function openPop(d) { popD = d; form = null; popMore = false; lastQk = null; drawPop(); requestAnimationFrame(() => { const el = ov.querySelector('.pop'); el && el.classList.add('on'); el && el.querySelector('button') && el.querySelector('button').focus({ preventScroll: true }); }); }
 function closePop() { popD = null; form = null; const el = ov && ov.querySelector('.pop'); if (el) { el.classList.remove('on'); setTimeout(() => { if (!popD) el.remove(); }, 300); } }
 function drawPop() {
   const d = popD, p = plan(), t = A.today(), el = pop(), hide = new Set(p.hide), w = dowOf(d), by = dayMap().get(d), mk = (marks(p).get(d) || []);
   const [, mm, dd] = d.split('-').map(Number);
   let h = `<h3>${mm}월 ${dd}일 (${DOWK[w]})${HOL[d] ? ' · ' + esc(HOL[d]) : ''}</h3><div class="sub">${d === t ? '오늘' : d < t ? A.diffD(d, t) + '일 전' : A.diffD(t, d) + '일 뒤'}${by ? ' · 기록 ' + by.size + '/' + (A.S.set.daily || 3) + '개 영역' : ''}</div>`;
-  for (const g of A.GOALS) {
-    if (hide.has(g.id)) continue;
-    const l = by && by.get(g.id), pl = (p.dow[g.id] || []).includes(w), mon = g.monthly && A.savedIn(d.slice(0, 7));
-    let right, sub;
-    if (l) { sub = '✓ ' + A.summ(g, l); right = `<button class="pb dn" style="--c:${g.c}" data-edit="${l.id}">보기</button>`; }
-    else if (d <= t) { sub = mon ? '이번 달 저축 완료' : pl ? '계획한 날' : g.lead.txt; right = mon ? '' : `<button class="pb" style="--c:${g.c}" data-qk="${g.id}" aria-label="${esc(g.n)} 이날 완료로 기록">✓ 완료</button><button class="pb g" data-more="${g.id}" aria-label="${esc(g.n)} 자세히 기록">자세히</button>`; }
-    else { sub = pl ? '🔁 계획한 날' : g.lead.txt; right = ''; }
-    h += `<div class="pr"><span class="e" aria-hidden="true">${esc(g.e)}</span><div class="t">${esc(g.n)}<small>${esc(sub)}</small></div>${right}</div>`;
-  }
+  /* the day's assigned goals (routine weekday, a period running through it, a milestone that day) come first and check off in one tap */
+  const T = A.S.set.daily || 3, n = by ? by.size : 0, vis = A.GOALS.filter(g => !hide.has(g.id));
+  const why = g => { const r = []; if ((p.dow[g.id] || []).includes(w)) r.push('🔁 루틴');
+    for (const s of p.spans) if (s && s.g === g.id && s.from <= d && d <= s.to) r.push('▮ ' + (s.label || '기간'));
+    for (const x of mk) if (x.g === g.id) r.push((x.done ? '★ ' : '🚩 ') + x.label); return r; };
+  const row = (g, r) => { const l = by && by.get(g.id), mon = g.monthly && A.savedIn(d.slice(0, 7)); let right = '', sub;
+    if (l) { sub = '✓ ' + A.summ(g, l); right = `<button class="ck on" style="--c:${g.c}" data-edit="${l.id}" aria-label="${esc(g.n)} 완료됨, 기록 보기">✓</button>`; }
+    else if (d <= t) { sub = mon ? '이번 달 저축 완료' : g.lead.txt; right = mon ? '' : `<button class="pb g" data-more="${g.id}" aria-label="${esc(g.n)} 자세히 기록">자세히</button><button class="ck" style="--c:${g.c}" data-qk="${g.id}" aria-label="${esc(g.n)} 이날 완료로 체크">✓</button>`; }
+    else sub = r.length ? '계획된 날' : g.lead.txt;
+    const tag = r.slice(0, 2).map(x => `<span class="why" style="--c:${g.c}">${esc(x.length > 14 ? x.slice(0, 13) + '…' : x)}</span>`).join('');
+    return `<div class="pr${l ? ' dn' : ''}${l && lastQk === g.id ? ' just' : ''}"><span class="e" aria-hidden="true">${esc(g.e)}</span><div class="t">${esc(g.n)}${tag}<small>${esc(sub)}</small></div>${right}</div>`; };
+  const asg = vis.map(g => [g, why(g)]).filter(x => x[1].length), rest = vis.filter(g => !asg.some(x => x[0] === g));
+  if (d <= t) h += `<div class="prog${n >= T ? ' hit' : ''}"><i style="--p:${Math.min(1, n / T)}"></i><span>${n >= T ? '🔥 1% 달성한 날이에요 (' + n + '개 영역)' : n + '/' + T + ' 영역, ' + (T - n) + '개 더 채우면 1% 달성'}</span></div>`;
+  if (asg.length) {
+    h += `<div class="sh">${d <= t ? '이날 할 일' : '이날 계획'} ${asg.length}개</div>`;
+    const todo = d <= t ? asg.filter(([g]) => !(by && by.get(g.id)) && !g.monthly) : [];
+    if (todo.length >= 2) h += `<button class="pb qall" data-qall="${todo.map(x => x[0].id).join(',')}">✓ 남은 ${todo.length}개 모두 완료</button>`;
+    for (const [g, r] of asg) h += row(g, r);
+    if (rest.length) { h += `<button class="sh tg" data-pmore aria-expanded="${popMore}">다른 목표 ${rest.length}개 ${popMore ? '▴' : '▾'}</button>`; if (popMore) for (const g of rest) h += row(g, []); }
+  } else for (const g of rest) h += row(g, []);
   if (mk.length) { h += `<div class="sh">마일스톤</div>`; for (const x of mk) h += `<div class="pr"><span class="e">${x.done ? '★' : '🚩'}</span><div class="t">${esc(x.label)}<small>${esc((A.G[x.g] || {}).n || '')}${x.done ? ' · 달성' : ''}</small></div>${x.id ? `<button class="pb g" data-evdel="${x.id}" aria-label="${esc(x.label)} 지우기">지우기</button>` : ''}</div>`; }
   const sp = p.spans.filter(s => s.from <= d && d <= s.to);
   if (sp.length) { h += `<div class="sh">기간</div>`; for (const s of sp) h += `<div class="pr"><span class="e" style="color:${(A.G[s.g] || {}).c}">▮</span><div class="t">${esc(s.label)}<small>${s.from.slice(5).replace('-', '/')} ~ ${s.to.slice(5).replace('-', '/')} · ${A.diffD(s.from, s.to) + 1}일</small></div><button class="pb g" data-sprn="${s.id}">이름</button><button class="pb g" data-spdel="${s.id}" aria-label="${esc(s.label)} 기간 지우기">지우기</button></div>`; }
@@ -368,7 +392,12 @@ function onClick(e) {
   if (ds.ex) { exportPoster(ds.ex).catch(er => { console.error(er); A.toast('이미지를 만들지 못했어요'); }); return; }
   if (ds.dw) { const [g, w] = ds.dw.split(':'), a = new Set(p.dow[g] || []); a.has(+w) ? a.delete(+w) : a.add(+w); p.dow[g] = [...a].sort(); A.save(); render(); drawDow(); return; }
   if (ds.d) { if (drag && drag.moved) return; openPop(ds.d); return; }
-  if (ds.qk) { A.quickLogOn(ds.qk, popD); render(); return; }
+  if (ds.qk) { lastQk = ds.qk; A.quickLogOn(ds.qk, popD); render(); return; }
+  if (ds.pmore != null) { popMore = !popMore; drawPop(); return; }
+  if (ds.qall) { const d = popD, before = new Set(A.S.logs.map(l => l.id)); for (const g of ds.qall.split(',')) A.quickLogOn(g, d);
+    const made = A.S.logs.filter(l => !before.has(l.id)).map(l => l.id); lastQk = null; render(); if (!made.length) return;
+    const n = new Set(A.S.logs.filter(l => l.d === d).map(l => l.g)).size, T = A.S.set.daily || 3;
+    A.toast((n >= T ? '🔥 1% 달성! ' : '') + '✓ ' + made.length + '개 완료로 체크했어요', () => { const k = new Set(made); A.S.logs = A.S.logs.filter(l => !k.has(l.id)); (A.S.del = A.S.del || []).push(...made); A.save(); render(); }); return; }
   if (ds.more) { const d = popD; A.openLogOn(ds.more, d); return; }
   if (ds.edit) { A.editLog(ds.edit); return; }
   if (ds.evdel) { p.ev = p.ev.filter(x => x.id !== ds.evdel); A.save(); render(); return; }
