@@ -3598,21 +3598,26 @@ const TBAG_AT = [3.72, .92];
 const TBAG_Y = Math.hypot(TBAG_AT[0], TBAG_AT[1]) < RV * .62 * Math.cos(Math.PI / 8) ? .021 : 0;
 const tbag = (() => {
   const g = new THREE.Group(); scene.add(g); g.visible = false;
-  const W = .25, D = .16, H = .22; /* a grocery bag with its top rolled down, so the heap shows near the rim */
+  const W = .25, D = .16, H = .3; /* a paper grocery bag: thin walls, folded-in sides, zig-zag cut top */
   const fib = (x, w, h) => { x.fillStyle = '#b8895a'; x.fillRect(0, 0, w, h); for (let i = 0; i < 500; i++) { x.fillStyle = i % 2 ? 'rgba(95,60,28,.09)' : 'rgba(245,215,170,.1)'; x.fillRect((i * 97) % w, (i * 61) % h, 1 + (i % 3), 5 + (i % 11)); }
-    x.strokeStyle = 'rgba(80,48,18,.22)'; x.lineWidth = 2; for (const y of [.22, .6]) { x.beginPath(); x.moveTo(0, h * y); x.lineTo(w, h * y + 5); x.stroke(); } };
-  const front = canvasTex(256, 226, (x, w, h) => { fib(x, w, h);
+    x.strokeStyle = 'rgba(80,48,18,.13)'; x.lineWidth = 1.5; for (let i = 0; i < 6; i++) { const X = (i * 53 + 17) % w; x.beginPath(); x.moveTo(X, 0); x.lineTo(X + ((i % 3) - 1) * 6, h); x.stroke(); } /* soft vertical creases */ };
+  const front = canvasTex(256, 308, (x, w, h) => { fib(x, w, h);
     x.fillStyle = 'rgba(150,32,22,.8)'; x.beginPath(); x.arc(w / 2, h * .36, 30, 0, Math.PI * 2); x.fill(); x.fillStyle = 'rgba(40,110,40,.85)'; for (let i = 0; i < 5; i++) { x.save(); x.translate(w / 2, h * .36 - 26); x.rotate(i / 5 * Math.PI * 2); x.fillRect(-4, -12, 8, 12); x.restore(); }
     x.fillStyle = 'rgba(110,30,18,.85)'; x.textAlign = 'center'; x.font = `900 32px ${FONT}`; x.fillText('토마토 농장', w / 2, h * .68); x.font = `800 17px ${FONT}`; x.fillText('FRESH · 산지직송', w / 2, h * .8); });
-  const plain = canvasTex(160, 220, fib);
+  const plain = canvasTex(160, 300, fib);
   const fm = new THREE.MeshStandardMaterial({ map: front, roughness: .95 }) /* print on the outside only */, pm = new THREE.MeshStandardMaterial({ map: plain, roughness: .95, side: THREE.DoubleSide });
-  const crink = (geo, w, amt, seed) => { const q = geo.attributes.position; for (let i = 0; i < q.count; i++) if (Math.abs(q.getX(i)) < w / 2 - 1e-4 && q.getY(i) > -H / 2 + 1e-4) q.setZ(i, q.getZ(i) + ((hash(seed + i) % 1000) / 1000 - .5) * amt); geo.computeVertexNormals(); return geo; };
-  for (const s of [1, -1]) { const f = mesh(crink(new THREE.PlaneGeometry(W, H, 7, 6), W, .008, 'bf' + s), fm, g, 0, H / 2, s * D / 2); f.rotation.y = s > 0 ? 0 : Math.PI; f.receiveShadow = true; const fi = mesh(f.geometry, pm, g, 0, H / 2, s * (D / 2 - .002), false); fi.rotation.y = s > 0 ? Math.PI : 0; /* plain kraft inside */
-    const sd = mesh(crink(new THREE.PlaneGeometry(D, H, 4, 6), D, .006, 'bs' + s), pm, g, s * W / 2, H / 2, 0); sd.rotation.y = s * Math.PI / 2; sd.receiveShadow = true; }
+  /* a paper panel: a little wrinkled; front/back bulge out with the tomatoes, the sides fold in along the middle (the gusset), the top is the zig-zag cut edge, flared out a touch */
+  const panel = (w, nx, gus, seed) => { const g = new THREE.PlaneGeometry(w, H, nx, 12), q = g.attributes.position;
+    for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), u = (y + H / 2) / H, ex = 1 - Math.abs(x) / (w / 2);
+      let z = ex < 1e-4 || u < 1e-4 ? 0 : ((hash(seed + i) % 1000) / 1000 - .5) * .006;
+      z += gus ? -.04 * ex * (.2 + .8 * u) : .012 * (1 - (2 * x / w) ** 2) * Math.sin(Math.PI * Math.min(1, u * 1.15));
+      z += .01 * Math.max(0, (u - .86) / .14) ** 2;
+      let Y = y; if (u > .999) Y += Math.round((x + w / 2) / (w / nx)) % 2 ? .008 : -.003;
+      q.setXYZ(i, x, Y, z); } g.computeVertexNormals(); return g; };
+  for (const s of [1, -1]) { const f = mesh(panel(W, 16, false, 'bf' + s), fm, g, 0, H / 2, s * D / 2); f.rotation.y = s > 0 ? 0 : Math.PI; f.receiveShadow = true; const fi = mesh(f.geometry, pm, g, 0, H / 2, s * (D / 2 - .002), false); fi.rotation.y = s > 0 ? Math.PI : 0; /* plain kraft inside */
+    const sd = mesh(panel(D, 10, true, 'bs' + s), pm, g, s * W / 2, H / 2, 0); sd.rotation.y = s * Math.PI / 2; sd.receiveShadow = true; }
   mesh(new THREE.BoxGeometry(W + .004, .01, D + .004), pm, g, 0, .005, 0, false); /* a real, solid floor */
-  const cuff = M(0xa77a4c, { roughness: .95 }); /* the rolled-down top: a thick band all round */
-  for (const s of [1, -1]) { mesh(new THREE.BoxGeometry(W + .02, .04, .012), cuff, g, 0, H - .018, s * (D / 2 + .005)); mesh(new THREE.BoxGeometry(.012, .04, D + .02), cuff, g, s * (W / 2 + .005), H - .018, 0); }
-  /* tomatoes: one instance per tomato in the bag, heaped from the floor up (real size: r 4.5cm in the world, whatever the bag scale) */
+  /* tomatoes: always filled to the brim (a packed top layer + a little heap above the zig-zag edge), whatever the count (real size: r 4.5cm in the world, whatever the bag scale) */
   const MAXT = 40, TR = .045, tGeo = new THREE.SphereGeometry(TR, 16, 12), cGeo = new THREE.ConeGeometry(TR * .5, TR * .35, 5);
   const body = new THREE.InstancedMesh(tGeo, M(0xdc2626, { roughness: .35 }), MAXT), cal = new THREE.InstancedMesh(cGeo, M(0x15803d, { roughness: .7 }), MAXT);
   body.castShadow = true; body.receiveShadow = true; body.count = cal.count = 0; body.frustumCulled = cal.frustumCulled = false; g.add(body, cal);
@@ -3621,8 +3626,10 @@ const tbag = (() => {
   /* slot i in bag units: layers of nx × nz, every other layer in the gaps of the one below, each one nudged and tilted */
   function slot(i) { const r = TR / sc, nx = Math.max(1, Math.floor((W - .012) / (2 * r))), nz = Math.max(1, Math.floor((D - .012) / (2 * r))), per = nx * nz, l = Math.floor(i / per), k = i % per, h = hash('tb' + i), off = l % 2 ? r * .5 : 0;
     const x = clamp(-(nx - 1) * r + (k % nx) * 2 * r + off + ((h % 11) - 5) * r * .06, -W / 2 + r + .004, W / 2 - r - .004), z = clamp(-(nz - 1) * r + Math.floor(k / nx) * 2 * r + off + (((h >> 4) % 11) - 5) * r * .06, -D / 2 + r + .004, D / 2 - r - .004);
-    return [x, .01 + r * .82 + l * r * 1.45 + ((h >> 8) % 5) * r * .02, z, h]; }
-  function set(n) { n = clamp(n | 0, 0, MAXT); n0 = n; const k = 1 / sc;
+    const top = H - r * .55, y = l === 0 ? top - ((h >> 8) % 5) * r * .05 : top + r * 1.2; /* layer 0 = the top layer, layer 1 = the heap on it */
+    return [l ? x * .6 : x, y, l ? z * .5 : z, h]; }
+  const full = () => { const r = TR / sc, nx = Math.max(1, Math.floor((W - .012) / (2 * r))), nz = Math.max(1, Math.floor((D - .012) / (2 * r))); return Math.min(MAXT, nx * nz + Math.max(1, Math.round(nx * nz * .35))); };
+  function set(n) { n = n > 0 ? full() : 0; n0 = n; const k = 1 / sc;
     for (let i = 0; i < n; i++) { const [x, y, z, h] = slot(i); _e.set(((h % 9) - 4) * .09, (h % 360) * Math.PI / 180, (((h >> 5) % 9) - 4) * .08); _q.setFromEuler(_e); _p.set(x, y, z); _s.set(k, .82 * k, k);
       body.setMatrixAt(i, _m.compose(_p, _q, _s)); _c.set(0, TR * .85 * k, 0).applyQuaternion(_q).add(_p); _e.x += Math.PI; _q.setFromEuler(_e); _s.setScalar(k); cal.setMatrixAt(i, _m.compose(_c, _q, _s)); }
     body.count = cal.count = n; body.instanceMatrix.needsUpdate = cal.instanceMatrix.needsUpdate = true; }
