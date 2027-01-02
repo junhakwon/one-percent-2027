@@ -3625,11 +3625,11 @@ const isWeekend = () => { const [y, m, d] = A.today().split('-').map(Number); co
 function tbFresh() { const d = A.today(), wk = isWeekend(), h = hash('tbag' + d); TB = { d, n: wk ? 30 + h % 6 : 10 + h % 6, cap: wk ? 35 : 15, wk, placed: false }; tbSave(); }
 function tbShow() { const ok = !!(TB && TB.placed && TB.d === A.today()); tbag.g.visible = ok; if (TB) { tbag.sc = TB.wk ? 1.85 : 1.5; /* a proper grocery bag, easy to spot next to her chair */ tbag.set(TB.n, TB.cap); } }
 const tbReady = () => !!(TB && TB.placed && TB.n > 0 && tbag.g.visible);
-if (!TB || TB.d !== A.today()) intern.out = true; // a new day: she isn't in yet, she walks in with today's bag
+if (!TB || TB.d !== A.today() || !TB.placed) intern.out = true; // a new day: she isn't in yet, she walks in with today's bag
 async function internArrive() {
   if (intern.errand === 'arrive') return;
   Object.assign(intern, { gone: false, out: true, errand: 'arrive', where: 'away', state: 'stand', pose: null, act: 'listen', walking: false }); drawLaptop('off');
-  tbFresh(); tbShow(); tbag.g.visible = true; iHeld = 'tbag';
+  if (!TB || TB.d !== A.today()) tbFresh(); tbShow(); tbag.g.visible = true; iHeld = 'tbag'; /* same day + not placed yet (arrival was cut short): same bag, she brings it again */
   try {
     for (let k = 0; k < 90 && (introOn || pomoScene || night.swapping); k++) await wait(1);
     /* the ethos letter opens on every launch: she walks in with her bag only after it's closed, so the arrival is never hidden behind it */
@@ -3655,7 +3655,11 @@ async function internArrive() {
   Object.assign(intern, { errand: null, pose: null, state: 'sit', where: 'desk', yawT: Math.PI, act: pomoEnd ? 'focus' : 'nap', actT: pomoEnd ? 9e9 : 2 });
   if (Math.hypot(intern.x - INT_SEAT[0], intern.z - INT_SEAT[1]) > .05) { intern.x = INT_SEAT[0]; intern.z = INT_SEAT[1]; }
 }
-setTimeout(() => { if (!TB || TB.d !== A.today()) { if (nightPhase() === 'sleep') { intern.out = false; tbag.g.visible = false; } else internArrive(); } else { tbShow(); if (nightPhase() === 'sleep') tbag.g.visible = false; } }, 900);
+const tbDue = () => !TB || TB.d !== A.today() || !TB.placed; /* today's bag isn't beside her chair yet */
+/* the home-screen app often resumes without reloading, so a new morning (or a cut-short arrival) is also caught here: she steps out and walks in with today's bag */
+const tbCheck = () => { if (document.hidden || !tbDue() || intern.errand || intern.gone || inter.on || introOn || pomoScene || panicOn || night.swapping || nightPhase() === 'sleep') return; if (intern.where === 'desk' || intern.out) internArrive(); };
+setInterval(tbCheck, 20e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(tbCheck, 2500); });
+setTimeout(() => { if (tbDue()) { if (nightPhase() === 'sleep') { intern.out = false; tbag.g.visible = false; } else internArrive(); } else { tbShow(); if (nightPhase() === 'sleep') tbag.g.visible = false; } }, 900);
 let tossN = 0;
 async function tossTomato(i) {
   intern.errand = 'toss';
@@ -4218,7 +4222,7 @@ function nightTick(dt, t) {
   const lk = LTS.k; hemi.intensity = 1.15 * (1 - .72 * night.dim) * (1 - .78 * lk); sun.intensity = 1.9 * (1 - .86 * night.dim) * (1 - .93 * lk); cornerLight((1 - .8 * night.dim) * (1 - .85 * lk)); lamp.intensity = 6 * (1 - .8 * night.dim) * (1 - .97 * lk);
   if (ph === 'sleep' && !night.running && !introOn) nightRun();
   if (ph === 'sleep' && intern.here && !intern.gone && !night.leaving && intern.where === 'desk' && !inter.on && !intern.meal) internLeave();
-  if (!ph && intern.gone && intern.errand !== 'arrive') { if (!TB || TB.d !== A.today()) internArrive(); else { Object.assign(intern, { gone: false, where: 'desk', state: 'sit', x: INT_SEAT[0], z: INT_SEAT[1], yaw: Math.PI, yawT: Math.PI, act: 'nap', actT: 3, pose: null }); tbShow(); } }
+  if (!ph && intern.gone && intern.errand !== 'arrive') { if (tbDue()) internArrive(); else { Object.assign(intern, { gone: false, where: 'desk', state: 'sit', x: INT_SEAT[0], z: INT_SEAT[1], yaw: Math.PI, yawT: Math.PI, act: 'nap', actT: 3, pose: null }); tbShow(); } }
   const r = W.root;
   if (night.lie > .001) { r.rotation.order = 'YXZ'; r.rotation.x = -Math.PI / 2 * night.lie; r.position.y = .2 * night.lie; } else if (r.rotation.x) r.rotation.x = 0;
   if (night.inBag) W.smart = true;
