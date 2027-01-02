@@ -820,6 +820,7 @@ const _ob = new THREE.Box3();
 function solidList() { const L = []; try { L.push(desk, station, coolerG, vendG, coffeeG, tableG, sodaG, intG, plant, crate.g); } catch (e) { }
   try { L.push(bookStand); } catch (e) { }
   try { L.push(dog.bedG); } catch (e) { }
+  try { if (tbag && tbag.g.visible && iHeld !== 'tbag' && !intern.walking) L.push(tbag.g); } catch (e) { } /* the tomato bag on the floor: the dog and the worker walk around it (she sets it down herself, so not for her walks) */
   try { for (const c of decorG.children) if (c.visible) L.push(c); } catch (e) { }
   try { for (const c of themeG.children) if (c.visible && !c.isPoints) L.push(c); } catch (e) { } return L; }
 function refreshObst() {
@@ -1447,7 +1448,7 @@ body.ndim .wl{filter:brightness(.62) saturate(.8)}body.ndim .bub{filter:brightne
   let askT = 0;
   function ask() {
     clearTimeout(askT); if (cur() || localStorage.getItem('onepct.oneAsk') === A.today() || new Date().getHours() < 5) return;
-    const busyUI = !scrollEl.hidden || wallOpen >= 0 || introOn || cine.mode || document.hidden || document.body.classList.contains('holo') || ($('#sheet') && $('#sheet').classList.contains('on')) || document.querySelector('.ov,#onb,#intro,#a4wrap,[class*=chooser],.pomov,.onev,.tdo,.ethos,.rules') || (!A.S.set.intro && !(A.S.logs || []).length && !A.sample);
+    const busyUI = !scrollEl.hidden || wallOpen >= 0 || introOn || cine.mode || document.hidden || document.body.classList.contains('holo') || document.body.classList.contains('plan') || ($('#sheet') && $('#sheet').classList.contains('on')) || document.querySelector('.ov,#onb,#intro,#a4wrap,[class*=chooser],.pomov,.onev,.tdo,.ethos,.rules') || (!A.S.set.intro && !(A.S.logs || []).length && !A.sample);
     if (A.sample) return;
     if (busyUI) { askT = setTimeout(ask, 4000); return; }
     localStorage.setItem('onepct.oneAsk', A.today()); open();
@@ -1586,7 +1587,7 @@ function frame(now) {
   // monitor error flicker
   // spreadsheet for a while, then an error popup for a couple of seconds (was flipping every .9s, read as a glitch)
   if (night.inBag || W.out) { if (scrF !== -1) { scrF = -1; sx.fillStyle = '#05070d'; sx.fillRect(0, 0, 512, 300); sx.fillStyle = '#334155'; sx.font = `800 34px ${FONT}`; sx.textAlign = 'center'; sx.fillText(W.out ? '자리 비움 🚻' : 'z Z z', 256, 160); sx.textAlign = 'left'; scrTex.needsUpdate = true; } }
-  else if (scrF === -1 || (scrT += dt) > (scrF ? 2.4 : 4 + (scrF0 % 3))) { scrT = 0; scrF = scrF ? 0 : 1 + (scrF0++ % 3); drawScreen(scrF); }
+  else if (scrF === -1 || (scrT += dt) > (scrF ? 2.4 : 4 + (scrF0 % 3))) { scrT = 0; scrF = scrF ? 0 : 1 + ((scrF0 += 1 + Math.floor(Math.random() * 2)) % 3); drawScreen(scrF); } /* error popups in a varied order, not the same 3-step loop */
   // alarm lamp
   if (alarmT > 0) alarmT -= dt * SPEED;
   lampM.emissiveIntensity = alarmT > 0 ? (Math.sin(t * 22) > 0 ? 3 : .4) : .15;
@@ -1601,7 +1602,7 @@ function frame(now) {
   if (HQ.fx) HQ.fx.render(dt); else renderer.render(scene, camera);
   // DOM layer: wall labels, speech bubbles
   walls.forEach(w => { const d = dirOf(w.k); tmp.set(d.x * (AP - .25), H + .35 - (w.cut * 3), d.z * (AP - .25)); const q = proj(tmp);
-    placeEl(labelEls[w.k], q, cine.mode || follow || w.cut > .5 || (wallOpen >= 0 && wallOpen !== w.k) ? 0 : 1); });
+    placeEl(labelEls[w.k], q, cine.mode || follow || (wallOpen >= 0 && wallOpen !== w.k) ? 0 : Math.max(0, 1 - w.cut * 2)); }); /* fades with the wall instead of popping at the halfway point */
   if (sayT > 0 && W.out) sayT = 0;
   if (sayT > 0) { sayT -= dt * SPEED; W.head.getWorldPosition(tmp); tmp.y += .55; const q = proj(tmp); bubW = sayT > 0 && q ? q : null; placeEl(bWork, q, Math.min(1, sayT * 3)); } else { placeEl(bWork, null, 0); bubW = null; }
   if (alarmT > 0) { alarmLamp.getWorldPosition(tmp); tmp.y += .3; placeEl(bAlarm, proj(tmp), 1); } else placeEl(bAlarm, null, 0);
@@ -3148,7 +3149,7 @@ async function throwPlane() { if (!intern.here || intern.act !== 'plane' || inte
   plane.visible = true; await step(1.6, u => { plane.position.lerpVectors(p0, p1, u); plane.position.y = lerp(p0.y, p1.y, u) + Math.sin(u * Math.PI) * .9; plane.lookAt(lerp(p0.x, p1.x, u + .02), plane.position.y - .01, lerp(p0.z, p1.z, u + .02)); });
   if (intern.here && !intern.gone && !inter.on) sayI('…추락했다 😅', 1.2); await wait(6); plane.visible = false; }
 function internPose(dt, t) {
-  if (I.pony) { const w = intern.walking ? Math.sin(intern.ph) : 0; I.pony.rotation.z += ((intern.walking ? w * .14 : Math.sin(t * 1.1) * .02) - I.pony.rotation.z) * Math.min(1, dt * 8); I.pony.rotation.x += ((intern.run ? -.35 : intern.walking ? -.12 : 0) - I.pony.rotation.x) * Math.min(1, dt * 4); }
+  if (I.pony) { const w = intern.walking ? Math.sin(intern.ph) : 0; I.pony.rotation.z += ((intern.walking ? w * .14 : Math.sin(t * 1.1) * .02) - I.pony.rotation.z) * Math.min(1, dt * 8); I.pony.rotation.x += ((intern.run ? -.35 : intern.walking ? -.12 : intern.state === 'sit' ? .38 : 0) - I.pony.rotation.x) * Math.min(1, dt * 4); }
   const P = { py: .55, sp: .04, sz: 0, hx: 0, hy: 0, hz: 0, ly: 0, ry: 0, lx: -.6, lz: .05, lex: -.9, rx: -.6, rz: -.05, rex: -.9, hl: -1.5, hr: -1.5, kl: 1.5, kr: 1.5 };
   const a = intern.pose || (intern.where === 'desk' ? intern.act : null);
   if (intern.state === 'stand') { Object.assign(P, { py: .92, sp: 0, lx: .05, rx: .05, lz: .06, rz: -.06, lex: -.12, rex: -.12, hl: 0, hr: 0, kl: 0, kr: 0 });
@@ -3628,7 +3629,8 @@ const tbag = (() => {
   mesh(new THREE.BoxGeometry(W + .004, .01, D + .004), pm, g, 0, .005, 0, false); /* a real, solid floor */
   /* tomatoes: always filled to the brim (a packed top layer + a little heap above the zig-zag edge), whatever the count (real size: r 4.5cm in the world, whatever the bag scale) */
   const MAXT = 40, TR = .045, tGeo = new THREE.SphereGeometry(TR, 16, 12), cGeo = new THREE.ConeGeometry(TR * .5, TR * .35, 5);
-  const body = new THREE.InstancedMesh(tGeo, M(0xdc2626, { roughness: .35 }), MAXT), cal = new THREE.InstancedMesh(cGeo, M(0x15803d, { roughness: .7 }), MAXT);
+  const body = new THREE.InstancedMesh(tGeo, M(0xffffff, { roughness: .35 }), MAXT), cal = new THREE.InstancedMesh(cGeo, M(0x15803d, { roughness: .7 }), MAXT);
+  { const TC = [0xdc2626, 0xdc2626, 0xe0352a, 0xc81e1e, 0xb91c1c, 0xe5482a, 0xea580c, 0xd6361f], c = new THREE.Color(); for (let i = 0; i < MAXT; i++) body.setColorAt(i, c.setHex(TC[hash('tc' + i) % TC.length])); body.instanceColor.needsUpdate = true; } /* not all the same red: a few riper, a couple still orange */
   body.castShadow = true; body.receiveShadow = true; body.count = cal.count = 0; body.frustumCulled = cal.frustumCulled = false; g.add(body, cal);
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Vector3();
   let sc = 1, n0 = 0;
@@ -4509,7 +4511,7 @@ function openEthos() {
 // every time the app is opened, and again on coming back after 10+ minutes away (a home-screen app often resumes without reloading); waits until nothing else is on screen
 function ethosAuto(n = 0, n0 = ethosN) {
   if (ethosN !== n0 || (ethosOpen && ethosOpen.isConnected)) return; /* already shown since this was scheduled (opened by hand, or still open): don't show it twice */
-  const busyUI = document.querySelector('.rules,.onev:not([hidden]),.rm-scroll:not([hidden]),.pomov,.ethos,.ov,#onb,#intro,.intro,#a4wrap,.tdo') || introOn || cine.mode || panicOn || document.body.classList.contains('holo') || document.hidden || ($('#sheet') && $('#sheet').classList.contains('on'));
+  const busyUI = document.querySelector('.rules,.onev:not([hidden]),.rm-scroll:not([hidden]),.pomov,.ethos,.ov,#onb,#intro,.intro,#a4wrap,.tdo') || introOn || cine.mode || panicOn || document.body.classList.contains('holo') || document.body.classList.contains('plan') || document.hidden || ($('#sheet') && $('#sheet').classList.contains('on'));
   if (busyUI) { if (n < 90) setTimeout(() => ethosAuto(n + 1, n0), 2000); return; }
   openEthos();
 }

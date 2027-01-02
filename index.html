@@ -435,7 +435,7 @@ const GOALS=[
 ];
 const G=Object.fromEntries(GOALS.map(g=>[g.id,g]));
 const DAILY=GOALS.filter(g=>!g.monthly);
-const DR={min:[0,180,5],km:[0,21,.5],reps:[0,100,1],max:[0,40,1],t25:[10,40,.1],mock:[500,990,5],jpt:[500,990,5],phr:[0,30,1],won:[0,500,10]};
+const DR={min:[0,180,5],km:[0,21,.5],reps:[0,100,1],max:[0,40,1],t25:[10,90,.1],mock:[10,990,5],jpt:[10,990,5],phr:[0,30,1],won:[0,500,10]};
 
 /* ===== state (device only) ===== */
 const KEY='onepct27.v1';
@@ -476,7 +476,8 @@ function frac(from,to){const t=today();if(t<from)return 0;if(t>to)return 1;retur
 function dayMult(d){const a=areasOn(d),T=S.set.daily;if(a>=T)return 1.01;if(a>0)return 1.0025+0.0075*a/T;return 0.99}
 function series(){const s=startDay(),t=today();const out=[];let v=1;
  if(t<s)return[{d:t,v:1,a:areasOn(t)}];
- for(let d=s;d<=t;d=addD(d,1)){const a=areasOn(d);if(d<t||a>0)v*=dayMult(d);out.push({d,v,a})}return out}
+ const by=new Map();for(const l of S.logs){let x=by.get(l.d);if(!x)by.set(l.d,x=new Set());x.add(l.g)}const T=S.set.daily;
+ for(let d=s;d<=t;d=addD(d,1)){const a=by.has(d)?by.get(d).size:0;if(d<t||a>0)v*=a>=T?1.01:a>0?1.0025+0.0075*a/T:0.99;out.push({d,v,a})}return out}
 function streak(){let n=0,d=today();if(areasOn(d)===0)d=addD(d,-1);while(areasOn(d)>0){n++;d=addD(d,-1)}return n}
 function bestStreak(){const days=[...new Set(S.logs.map(l=>l.d))].sort();let b=0,c=0,p=null;for(const d of days){c=(p&&diffD(p,d)===1)?c+1:1;b=Math.max(b,c);p=d}return b}
 
@@ -491,7 +492,7 @@ function kr(g){
   return{pct:cur/25,exp:(base+(25-base)*fy)/25,big:(mx>-Infinity?mx:'?')+'/25개',sub:mx>-Infinity?'시작 '+base+'개 → 지금 '+cur+'개':'연속 최대를 한 번 재서 시작점 남기기'}}
  case 'read':{const b=L.filter(l=>l.f?.book).length;return{pct:b/12,exp:fy,big:b+'/12권',sub:'올해 '+fmtN(sumF(L,'min'))+'분'}}
  case 'money':{const w=sumF(L,'won');const tg=S.set.saveM?S.set.saveM*12:null;const months=new Set(L.map(l=>l.d.slice(0,7))).size;
-  return{pct:tg?w/tg:months/12,exp:fy,big:tg?fmtN(w)+'/'+fmtN(tg)+'만':months+'/12개월',sub:months+'/12개월 저축'+(tg?'':', 목표 금액 미설정'),need:!tg}}
+  return{pct:tg?w/tg:months/12,exp:fy,big:tg?fmtN(w)+'/'+fmtN(tg)+'만':months+'/12개월',sub:months+'/12개월 저축'+(tg?'':', 목표 금액 미설정')+(L.length&&L.every(l=>l.f?.won==null)?' · 금액은 저축을 기록한 기기에만 있어요':''),need:!tg}}
  case 'jp':{const j=maxF(A,'jpt'),m=maxF(A,'mock');const base=S.set.jptBase||815;const off=j>-Infinity?j:base;const est=Math.max(off,m);
   return{pct:Math.max(0,Math.min(1,(est-base)/Math.max(1,900-base))),exp:frac(Y0,Y+'-06-30'),big:off+'/900점'+(est>off?' (모의 '+est+')':''),sub:'마감 6/30'}}
  case 'cn':{const p=sumF(A,'phr');const tr=g.ms.filter(m=>S.ms['cn.'+m.id]).length;
@@ -587,7 +588,7 @@ function bindDial(f){const el=$('#dial');if(!el)return;let on=false;
 function readForm(){if(!SH)return;document.querySelectorAll('#sheet [data-fk]').forEach(i=>{SH.f[i.dataset.fk]=i.value.trim()});document.querySelectorAll('#sheet [data-txt]').forEach(i=>{SH.f[i.dataset.txt]=i.value.trim()});const bt=$('#btitle');if(bt)SH.f.title=bt.value.trim();const n=$('#lnote');if(n)SH.note=n.value.trim()}
 function commitLog(){readForm();const g=G[SH.g];const f={};
  for(const x of g.f){let v=SH.f[x.k];if(x.type==='book'){if(v){f.book=1;if(SH.f.title)f.title=SH.f.title}continue}if(x.type==='text'){if(v)f[x.k]=v;continue}
-  if(v===''||v==null)continue;v=parseFloat(String(v).replace(/,/g,'').replace(/[^0-9.]/g,''));if(!isFinite(v)||v<0){toast(x.l+' 값을 확인해 주세요');return}if(v===0&&x.opt)continue;f[x.k]=v}
+  if(v===''||v==null)continue;if(/^\s*[-−]/.test(String(v))){toast(x.l+' 값은 0 이상으로 적어 주세요');return}v=parseFloat(String(v).replace(/,/g,'').replace(/[^0-9.]/g,''));if(!isFinite(v)||v<0){toast(x.l+' 값을 확인해 주세요');return}if(v===0&&x.opt)continue;f[x.k]=v}
  const before=snap(g);
  const old0=SH.id&&S.logs.find(l=>l.id===SH.id);const entry={id:SH.id||uid(),d:SH.d,g:g.id,f,a:[...SH.a].sort((a,b)=>a-b),note:SH.note,t:old0&&old0.t||Date.now()};
  if(SH.id){const i=S.logs.findIndex(l=>l.id===SH.id);const old=S.logs[i];S.logs[i]=entry;save();closeSheet();render();toast('수정했어요',()=>{S.logs[S.logs.findIndex(l=>l.id===entry.id)]=old});return}
@@ -634,7 +635,7 @@ function openGoal(gid){const g=G[gid];const k=kr(g),[st,cl]=status(g,k);const A=
  if(g.id==='jp')h+=`<div class="fl">시작 점수</div><button class="chip" data-setjpt>${S.set.jptBase}점 (변경)</button>`;
  h+=`<div class="fl">만다라트 행동 <em>최근 30일, 누르면 기록</em></div><div class="acts">${g.acts.map((a,i)=>`<button class="act ${c[i]?'on':''}" data-actlog="${g.id}:${i}"><b>${c[i]||'·'}</b>${esc(a)}</button>`).join('')}</div>`;
  h+=`<button class="big-btn" data-newlog="${g.id}">+ ${g.monthly?'이번 달 저축 기록':g.n+' 기록하기'}</button>`;
- h+=`<div class="fl">기록 ${A.length}개${A.length>80?' <em>최근 80개</em>':''}</div><div>`+(A.length?A.slice(0,80).map(l=>`<div class="hrow"><span class="d">${fmtS(l.d)}</span><span class="v">${esc(summ(g,l))}${l.a?.length||l.note?`<span>${esc([...(l.a||[]).map(i=>g.acts[i]),l.note].filter(Boolean).join(', '))}</span>`:''}</span><button class="ed" data-edit="${l.id}">수정</button></div>`).join(''):'<p class="muted" style="font-size:14px">아직 기록이 없어요. 첫 1%를 남겨 보세요.</p>')+`</div>`;
+ if(!was)openGoal.lim=80;const LIM=openGoal.lim||80;h+=`<div class="fl">기록 ${A.length}개${A.length>LIM?' <em>최근 '+LIM+'개</em>':''}</div><div>`+(A.length?A.slice(0,LIM).map(l=>`<div class="hrow"><span class="d">${fmtS(l.d)}</span><span class="v">${esc(summ(g,l))}${l.a?.length||l.note?`<span>${esc([...(l.a||[]).map(i=>g.acts[i]),l.note].filter(Boolean).join(', '))}</span>`:''}</span><button class="ed" data-edit="${l.id}">수정</button></div>`).join(''):'<p class="muted" style="font-size:14px">아직 기록이 없어요. 첫 1%를 남겨 보세요.</p>')+`</div>`+(A.length>LIM?`<button class="big-btn ghost" data-glim="${g.id}">기록 ${Math.min(200,A.length-LIM)}개 더 보기</button>`:'');
  openSheet(h,g.c);$('#sheet').scrollTop=was?sc:0}
 function kpis(g,k){const A=logsOf(g.id),L=logsOf(g.id,Y0,Y1);switch(g.id){
  case 'swim':{const b=minF(A,'t25');return[['최고 25m',b<Infinity?fmtN(b)+'초':'-'],['올해 수영',L.length+'회'],['총 시간',fmtN(sumF(L,'min'))+'분']]}
@@ -687,7 +688,7 @@ function vCapsule(){const ser=series(),cur=ser[ser.length-1].v;const days=new Se
  <div class="row"><span>📝 목표 작성지 (SMART)</span><button class="lk" data-paper>${goalsComplete()?'다시 보기':'채우기'}</button></div>
  <div class="row"><span>📲 메모 앱으로 내보내기</span><button class="lk" data-notes>내보내기</button></div>
  <div class="row"><span>백업 파일 저장</span><button class="lk" data-export>내보내기</button></div>
- <div class="row"><span>백업에서 복원</span><button class="lk" data-import>불러오기</button></div>
+ <div class="row"><span>백업에서 복원</span><button class="lk" data-import>불러오기</button></div>${localStorage.getItem(KEY+'.before-import')?'<div class="row"><span>복원하기 전 기록</span><button class="lk" data-unimport>되돌리기</button></div>':''}
  <p class="muted" style="font-size:12.5px;line-height:1.55;margin:8px 0 0">기록은 이 기기에 저장돼요. 메뉴의 ☁️ 클라우드 동기화를 켜면 내 구글 계정으로 다른 기기와 맞춰져요 (저축 금액은 올라가지 않아요). 한 달에 한 번 백업 파일도 권해요.${S.set.lastBackup?' 마지막 백업 '+fmtS(S.set.lastBackup)+'.':''}</p>
  <div class="row"><span style="color:#be123c">🗑 모든 기록 삭제</span><button class="lk" style="color:#be123c" data-dellall>삭제…</button></div>
  <input type="file" id="impf" accept="application/json,.json" hidden></section>`;
@@ -743,7 +744,7 @@ document.addEventListener('click',e=>{
  if(d.actlog){const[g,i]=d.actlog.split(':');if(TAB!=='ring')VIEW=today();openLog(g,null,+i);return}
  if(d.newlog){openLog(d.newlog);return}
  if(d.edit){const l=S.logs.find(l=>l.id===d.edit);if(!l){toast('이 기록은 이미 지워졌어요');return}openLog(l.g,d.edit);return}
- if(d.ms){const on=S.ms[d.ms];if(on)delete S.ms[d.ms];else{S.ms[d.ms]=today();celebrate(G[d.ms.split('.')[0]].c);toast('🏁 마일스톤 통과!')}save();openGoal(d.ms.split('.')[0]);render();return}
+ if(d.ms){const on=S.ms[d.ms],k=d.ms,gid=k.split('.')[0];if(on){delete S.ms[k];toast('마일스톤 표시를 지웠어요 ('+fmtS(on)+')',()=>{S.ms[k]=on;if(SHK==='goal:'+gid)setTimeout(()=>openGoal(gid),0)})}else{S.ms[k]=today();celebrate(G[gid].c);toast('🏁 마일스톤 통과!',()=>{delete S.ms[k];if(SHK==='goal:'+gid)setTimeout(()=>openGoal(gid),0)})}save();openGoal(gid);render();return}
  if(d.seal!=null){const v=($('#lt')?.value||'').trim();if(!v)return;if(!t._arm){t._arm=1;t.textContent='🔒 한 번 더 누르면 봉인 (12/31까지 못 열어요)';setTimeout(()=>{if(document.contains(t)){t._arm=0;t.textContent='🔒 편지 봉인하기'}},4000);return}S.letter={text:v,sealed:today()};save();celebrate('#facc15');toast('💌 편지를 봉인했어요. 12월 31일에 열려요');render();return}
  if(d.peek!=null){toast('🔒 12월 31일까지 봉인이에요. 그때의 나를 위해 참아 주세요');return}
  if(d.setmoney!=null){const back=SH?{...SH,a:new Set(SH.a)}:null;readForm();ask('월 저축 목표','한 달에 한 번 저축할 금액이에요. 공개 저장소가 아닌 이 휴대폰에만 저장돼요.',S.set.saveM,'만원',n=>{if(n>0){S.set.saveM=n;save();toast('월 '+fmtN(n)+'만원, 연 '+fmtN(n*12)+'만원 목표')}render();if(back){SH=back;SHK='log';if(!SH.id)SH.f.won=n;drawLog(true)}});return}
@@ -754,7 +755,9 @@ document.addEventListener('click',e=>{
   /* a failed share (not a cancel) falls back to a download, and only a backup that went somewhere counts as the last backup */
   const ok=()=>{S.set.lastBackup=today();save();render()},dl=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3e4);toast('💾 백업 파일을 저장했어요');ok()};
   if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],title:'1% 2027 백업'}).then(ok,e=>{if(!e||e.name!=='AbortError')dl()});else dl();return}
+ if(d.glim){openGoal.lim=(openGoal.lim||80)+200;openGoal(d.glim);return}
  if(d.import!=null){$('#impf').click();return}
+ if(d.unimport!=null){const raw=localStorage.getItem(KEY+'.before-import');let o=null;try{o=JSON.parse(raw)}catch(e){}if(!o||!Array.isArray(o.logs)){toast('되돌릴 기록이 없어요');return}if(!confirm('백업을 불러오기 전 기록('+o.logs.length+'개)으로 되돌릴까요?'))return;o.upd=Date.now();localStorage.setItem(KEY,JSON.stringify(o));localStorage.removeItem(KEY+'.before-import');toast('되돌렸어요 · 다시 불러오는 중…');setTimeout(()=>location.reload(),700);return}
  if(d.mode!=null){if(M3D)set2D();else if(CAN3D)go3D();return}
  if(d.lite!=null){S.set.lite=S.set.lite?0:1;save();toast(S.set.lite?'가벼운 그래픽 켬':'가벼운 그래픽 끔');if(M3D)setTimeout(()=>location.reload(),600);else render();return}
  if(!SH)return;
@@ -774,7 +777,7 @@ document.addEventListener('input',e=>{const t=e.target;
  if(t.dataset.rv){const[k,f]=t.dataset.rv.split(':');S.rv[k]=S.rv[k]||{};S.rv[k][f]=t.value;saveSoon();return}});
 document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='dailySel'){S.set.daily=+t.value;save();render();return}
- if(t.id==='impf'&&t.files[0]){t.files[0].text().then(s=>{const o=JSON.parse(s);if(!o||!Array.isArray(o.logs)||(o.logs.length&&!o.logs.some(l=>l&&l.d&&l.g)))throw 0;if(!confirm('백업('+o.logs.length+'개 기록)으로 지금 기록을 바꿀까요?'))return;o.upd=Date.now();localStorage.setItem(KEY,JSON.stringify(o));toast('복원 완료 · 다시 불러오는 중…');setTimeout(()=>location.reload(),700)}).catch(()=>toast('백업 파일을 읽지 못했어요'));t.value=''}});
+ if(t.id==='impf'&&t.files[0]){t.files[0].text().then(s=>{const o=JSON.parse(s);if(!o||!Array.isArray(o.logs)||(o.logs.length&&!o.logs.some(l=>l&&l.d&&l.g)))throw 0;if(!confirm('백업('+o.logs.length+'개 기록)으로 지금 기록을 바꿀까요?\n지금 기록('+S.logs.length+'개)은 이 기기에 안전 복사본으로 남겨 둬요.'))return;try{localStorage.setItem(KEY+'.before-import',localStorage.getItem(KEY)||JSON.stringify(S))}catch(e){}o.upd=Date.now();localStorage.setItem(KEY,JSON.stringify(o));toast('복원 완료 · 다시 불러오는 중…');setTimeout(()=>location.reload(),700)}).catch(()=>toast('백업 파일을 읽지 못했어요'));t.value=''}});
 let lastDay=today(),rsT;
 addEventListener('resize',()=>{clearTimeout(rsT);rsT=setTimeout(()=>{if(false)render()},200)});
 /* day rollover: also while the app stays open past midnight (was only on return), so new records never land on yesterday */
@@ -917,6 +920,11 @@ window.APP={get S(){return S},get sample(){return SAMPLE},save,GOALS,G,Y0,Y1,kr,
 if(M3D){document.body.classList.add('m3d');if(!S.set.onb){S.set.onb=1;save()}render();setTimeout(()=>{if(!window.__orbitReady&&M3D)fallback2D('3D를 불러오지 못해 2D 모드로 보여요')},20000)}
 else{render(true);sync2DBtn()}
 if(NEWUSER)showIntro();
+/* gentle in-app nudges (a real push reminder would need a server): an evening nudge when nothing is logged yet, and a weekly one when the records live only on this phone */
+function nudge(){if(SAMPLE||!S.set.onb||document.hidden||SHK||document.querySelector('.ethos,.rules,.pl,#plHost'))return;const t=today(),h=new Date().getHours();
+ if(h>=20&&!dayLogs(t).length&&S.set.eveNag!==t&&S.logs.length){S.set.eveNag=t;save();toast('🌙 오늘은 아직 기록이 없어요 · 한 줄만 적어도 지수가 올라가요');return}
+ const cloud=window.CLOUD&&window.CLOUD.user,lb=S.set.lastBackup;if(!cloud&&S.logs.length>=10&&(!lb||diffD(lb,t)>30)&&(!S.set.bkNag||diffD(S.set.bkNag,t)>=7)){S.set.bkNag=t;save();toast('💾 기록이 이 휴대폰에만 있어요 · 메뉴에서 ☁️ 동기화나 백업을 해 두세요')}}
+setTimeout(nudge,20e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(nudge,8e3)});
 if(location.protocol==='https:'&&'serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update()})}).catch(()=>{});let rl=false;const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(rl||!had||SHK)return;rl=true;location.reload()})}
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","three/examples/jsm/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","postprocessing":"https://cdn.jsdelivr.net/npm/postprocessing@6.36.7/build/index.js","n8ao":"https://cdn.jsdelivr.net/npm/n8ao@1.10.3/dist/N8AO.js"}}</script>
