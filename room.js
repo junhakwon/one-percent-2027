@@ -3345,7 +3345,7 @@ function internTick(dt, t) {
   if (BITE.I.k > 0 && BITE.I.item && heldI === BITE.I.item) biteItem(BITE.I, heldI, I.R.hand, I.mouth);
   if (iHeld === 'cap') iHandsMid(cap.position);
   else if (iHeld === 'scroll') { iHandsMid(rolled2.position); rolled2.rotation.y = intern.yaw; }
-  else if (iHeld === 'tbag') { iHandsMid(tbag.g.position); tbag.g.position.y -= .2 * tbag.sc; tbag.g.position.addScaledVector(iFwd(tmp2), .06); tbag.g.rotation.y = intern.yaw; }
+  else if (iHeld === 'tbag') { iHandsMid(tbag.g.position); tbag.g.position.y -= tbag.H * .55 * tbag.sc; tbag.g.position.addScaledVector(iFwd(tmp2), .06); tbag.g.rotation.y = intern.yaw; }
   const napping = (intern.pose || intern.act) === 'nap';
   zzz.forEach((z, i) => { const k = (t * .35 + i / 3) % 1; z.visible = napping; if (napping) { I.head.getWorldPosition(tmp); z.position.set(tmp.x + .15 + k * .25, tmp.y + .25 + k * .45, tmp.z); z.lookAt(camera.position); z.material.opacity = 1 - k; z.scale.setScalar(.6 + k); } });
   if (sayIT > 0) { sayIT -= dt * SPEED; I.head.getWorldPosition(tmp); tmp.y += .55; const q = proj(tmp); let dy = 0;
@@ -3594,30 +3594,41 @@ const handTom = crate.makeTom(); scene.add(handTom); handTom.visible = false;
 /* ---------- the intern's paper bag of tomatoes: she brings it in every morning (10-15, weekends 30-35) and, on each finished
    pomodoro, grabs one without looking and lobs it backwards over her head into the crate ---------- */
 const TBAG_AT = [3.72, .92];
+/* the bag stands ON the rug (top at y .02), not inside it: sunk into the rug its floor vanished and it looked bottomless */
+const TBAG_Y = Math.hypot(TBAG_AT[0], TBAG_AT[1]) < RV * .62 * Math.cos(Math.PI / 8) ? .021 : 0;
 const tbag = (() => {
   const g = new THREE.Group(); scene.add(g); g.visible = false;
-  const W = .25, D = .16, H = .36;
-  const fib = (x, w, h) => { x.fillStyle = '#b8895a'; x.fillRect(0, 0, w, h); for (let i = 0; i < 700; i++) { x.fillStyle = i % 2 ? 'rgba(95,60,28,.09)' : 'rgba(245,215,170,.1)'; x.fillRect((i * 97) % w, (i * 61) % h, 1 + (i % 3), 5 + (i % 11)); }
-    x.strokeStyle = 'rgba(80,48,18,.22)'; x.lineWidth = 2; for (const y of [.18, .5, .83]) { x.beginPath(); x.moveTo(0, h * y); x.lineTo(w, h * y + 5); x.stroke(); } };
-  const front = canvasTex(256, 368, (x, w, h) => { fib(x, w, h);
-    x.fillStyle = 'rgba(150,32,22,.8)'; x.beginPath(); x.arc(w / 2, h * .4, 34, 0, Math.PI * 2); x.fill(); x.fillStyle = 'rgba(40,110,40,.85)'; for (let i = 0; i < 5; i++) { x.save(); x.translate(w / 2, h * .4 - 30); x.rotate(i / 5 * Math.PI * 2); x.fillRect(-4, -14, 8, 14); x.restore(); }
-    x.fillStyle = 'rgba(110,30,18,.85)'; x.textAlign = 'center'; x.font = `900 34px ${FONT}`; x.fillText('토마토 농장', w / 2, h * .62); x.font = `800 18px ${FONT}`; x.fillText('FRESH · 산지직송', w / 2, h * .7); });
-  const plain = canvasTex(160, 368, fib);
-  const fm = new THREE.MeshStandardMaterial({ map: front, roughness: .95, side: THREE.DoubleSide }), pm = new THREE.MeshStandardMaterial({ map: plain, roughness: .95, side: THREE.DoubleSide });
+  const W = .25, D = .16, H = .22; /* a grocery bag with its top rolled down, so the heap shows near the rim */
+  const fib = (x, w, h) => { x.fillStyle = '#b8895a'; x.fillRect(0, 0, w, h); for (let i = 0; i < 500; i++) { x.fillStyle = i % 2 ? 'rgba(95,60,28,.09)' : 'rgba(245,215,170,.1)'; x.fillRect((i * 97) % w, (i * 61) % h, 1 + (i % 3), 5 + (i % 11)); }
+    x.strokeStyle = 'rgba(80,48,18,.22)'; x.lineWidth = 2; for (const y of [.22, .6]) { x.beginPath(); x.moveTo(0, h * y); x.lineTo(w, h * y + 5); x.stroke(); } };
+  const front = canvasTex(256, 226, (x, w, h) => { fib(x, w, h);
+    x.fillStyle = 'rgba(150,32,22,.8)'; x.beginPath(); x.arc(w / 2, h * .36, 30, 0, Math.PI * 2); x.fill(); x.fillStyle = 'rgba(40,110,40,.85)'; for (let i = 0; i < 5; i++) { x.save(); x.translate(w / 2, h * .36 - 26); x.rotate(i / 5 * Math.PI * 2); x.fillRect(-4, -12, 8, 12); x.restore(); }
+    x.fillStyle = 'rgba(110,30,18,.85)'; x.textAlign = 'center'; x.font = `900 32px ${FONT}`; x.fillText('토마토 농장', w / 2, h * .68); x.font = `800 17px ${FONT}`; x.fillText('FRESH · 산지직송', w / 2, h * .8); });
+  const plain = canvasTex(160, 220, fib);
+  const fm = new THREE.MeshStandardMaterial({ map: front, roughness: .95 }) /* print on the outside only */, pm = new THREE.MeshStandardMaterial({ map: plain, roughness: .95, side: THREE.DoubleSide });
   const crink = (geo, w, amt, seed) => { const q = geo.attributes.position; for (let i = 0; i < q.count; i++) if (Math.abs(q.getX(i)) < w / 2 - 1e-4 && q.getY(i) > -H / 2 + 1e-4) q.setZ(i, q.getZ(i) + ((hash(seed + i) % 1000) / 1000 - .5) * amt); geo.computeVertexNormals(); return geo; };
-  for (const s of [1, -1]) { const f = mesh(crink(new THREE.PlaneGeometry(W, H, 7, 9), W, .009, 'bf' + s), fm, g, 0, H / 2, s * D / 2); f.rotation.y = s > 0 ? 0 : Math.PI; f.receiveShadow = true;
-    const sd = mesh(crink(new THREE.PlaneGeometry(D, H, 4, 9), D, .007, 'bs' + s), pm, g, s * W / 2, H / 2, 0); sd.rotation.y = s * Math.PI / 2; sd.receiveShadow = true; }
-  mesh(new THREE.PlaneGeometry(W, D), pm, g, 0, .004, 0, false).rotation.x = -Math.PI / 2;
-  const cuff = M(0xa77a4c, { roughness: .95 });
-  for (const s of [1, -1]) { mesh(new THREE.BoxGeometry(W + .014, .03, .007), cuff, g, 0, H - .012, s * (D / 2 + .0035)); mesh(new THREE.BoxGeometry(.007, .03, D + .014), cuff, g, s * (W / 2 + .0035), H - .012, 0); }
-  const SPOTS = [[-.07, -.035], [.005, -.04], [.075, -.03], [-.045, .04], [.05, .035], [-.01, .005]];
-  const toms = SPOTS.map((s, i) => { const t = crate.makeTom(); g.add(t); t.rotation.set(((hash('tb' + i) % 9) - 4) * .08, i * 1.3, 0); return t; });
-  let sc = 1;
-  function set(n, cap) { const fill = clamp(n / cap, 0, 1), y = .05 + (H - .075) * fill;
-    toms.forEach((t, i) => { t.visible = i < n; t.position.set(SPOTS[i][0], y - (i % 3) * .012 - (i >= 3 ? .02 : 0), SPOTS[i][1]); t.scale.setScalar(1 / sc); }); }
-  g.position.set(TBAG_AT[0], 0, TBAG_AT[1]); g.rotation.y = -.35;
-  return { g, set, get sc() { return sc; }, set sc(v) { sc = v; g.scale.setScalar(v); },
-    top(v) { const t = toms.filter(o => o.visible).pop() || toms[0]; t.updateMatrixWorld(true); return t.getWorldPosition(v); } };
+  for (const s of [1, -1]) { const f = mesh(crink(new THREE.PlaneGeometry(W, H, 7, 6), W, .008, 'bf' + s), fm, g, 0, H / 2, s * D / 2); f.rotation.y = s > 0 ? 0 : Math.PI; f.receiveShadow = true; const fi = mesh(f.geometry, pm, g, 0, H / 2, s * (D / 2 - .002), false); fi.rotation.y = s > 0 ? Math.PI : 0; /* plain kraft inside */
+    const sd = mesh(crink(new THREE.PlaneGeometry(D, H, 4, 6), D, .006, 'bs' + s), pm, g, s * W / 2, H / 2, 0); sd.rotation.y = s * Math.PI / 2; sd.receiveShadow = true; }
+  mesh(new THREE.BoxGeometry(W + .004, .01, D + .004), pm, g, 0, .005, 0, false); /* a real, solid floor */
+  const cuff = M(0xa77a4c, { roughness: .95 }); /* the rolled-down top: a thick band all round */
+  for (const s of [1, -1]) { mesh(new THREE.BoxGeometry(W + .02, .04, .012), cuff, g, 0, H - .018, s * (D / 2 + .005)); mesh(new THREE.BoxGeometry(.012, .04, D + .02), cuff, g, s * (W / 2 + .005), H - .018, 0); }
+  /* tomatoes: one instance per tomato in the bag, heaped from the floor up (real size: r 4.5cm in the world, whatever the bag scale) */
+  const MAXT = 40, TR = .045, tGeo = new THREE.SphereGeometry(TR, 16, 12), cGeo = new THREE.ConeGeometry(TR * .5, TR * .35, 5);
+  const body = new THREE.InstancedMesh(tGeo, M(0xdc2626, { roughness: .35 }), MAXT), cal = new THREE.InstancedMesh(cGeo, M(0x15803d, { roughness: .7 }), MAXT);
+  body.castShadow = true; body.receiveShadow = true; body.count = cal.count = 0; body.frustumCulled = cal.frustumCulled = false; g.add(body, cal);
+  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Vector3();
+  let sc = 1, n0 = 0;
+  /* slot i in bag units: layers of nx × nz, every other layer in the gaps of the one below, each one nudged and tilted */
+  function slot(i) { const r = TR / sc, nx = Math.max(1, Math.floor((W - .012) / (2 * r))), nz = Math.max(1, Math.floor((D - .012) / (2 * r))), per = nx * nz, l = Math.floor(i / per), k = i % per, h = hash('tb' + i), off = l % 2 ? r * .5 : 0;
+    const x = clamp(-(nx - 1) * r + (k % nx) * 2 * r + off + ((h % 11) - 5) * r * .06, -W / 2 + r + .004, W / 2 - r - .004), z = clamp(-(nz - 1) * r + Math.floor(k / nx) * 2 * r + off + (((h >> 4) % 11) - 5) * r * .06, -D / 2 + r + .004, D / 2 - r - .004);
+    return [x, .01 + r * .82 + l * r * 1.45 + ((h >> 8) % 5) * r * .02, z, h]; }
+  function set(n) { n = clamp(n | 0, 0, MAXT); n0 = n; const k = 1 / sc;
+    for (let i = 0; i < n; i++) { const [x, y, z, h] = slot(i); _e.set(((h % 9) - 4) * .09, (h % 360) * Math.PI / 180, (((h >> 5) % 9) - 4) * .08); _q.setFromEuler(_e); _p.set(x, y, z); _s.set(k, .82 * k, k);
+      body.setMatrixAt(i, _m.compose(_p, _q, _s)); _c.set(0, TR * .85 * k, 0).applyQuaternion(_q).add(_p); _e.x += Math.PI; _q.setFromEuler(_e); _s.setScalar(k); cal.setMatrixAt(i, _m.compose(_c, _q, _s)); }
+    body.count = cal.count = n; body.instanceMatrix.needsUpdate = cal.instanceMatrix.needsUpdate = true; }
+  g.position.set(TBAG_AT[0], TBAG_Y, TBAG_AT[1]); g.rotation.y = -.35;
+  return { g, set, H, get sc() { return sc; }, set sc(v) { sc = v; g.scale.setScalar(v); },
+    top(v) { const [x, y, z] = slot(Math.max(0, n0 - 1)); g.updateMatrixWorld(true); return v.set(x, y, z).applyMatrix4(g.matrixWorld); } };
 })();
 let TB = (() => { try { return JSON.parse(localStorage.getItem('onepct.tbag')) || null; } catch (e) { return null; } })();
 const tbSave = () => { try { localStorage.setItem('onepct.tbag', JSON.stringify(TB)); } catch (e) { } };
@@ -3643,7 +3654,7 @@ async function internArrive() {
     await walkI([[4.2, 1.1], [3.6, 1.55], INT_SEAT]);
     intern.yawT = Math.PI / 2; await wait(.45);                       // turn to the side of the desk
     intern.pose = 'stoop'; await wait(.3); iHeld = null;
-    const a = tbag.g.position.clone(), b = new THREE.Vector3(TBAG_AT[0], 0, TBAG_AT[1]), r0 = tbag.g.rotation.y;
+    const a = tbag.g.position.clone(), b = new THREE.Vector3(TBAG_AT[0], TBAG_Y, TBAG_AT[1]), r0 = tbag.g.rotation.y;
     await step(.55, u => { const e = ease(u); tbag.g.position.lerpVectors(a, b, e); tbag.g.rotation.y = lerp(r0, -.35, e); });
     if (alarmOn()) noise(.35, 1400, 500, .05); TB.placed = true; tbSave(); tbShow(); await wait(.3);
     intern.pose = null; intern.yawT = Math.PI; intern.state = 'sit'; await wait(.5);
@@ -3665,7 +3676,7 @@ async function tossTomato(i) {
   intern.errand = 'toss';
   try {
     intern.pose = 'toss0'; await wait(.2);
-    iIK.item = handTom; iIK.mode = 'reach'; iIK.target.copy(tbag.g.position); iIK.target.y = Math.max(tbag.top(tmp3).y + .02, .36 * tbag.sc - .02);
+    iIK.item = handTom; iIK.mode = 'reach'; iIK.target.copy(tbag.g.position); iIK.target.y = Math.max(tbag.top(tmp3).y + .02, .02 + tbag.H * tbag.sc - .04);
     await step(.6, u => iIK.k = ease(u));
     handTom.visible = true; heldI = handTom; TB.n = Math.max(0, TB.n - 1); tbSave(); tbShow(); if (alarmOn()) noise(.18, 2200, 900, .035);
     await wait(.12);
