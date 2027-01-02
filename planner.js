@@ -81,9 +81,12 @@ const CSS = `
 .pl.zq .c .bl{display:block;font-size:10.5px;font-weight:750;color:#2a1a06;background:color-mix(in srgb,var(--c) 35%,#fff);border-radius:4px;padding:0 4px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pl .c .fl{position:absolute;right:1px;bottom:0;font-size:9px;line-height:1}
 .pl.zq .c .fl{position:static;display:block;font-size:11px;font-weight:700;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#7c2d12}
-.pl .hdl{position:absolute;left:-2px;width:16px;height:12px;z-index:3;touch-action:none;cursor:ns-resize}
-.pl .hdl::before{content:'';position:absolute;left:3px;right:3px;top:4px;height:4px;border-radius:2px;background:var(--c);box-shadow:0 0 0 1.5px #fffaf0}
-.pl .hdl.s{top:-1px}.pl .hdl.e{bottom:-1px}
+.pl .hdl{position:absolute;width:22px;height:16px;z-index:3;touch-action:none;cursor:ns-resize}
+.pl .hdl::before{content:'';position:absolute;left:5px;right:5px;top:50%;margin-top:-2.5px;height:5px;border-radius:3px;background:var(--c);box-shadow:0 0 0 1.5px #fffaf0,0 1px 3px rgba(59,42,20,.35)}
+.pl .hdl.s{top:-2px}.pl .hdl.e{bottom:-2px}
+.pl .c{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.pl.dg .pbody{cursor:grabbing}.pl.dg .c .tp.dg{width:9px!important;background:var(--c);box-shadow:0 0 0 1px #fffaf0}
+.pl .dtip{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);z-index:80;background:#3b2a14;color:#fffaf0;padding:7px 14px;border-radius:999px;font-size:13px;font-weight:750;white-space:nowrap;pointer-events:none;box-shadow:0 4px 14px rgba(59,42,20,.35)}
 .pl .ft{font-size:10.5px;font-weight:800;text-align:center;padding:6px 0;background:#f4e6c6;color:#6b5230}
 .pl .ft.rn{background:#f4e6c6}
 .pl .ft small{display:none;font-size:9px;font-weight:600;color:#9a8060}
@@ -230,10 +233,10 @@ function render() {
       const all = done ? done.size : 0, hit = all >= T;
       const sp = spanAt(d); let bands = '', bl = '', hd = '';
       sp.forEach((s, k) => { const c = (A.G[s.g] || {}).c || '#c9a25a', st = s.from === d || (day === 1) || d === A.Y0, en = s.to === d;
-        bands += `<i class="tp${s.from === d ? ' s' : ''}${en ? ' e' : ''}" style="--c:${c};left:${k * (zoom ? 8 : 6)}px"></i>`;
+        bands += `<i class="tp${s.from === d ? ' s' : ''}${en ? ' e' : ''}${drag && drag.s === s ? ' dg' : ''}" style="--c:${c};left:${k * (zoom ? 8 : 6)}px"></i>`;
         if (st) bl += `<em class="bl" style="--c:${c}">${esc(s.label || (A.G[s.g] || {}).n || '')}${s.from === d ? '' : ' ↓'}</em>`;
-        if (s.from === d) hd += `<u class="hdl s" style="--c:${c};left:${k * (zoom ? 5 : 3.5) - 6}px" data-sp="${s.id}" data-e="from" aria-label="${esc(s.label)} 시작일 옮기기"></u>`;
-        if (en) hd += `<u class="hdl e" style="--c:${c};left:${k * (zoom ? 5 : 3.5) - 6}px" data-sp="${s.id}" data-e="to" aria-label="${esc(s.label)} 종료일 옮기기"></u>`; });
+        if (s.from === d) hd += `<u class="hdl s" style="--c:${c};left:${k * (zoom ? 8 : 6) + (zoom ? 3.5 : 2.5) - 11}px" data-sp="${s.id}" data-e="from" aria-label="${esc(s.label)} 시작일 옮기기"></u>`;
+        if (en) hd += `<u class="hdl e" style="--c:${c};left:${k * (zoom ? 8 : 6) + (zoom ? 3.5 : 2.5) - 11}px" data-sp="${s.id}" data-e="to" aria-label="${esc(s.label)} 종료일 옮기기"></u>`; });
       const ms = (mk.get(d) || []).filter(x => !hide.has(x.g)), mc = ms.length ? ((A.G[ms[0].g] || {}).c || '#d97706') : '';
       let ring = ''; { const dn = vis.filter(g => done && done.has(g.id)), TT = hide.size ? Math.max(1, Math.min(T, vis.length)) : T;
         if (dn.length) { const arc = 360 * Math.min(1, dn.length / TT), seg = arc / dn.length; let a0 = 0; const parts = dn.map(g => { const r = g.c + ' ' + a0.toFixed(1) + 'deg ' + (a0 + seg - (dn.length > 1 ? 4 : 0)).toFixed(1) + 'deg, transparent ' + (a0 + seg - (dn.length > 1 ? 4 : 0)).toFixed(1) + 'deg ' + (a0 + seg).toFixed(1) + 'deg'; a0 += seg; return r; });
@@ -253,7 +256,7 @@ function render() {
     for (let d = a < s0 ? s0 : a; d <= b && d <= t; d = addD(d, 1)) { el++; const x = by.get(d); if (!x) continue; if (hide.size) { if (vis.some(g => x.has(g.id))) ok++; } else if (x.size >= T) ok++; }
     const pc = el ? Math.round(ok / el * 100) : 0; h += `<div class="ft${qe}${el >= 7 && pc >= 70 ? ' gd' : ''}">${el ? pc + '%' : '—'}<span class="fb"><i style="width:${pc}%"></i></span><small>${ok}/${el}일</small></div>`;
   });
-  h += `</div><p class="nt">${hide.size ? '선택한 목표를 한 날 / 지난 날' : `하루 ${T}개 영역 이상 채운 날 / 지난 날`} · 칸을 누르면 그날 기록하기 · 색 띠 끝의 손잡이를 끌어 기간을 바꿔요 · 고리는 그날 채운 목표, 가운데 금빛은 1% 달성 · 점선 고리는 계획한 루틴 요일 · 반투명 테이프는 집중 기간 · 🚩 마일스톤 · ★ 달성한 마일스톤</p></div>`;
+  h += `</div><p class="nt">${hide.size ? '선택한 목표를 한 날 / 지난 날' : `하루 ${T}개 영역 이상 채운 날 / 지난 날`} · 칸을 누르면 그날 기록하기 · 띠 끝 손잡이를 끌면 기간이 늘거나 줄고, 띠 안의 날을 꾹 눌러 끌면 통째로 옮겨요 · 빈 날을 꾹 눌러 끌면 새 기간을 칠해요 · 고리는 그날 채운 목표, 가운데 금빛은 1% 달성 · 점선 고리는 계획한 루틴 요일 · 반투명 테이프는 집중 기간 · 🚩 마일스톤 · ★ 달성한 마일스톤</p></div>`;
   ov.querySelector('.pbody').innerHTML = h; ov.classList.toggle('ink', inkOnce); if (inkOnce) { inkOnce = false; setTimeout(() => ov && ov.classList.remove('ink'), 2400); }
   if (popD === '__dow') drawDow(); else if (popD && popD !== '__exp') drawPop();
 }
@@ -281,7 +284,7 @@ function drawPop() {
   if (form) {
     const gs = A.GOALS.map(g => `<button style="--c:${g.c}" class="${form.g === g.id ? 'on' : ''}" data-fg="${g.id}" aria-pressed="${form.g === g.id}">${esc(g.e)} ${esc(g.n)}</button>`).join('');
     h += `<div class="pf"><b>${form.k === 'ev' ? '🚩 마일스톤 추가' : form.k === 'rn' ? '기간 이름 바꾸기' : '▮ 기간(띠) 추가'}</b>${form.k === 'rn' ? '' : `<div class="chips">${gs}</div>`}<input id="plIn" maxlength="30" placeholder="${form.k === 'ev' ? '예: 정기시험, 대회 접수 마감' : '예: 대회 준비, 이력서 집중'}" value="${esc(form.label || '')}" aria-label="이름">
-     ${form.k === 'sp' ? `<div class="sub" style="margin:6px 0 0">${mm}/${dd}부터 30일 · 나중에 띠 끝 손잡이를 끌어 바꿀 수 있어요</div>` : ''}<div class="row"><button class="pb" data-fok style="--c:#c9a25a">저장</button><button class="pb g" data-fno>취소</button></div></div>`;
+     ${form.k === 'sp' ? `<div class="sub" style="margin:6px 0 0">${form.to ? mm + '/' + dd + ' ~ ' + md(form.to) + ' (' + (A.diffD(popD, form.to) + 1) + '일)' : mm + '/' + dd + '부터 30일'} · 나중에 띠 끝 손잡이를 끌어 바꿀 수 있어요</div>` : ''}<div class="row"><button class="pb" data-fok style="--c:#c9a25a">저장</button><button class="pb g" data-fno>취소</button></div></div>`;
   } else h += `<div class="row" style="display:flex;gap:6px;margin-top:12px;flex-wrap:wrap"><button class="pb g" data-fev>🚩 마일스톤 추가</button><button class="pb g" data-fsp>▮ 여기서 기간 시작</button><button class="pb g" data-pclose>닫기</button></div>`;
   el.innerHTML = h; el.setAttribute('aria-label', `${mm}월 ${dd}일`);
   if (form) setTimeout(() => { const i = el.querySelector('#plIn'); i && i.focus({ preventScroll: true }); }, 60);
@@ -377,25 +380,56 @@ function onClick(e) {
   if (ds.fok != null) { const v = ((ov.querySelector('#plIn') || {}).value || '').trim(), g = A.G[form.g];
     if (form.k === 'rn') { const s = p.spans.find(x => x.id === form.id); if (s) s.label = v || s.label; }
     else if (form.k === 'ev') p.ev.push({ id: uid(), d: popD, g: form.g, label: v || g.n + ' 마일스톤' });
-    else p.spans.push({ id: uid(), g: form.g, from: popD, to: clampY(addD(popD, 29)), label: v || g.n + ' 집중 기간' });
+    else p.spans.push({ id: uid(), g: form.g, from: popD, to: form.to || clampY(addD(popD, 29)), label: v || g.n + ' 집중 기간' });
     form = null; A.save(); render(); return; }
 }
-function cellAt(x, y) { const el = root.elementFromPoint(x, y); const c = el && el.closest && el.closest('.pl [data-d]'); return c ? c.dataset.d : null; }
+function cellAt(x, y) { /* a toast or tip floating over the grid must not hide the day under the finger */ const els = root.elementsFromPoint ? root.elementsFromPoint(x, y) : [root.elementFromPoint(x, y)]; for (const el of els) { if (el && el.closest && el.closest('.pop')) return null; const c = el && el.closest && el.closest('.pl .c[data-d]'); if (c) return c.dataset.d; } return null; }
+const md = d => (+d.slice(5, 7)) + '/' + (+d.slice(8));
+let lp = null;
+function tip(txt) { let el = ov && ov.querySelector('.dtip'); if (!txt) { el && el.remove(); return; } if (!el) { el = document.createElement('div'); el.className = 'dtip'; el.setAttribute('aria-live', 'polite'); ov.appendChild(el); } el.textContent = txt; }
+function tipSpan(s) { tip((s.label || '새 기간') + '  ' + md(s.from) + ' ~ ' + md(s.to) + '  (' + (A.diffD(s.from, s.to) + 1) + '일)'); }
+function lpCancel() { if (lp) { clearTimeout(lp.t); lp = null; } }
 function onDown(e) {
-  const hd = e.target.closest('.hdl'); if (!hd) return; e.preventDefault(); e.stopPropagation();
-  const s = plan().spans.find(x => x.id === hd.dataset.sp); if (!s) return;
-  drag = { s, e: hd.dataset.e, moved: 0, id: e.pointerId, v0: s[hd.dataset.e] }; try { ov.setPointerCapture(e.pointerId); } catch (_) { }
+  const hd = e.target.closest('.hdl');
+  if (hd) { e.preventDefault(); e.stopPropagation(); lpCancel();
+    const s = plan().spans.find(x => x.id === hd.dataset.sp); if (!s) return;
+    drag = { k: 'rs', s, e: hd.dataset.e, moved: 0, id: e.pointerId, f0: s.from, t0: s.to }; try { ov.setPointerCapture(e.pointerId); } catch (_) { }
+    ov.classList.add('dg'); tipSpan(s); return; }
+  /* long-press a day: inside a period = move it whole, on a free day = paint a new one */
+  const c = e.target.closest('.c[data-d]'); if (!c || e.button > 0 || drag) return;
+  lpCancel(); lp = { x: e.clientX, y: e.clientY, id: e.pointerId, d: c.dataset.d, t: setTimeout(startLP, 420) };
+}
+function startLP() {
+  if (!lp || !ov) return; const { d, id } = lp; lp = null; const p = plan(), hide = new Set(p.hide);
+  const sp = p.spans.filter(s => s && !hide.has(s.g) && s.from <= d && d <= s.to), s = sp[sp.length - 1];
+  if (s) drag = { k: 'mv', s, a: d, f0: s.from, t0: s.to, moved: 1, id };
+  else { const g = A.GOALS.find(q => !hide.has(q.id)) || A.GOALS[0], n = { id: '_nw', g: g.id, from: d, to: d, label: '' };
+    p.spans.push(n); drag = { k: 'nw', s: n, a: d, moved: 1, id }; }
+  try { ov.setPointerCapture(id); } catch (_) { }
+  A.haptic && A.haptic(12); ov.classList.add('dg'); render(); drag.k === 'nw' ? tip('끌어서 새 기간 칠하기  ' + md(d)) : tipSpan(drag.s);
 }
 function onMove(e) {
+  if (lp && e.pointerId === lp.id) { if (Math.abs(e.clientX - lp.x) + Math.abs(e.clientY - lp.y) > 10) lpCancel(); return; }
   if (!drag || e.pointerId !== drag.id) return; e.preventDefault();
-  if (e.clientY < 80) ov.scrollTop -= 14; else if (e.clientY > innerHeight - 80) ov.scrollTop += 14; /* dragging a band end past the screen edge scrolls */
+  if (e.clientY < 80) ov.scrollTop -= 14; else if (e.clientY > innerHeight - 80) ov.scrollTop += 14; /* dragging past the screen edge scrolls */
   const d = cellAt(e.clientX, e.clientY); if (!d) return;
-  const s = drag.s; let v = d; if (drag.e === 'from' && v > s.to) v = s.to; if (drag.e === 'to' && v < s.from) v = s.from;
-  if (s[drag.e] !== v) { s[drag.e] = v; drag.moved = 1; A.haptic && A.haptic(4); render(); }
+  const s = drag.s, of = s.from, ot = s.to;
+  if (drag.k === 'rs') { let v = d; if (drag.e === 'from' && v > s.to) v = s.to; if (drag.e === 'to' && v < s.from) v = s.from; s[drag.e] = v; }
+  else if (drag.k === 'mv') { const len = A.diffD(drag.f0, drag.t0); let nf = addD(drag.f0, A.diffD(drag.a, d)); if (nf < A.Y0) nf = A.Y0; if (addD(nf, len) > A.Y1) nf = addD(A.Y1, -len); s.from = nf; s.to = addD(nf, len); }
+  else { s.from = d < drag.a ? d : drag.a; s.to = d < drag.a ? drag.a : d; }
+  if (s.from !== of || s.to !== ot) { drag.moved = 2; A.haptic && A.haptic(4); render(); drag.k === 'nw' ? tip('새 기간  ' + md(s.from) + ' ~ ' + md(s.to) + '  (' + (A.diffD(s.from, s.to) + 1) + '일)') : tipSpan(s); }
 }
 function onUp(e) {
-  if (!drag || e.pointerId !== drag.id) return; const dr = drag; setTimeout(() => { drag = null; }, 0);
-  if (dr.moved) { A.save(); A.toast(`"${dr.s.label}" ${dr.s.from.slice(5).replace('-', '/')} ~ ${dr.s.to.slice(5).replace('-', '/')}`); }
+  if (lp && e.pointerId === lp.id) lpCancel();
+  if (!drag || e.pointerId !== drag.id) return; const dr = drag, s = dr.s; setTimeout(() => { drag = null; }, 0);
+  ov.classList.remove('dg'); tip(null);
+  if (dr.k === 'nw') { const p = plan(); p.spans = p.spans.filter(x => x.id !== '_nw'); drag = { moved: 1 }; render();
+    if (e.type === 'pointercancel') return;
+    openPop(s.from); if (s.to !== s.from) { form = { k: 'sp', g: s.g, label: '', to: s.to }; drawPop(); } return; }
+  drag = { moved: dr.moved }; render();
+  if (s.from === dr.f0 && s.to === dr.t0) { if (dr.k === 'mv' && e.type !== 'pointercancel') A.toast('꾹 누른 채 끌면 기간을 통째로 옮겨요'); return; }
+  A.save();
+  A.toast(`"${s.label}" ${md(s.from)} ~ ${md(s.to)}`, () => { s.from = dr.f0; s.to = dr.t0; A.save(); render(); });
 }
 
 export function openPlanner() {
@@ -409,6 +443,7 @@ export function openPlanner() {
   // start scrolled so today's row is in view on small screens
   requestAnimationFrame(() => { ov.classList.add('on'); const c = ov.querySelector('.c.tdy'); if (c) { const r = c.getBoundingClientRect(); if (r.bottom > innerHeight - 40) ov.scrollTop += r.top - innerHeight * .45; } });
   ov.addEventListener('click', onClick); ov.addEventListener('pointerdown', onDown); ov.addEventListener('pointermove', onMove); ov.addEventListener('pointerup', onUp); ov.addEventListener('pointercancel', onUp);
+  ov.addEventListener('touchmove', e => { if (drag && drag.s) e.preventDefault(); }, { passive: false }); ov.addEventListener('contextmenu', e => { if (lp || drag) e.preventDefault(); });
   onKey = e => { if (e.key !== 'Escape' || document.querySelector('#sheet.on') || (e.target.closest && e.target.closest('.th'))) return; e.stopImmediatePropagation(); e.preventDefault(); if (popD) closePop(); else closePlanner(); };
   document.addEventListener('keydown', onKey, true);
   addEventListener('onepct:saved', refresh); addEventListener('onepct:data', refresh);
@@ -418,7 +453,7 @@ export function openPlanner() {
 let rT = 0; function refresh() { if (!ov || drag) return; clearTimeout(rT); rT = setTimeout(render, 60); }
 function onPop() { if (ov) { hist = false; closePlanner(); } }
 export function closePlanner() {
-  if (!ov) return; const o = ov, hs = host; ov = null; host = null; popD = null; form = null; drag = null;
+  if (!ov) return; const o = ov, hs = host; ov = null; host = null; popD = null; form = null; drag = null; lpCancel(); { const p = plan(); p.spans = p.spans.filter(x => x.id !== '_nw'); }
   document.removeEventListener('keydown', onKey, true); removeEventListener('onepct:saved', refresh); removeEventListener('onepct:data', refresh); removeEventListener('popstate', onPop);
   if (hist) { hist = false; try { history.back(); } catch (_) { } }
   document.body.classList.remove('plan'); o.classList.remove('on'); setTimeout(() => hs.remove(), 320);
