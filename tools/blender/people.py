@@ -32,23 +32,23 @@ if W:
     T.rbox((0, .37, 0), (.2, .19, .112), .075); T.rbox((0, .15, 0), (.186, .135, .104), .06)
     T.ell((0, .41, .025), (.165, .12, .095))                       # chest
     for sx in (-1, 1): T.ell((sx * .175, .49, 0), (.08, .06, .1))  # shoulders
-    T.ring((0, .565, 0), .072, .022, n=14)                         # collar band
 else:  # roomier hoodie
     T.rbox((0, .35, 0), (.2, .19, .12), .085); T.rbox((0, .14, 0), (.195, .12, .12), .075)
     for sx in (-1, 1): T.ell((sx * .17, .47, 0), (.085, .065, .11))
 B(T, 'spine', TOP, cTop, res=.005, faces=2600, uv=.5)
 if W:
     C = Part()
-    for sx in (-1, 1): C.ell((sx * .04, .57, .072), (.042, .022, .03), rz=sx * .55, rx=-.5)   # collar points
+    C.ring((0, .572, -.004), .07, .012, n=18, arc=(math.pi * .2, math.pi * 1.8))           # slim collar band round the neck, open at the front
+    for sx in (-1, 1): C.ell((sx * .042, .548, .083), (.046, .026, .009), rz=sx * .95, rx=-.6)   # collar points: spread wings pointing down at the knot
     B(C, 'spine', TOP, cTop, faces=400, uv=.5)
     B(Part().rbox((-.11, .4, .108), (.045, .052, .006), .004), 'spine', TOP, cTop, faces=150, uv=.5)  # chest pocket
     # tie, in the tie mesh's own space (centre at spine (0,.3,.125)): narrow at the knot, wider blade, pointed tip
     Ti = Part()
     for i in range(9):
-        y = .15 - i * .034; w = .016 + (.15 - y) / .3 * .016; Ti.ell((0, y, 0), (w, .03, .007))
-    Ti.ell((0, -.143, 0), (.024, .024, .007), rz=math.pi / 4)
+        y = .15 - i * .034; w = .021 + (.15 - y) / .3 * .02; Ti.ell((0, y, 0), (w, .03, .007))
+    Ti.ell((0, -.143, 0), (.03, .03, .007), rz=math.pi / 4)
     B(Ti, 'tie', 'tie', '#c0392b', res=.0025, faces=400)
-    B(Part().ell((0, 0, 0), (.032, .027, .013)).ell((0, -.012, 0), (.022, .02, .011)), 'knot', 'knot', '#a93226', res=.002, faces=250)
+    B(Part().ell((0, .008, 0), (.024, .014, .011)).ell((0, -.006, 0), (.016, .014, .01)), 'knot', 'knot', '#a93226', res=.0018, faces=300)   # a four-in-hand: wide on top, narrowing into the blade
 else:
     H = Part()   # hood bunched on the back + its rim round the neck (open at the front for the strings)
     H.ell((0, .53, -.1), (.13, .065, .07)); H.ell((0, .47, -.125), (.11, .075, .045))
