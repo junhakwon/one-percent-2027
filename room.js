@@ -2986,7 +2986,7 @@ const iChair = new THREE.Group(); scene.add(iChair); iChair.position.set(INT_SEA
   mesh(new THREE.CylinderGeometry(.03, .03, .4, 8), metal, iChair, 0, .24, 0);
   for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; mesh(new THREE.BoxGeometry(.04, .03, .3), metal, iChair, Math.sin(a) * .15, .04, Math.cos(a) * .15).rotation.y = a; }
   swapModel('models/ichair_top.glb', seat, seat.children.slice()); swapModel('models/wchair_base.glb', iChair, iChair.children.filter(o => o !== seat)); }
-// the intern's body (same build as the worker, younger: hoodie, messy hair, headphones)
+// the intern's body (same build as the worker, younger: hoodie, messy hair pulled back into a ponytail)
 const I = { root: new THREE.Group() }; scene.add(I.root);
 { const hood = M(0xfbbf24, { roughness: .8 }), jeans = M(0x3b5b8a, { roughness: .8 }), hair2 = M(0x6b3f1d), sneak = M(0xf8fafc, { roughness: .5 }); I.mats = { hood, jeans };
   I.pelvis = new THREE.Group(); I.root.add(I.pelvis); mesh(new THREE.BoxGeometry(.34, .16, .21), jeans, I.pelvis);
@@ -3009,6 +3009,16 @@ const I = { root: new THREE.Group() }; scene.add(I.root);
   const leg2 = s => { const hip = new THREE.Group(); I.pelvis.add(hip); hip.position.set(s * .1, -.04, 0); mesh(cyl(.072, .066, .32), jeans, hip, 0, -.22, 0);
     const kn = new THREE.Group(); hip.add(kn); kn.position.y = -.44; mesh(cyl(.062, .055, .3), jeans, kn, 0, -.2, 0); mesh(new THREE.BoxGeometry(.11, .08, .23), sneak, kn, 0, -.43, .04); return { hip, kn }; };
   I.L = arm2(1); I.R = arm2(-1); I.LL = leg2(1); I.LR = leg2(-1);
+  I.phones.forEach(m => m.visible = false); /* no headphones: they read as black discs on her ears */
+  { /* ponytail: gathered at the back of the head above the nape, a pink scrunchie, then a tapering tail that curves out and falls */
+    const P = I.pony = new THREE.Group(); I.head.add(P); P.position.set(0, .275, -.185);
+    mesh(new THREE.SphereGeometry(.05, 16, 12), hair2, P, 0, .004, .012, false).scale.set(1, .85, .7);
+    mesh(new THREE.TorusGeometry(.028, .012, 10, 20), M(0xf472b6, { roughness: .6 }), P, 0, -.004, -.02, false);
+    const C = u => [0, -.012 - u * .2, -.045 - Math.sin(u * Math.PI * .85) * .04], Rr = u => .032 * (1 - u * .6) * (1 + .22 * Math.sin(u * Math.PI));
+    const tg = new THREE.CylinderGeometry(1, 1, 1, 16, 20, false), q = tg.attributes.position; /* one smooth tapered tail bent along the curve */
+    for (let i = 0; i < q.count; i++) { const u = .5 - q.getY(i), c = C(u), r = Rr(u); q.setXYZ(i, c[0] + q.getX(i) * r, c[1], c[2] + q.getZ(i) * r * .9); } tg.computeVertexNormals();
+    const tail = new THREE.Mesh(tg, hair2); tail.castShadow = true; P.add(tail);
+    { const c = C(1); mesh(new THREE.SphereGeometry(Rr(1), 14, 10), hair2, P, c[0], c[1], c[2], false).scale.set(1, 1.3, .9); } }
   dressRig('models/intern.glb', { pelvis: [I.pelvis], spine: [I.spine], head: [I.head], sh: [I.L.sh, I.R.sh], el: [I.L.el, I.R.el], hip: [I.LL.hip, I.LR.hip], kn: [I.LL.kn, I.LR.kn] }, { shirt: hood, pants: jeans, skin, hair: hair2, sneak },
     [I.pelvis.children[0], I.spine.children[0], I.spine.children.find(c => c.geometry && c.geometry.type === 'TorusGeometry'), I.head.children[2], ...I.head.children.filter(c => c.material === skin), ...[I.L, I.R].map(a => [a.sh.children[0], a.el.children[0]]).flat(), ...[I.LL, I.LR].map(l => [l.hip.children[0], l.kn.children[0], l.kn.children[1]]).flat()], {}, ms => { const h = ms.find(o => o.name.startsWith('head__skin')); if (h) I.mouth.position.z = surfZ(h, 0, .135, .146) + .006; }, I.root);
 }
@@ -3127,6 +3137,7 @@ async function throwPlane() { if (!intern.here || intern.act !== 'plane' || inte
   plane.visible = true; await step(1.6, u => { plane.position.lerpVectors(p0, p1, u); plane.position.y = lerp(p0.y, p1.y, u) + Math.sin(u * Math.PI) * .9; plane.lookAt(lerp(p0.x, p1.x, u + .02), plane.position.y - .01, lerp(p0.z, p1.z, u + .02)); });
   if (intern.here && !intern.gone && !inter.on) sayI('…추락했다 😅', 1.2); await wait(6); plane.visible = false; }
 function internPose(dt, t) {
+  if (I.pony) { const w = intern.walking ? Math.sin(intern.ph) : 0; I.pony.rotation.z += ((intern.walking ? w * .14 : Math.sin(t * 1.1) * .02) - I.pony.rotation.z) * Math.min(1, dt * 8); I.pony.rotation.x += ((intern.run ? -.35 : intern.walking ? -.12 : 0) - I.pony.rotation.x) * Math.min(1, dt * 4); }
   const P = { py: .55, sp: .04, sz: 0, hx: 0, hy: 0, hz: 0, ly: 0, ry: 0, lx: -.6, lz: .05, lex: -.9, rx: -.6, rz: -.05, rex: -.9, hl: -1.5, hr: -1.5, kl: 1.5, kr: 1.5 };
   const a = intern.pose || (intern.where === 'desk' ? intern.act : null);
   if (intern.state === 'stand') { Object.assign(P, { py: .92, sp: 0, lx: .05, rx: .05, lz: .06, rz: -.06, lex: -.12, rex: -.12, hl: 0, hr: 0, kl: 0, kr: 0 });
@@ -4045,7 +4056,7 @@ function applyPJ(on) {
   if (on) { shirt.map = PJW; pants.map = PJW; shirt.color.set(0xffffff); pants.color.set(0xffffff); W.tie.visible = W.knot.visible = false; H.map = J.map = PJI; H.color.set(0xffffff); J.color.set(0xffffff); }
   else { shirt.map = S.sm; pants.map = S.pm; shirt.color.setHex(S.sc); pants.color.setHex(S.pc); W.tie.visible = W.knot.visible = S.tie; H.map = J.map = null; H.color.setHex(S.hc); J.color.setHex(S.jc); }
   themeKids.forEach(c => c.visible = !on); capW.visible = capI.visible = on;
-  I.tufts.forEach(m => m.visible = !on); I.phones.forEach(m => m.visible = !on); // hair tucked in, headphones off for bed
+  I.tufts.forEach(m => m.visible = !on); if (I.pony) I.pony.visible = !on; // hair tucked under the nightcap for bed
   [shirt, pants, H, J].forEach(m => m.needsUpdate = true);
 }
 function poof(obj) { obj.getWorldPosition(tmp); const c = tmp.clone();
