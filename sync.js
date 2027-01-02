@@ -12,9 +12,10 @@ const FIREBASE_CONFIG = {
 
 const V = '10.12.2', CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const A = window.APP, KEY = 'onepct27.v1', DEV = (() => { let d = localStorage.getItem('onepct.dev'); if (!d) { d = Math.random().toString(36).slice(2, 10); localStorage.setItem('onepct.dev', d); } return d; })();
-const C = { ready: false, user: null, status: 'off', last: 0 };
+const C = { ready: false, user: null, status: 'off', last: +localStorage.getItem('onepct.cloudLast') || 0 }; // last good sync survives a relaunch
 window.CLOUD = C;
-const label = () => C.user ? C.status === 'error' ? '⚠️ 동기화 오류 · 눌러서 다시 시도' : `☁️ 동기화 켜짐 · ${C.status === 'saving' ? '저장 중…' : C.last ? new Date(C.last).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) + ' 저장됨' : '연결됨'}` : '☁️ 클라우드 동기화 (구글 로그인)';
+const ago = t => { const d = new Date(t), n = new Date(), days = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5); return (days === 0 ? '' : days === 1 ? '어제 ' : (d.getMonth() + 1) + '/' + d.getDate() + ' ') + d.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }); };
+const label = () => C.user ? C.status === 'error' ? '⚠️ 동기화 오류 · 눌러서 다시 시도' : C.status !== 'saving' && C.last && Date.now() - C.last > 3 * 864e5 ? `⚠️ ${ago(C.last)} 이후 동기화 안 됨 · 인터넷 연결을 확인해 주세요` : `☁️ 동기화 켜짐 · ${C.status === 'saving' ? '저장 중…' : C.last ? ago(C.last) + ' 저장됨' : '연결됨'}` : '☁️ 클라우드 동기화 (구글 로그인)';
 C.label = label;
 const emit = () => dispatchEvent(new Event('onepct:cloud'));
 
@@ -53,7 +54,7 @@ async function init() {
   }
   async function pushObj(S) {
     C.status = 'saving'; emit(); S.upd = S.upd || Date.now();
-    try { await FS.setDoc(ref(), { data: JSON.stringify(pack(S)), upd: S.upd, dev: DEV, n: (S.logs || []).length }); C.last = Date.now(); C.status = 'ok'; }
+    try { await FS.setDoc(ref(), { data: JSON.stringify(pack(S)), upd: S.upd, dev: DEV, n: (S.logs || []).length }); C.last = Date.now(); try { localStorage.setItem('onepct.cloudLast', String(C.last)); } catch (e) { } C.status = 'ok'; }
     catch (e) { console.error('[cloud] push', e); C.status = 'error'; }
     emit();
   }

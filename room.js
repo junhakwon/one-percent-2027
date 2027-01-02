@@ -792,6 +792,7 @@ function applyPose(dt, t) {
   W.L.sh.rotation.set(cur.lx, cur.ly, cur.lz); W.L.el.rotation.x = cur.lex; W.R.sh.rotation.set(cur.rx, cur.ry || 0, cur.rz); W.R.el.rotation.x = cur.rex;
   W.LL.hip.rotation.x = cur.hl; W.LR.hip.rotation.x = cur.hr; W.LL.kn.rotation.x = cur.kl; W.LR.kn.rotation.x = cur.kr;
   let dy = W.yawT - W.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); W.yaw += dy * (REDUCE ? 1 : 1 - Math.exp(-dt * 9));
+  if (W.tie) { const sw = W.walking ? Math.sin(W.ph * 2) * (W.run ? .09 : .045) : 0; W.tie.rotation.z += (sw - W.tie.rotation.z) * Math.min(1, dt * 10); } /* the tie swings a little as he walks */
   W.root.position.set(W.x, 0, W.z); W.root.rotation.y = W.yaw; W.root.visible = !W.out;
   { const B = BITE.W, spoon = W.sitAct === 'eat' && meal.stage === 'table' && bento.visible && W.state === 'sit' && !heldR, on = spoon || !!(heldR && heldR.userData.bite && (W.arms === 'eat' || W.sitAct === 'eat') && heldR.visible);
     if (on && !B.on) B.t0 = t; B.on = on; if (on) B.item = spoon ? wSpoon : heldR;
@@ -3042,7 +3043,7 @@ const paperSheet = mesh(new THREE.PlaneGeometry(.21, .297), new THREE.MeshStanda
 /* ---------- 💻 the intern's laptop is live: a real cat clip, a brick-breaker she actually plays, a shop she browses, fake-work Excel,
    and a browser tab bar she flips to Excel the second the worker comes near (then sneaks back to shopping). Redrawn ~15 fps while she's at it. ---------- */
 const LAP = { kind: 'doc', show: 'doc', back: null, t0: 0, acc: 0, peekT: 3, peekOn: 0, g: null, cart: 0, typed: 0, safeT: 0, caught: 0 };
-function drawLaptop(kind) { if ((kind === 'shop' || kind === 'sneak') && LAP.kind !== kind) LAP.cart = 0; LAP.kind = kind; LAP.show = kind === 'sneak' ? 'shop' : kind; LAP.t0 = performance.now() / 1000; LAP.back = null; LAP.peekT = 2 + Math.random() * 3; if (kind === 'game') LAP.g = null; lapDraw(); }
+function drawLaptop(kind) { if ((kind === 'shop' || kind === 'sneak') && LAP.kind !== kind) { LAP.cart = 0; LAP.so = Math.floor(Math.random() * 9) * 20.67; } /* each shopping trip starts at a different product */ LAP.kind = kind; LAP.show = kind === 'sneak' ? 'shop' : kind; LAP.t0 = performance.now() / 1000; LAP.back = null; LAP.peekT = 2 + Math.random() * 3; if (kind === 'game') LAP.g = null; lapDraw(); }
 const lapRR = (x, X, Y, W, H, r) => { x.beginPath(); x.roundRect ? x.roundRect(X, Y, W, H, r) : x.rect(X, Y, W, H); };
 function lapTabs(x, act) { // a little browser chrome: three tabs, the active one bright
   x.fillStyle = '#dee1e6'; x.fillRect(0, 0, 256, 15); const T = [['📊 3분기_매출.xlsx', 'excel'], ['🛒 최저가몰', 'shop'], ['▶ TubeYou', 'video']];
@@ -3094,7 +3095,7 @@ function lapDraw() {
   else if (k === 'shop') { // 최저가몰: products scroll by, the cursor picks one, 담기 → the cart badge counts up
     x.fillStyle = '#fff'; x.fillRect(0, top, 256, 168);
     const P = [['니트', '#fca5a5', '19,900'], ['운동화', '#93c5fd', '39,000'], ['머그', '#fde68a', '8,900'], ['후드티', '#c4b5fd', '24,500'], ['가방', '#86efac', '32,000'], ['목도리', '#f9a8d4', '12,900'], ['키보드', '#cbd5e1', '45,000'], ['쿠션', '#fdba74', '15,800'], ['양말 5켤레', '#a5f3fc', '6,900']];
-    const sc = (t * 9) % 186, y0 = top + 22 - sc; /* 3 rows = one full lap of the 9 products, so the loop is seamless */
+    const sc = (t * 9 + (LAP.so || 0)) % 186, y0 = top + 22 - sc; /* 3 rows = one full lap of the 9 products, so the loop is seamless */
     for (let i = 0; i < 24; i++) { const p = P[i % P.length], X = 6 + (i % 3) * 83, Y = y0 + Math.floor(i / 3) * 62; if (Y > 168 || Y < top - 60) continue;
       x.fillStyle = '#f3f4f6'; lapRR(x, X, Y, 78, 58, 5); x.fill(); x.fillStyle = p[1]; lapRR(x, X + 18, Y + 5, 42, 28, 6); x.fill();
       x.fillStyle = '#111'; x.font = '700 8px ' + FONT; x.fillText(p[0], X + 4, Y + 43); x.fillStyle = '#ef4444'; x.font = '800 8.5px ' + FONT; x.fillText(p[2] + '원', X + 4, Y + 54); }
@@ -3138,12 +3139,23 @@ function lapTick(dt) {
   if (LAP.kind === 'sneak' && !LAP.back && vis) { LAP.peekT -= dt; // nervous habit: a quick flip to Excel and straight back
     if (LAP.peekT <= 0) { if (LAP.show === 'shop') { LAP.show = 'excel'; LAP.peekT = .7 + Math.random() * 1.1; } else { LAP.show = 'shop'; LAP.peekT = 2.5 + Math.random() * 4; } lapDraw(); } }
   { const shut = !intern.here || intern.gone, lid = BP.lid; if (lid) { const to = shut ? 1.5 : -.25; if (Math.abs(lid.rotation.x - to) > .002) lid.rotation.x += (to - lid.rotation.x) * Math.min(1, dt * 3); } /* nobody at the laptop: lid closed */ }
+  /* away from the desk for a while (errand, soda): the laptop locks, like a real one; back at the desk it wakes */
+  if (anim && !vis) { const nw = performance.now(); LAP.awayAt = LAP.awayAt || nw; if (nw - LAP.awayAt > 12e3) { if (!LAP.locked) { LAP.locked = true; lapLock(); } return; } } else if (vis) { LAP.awayAt = 0; if (LAP.locked) { LAP.locked = false; lapDraw(); } }
   if (!anim) return; LAP.acc += dt; if (LAP.acc < 1 / 15) return; LAP.acc = 0; lapDraw(); }
+function lapLock() { const x = intern.scrCtx; if (!x) return; const g = x.createLinearGradient(0, 0, 256, 168); g.addColorStop(0, '#1e293b'); g.addColorStop(1, '#312e81'); x.fillStyle = g; x.fillRect(0, 0, 256, 168);
+  const d = new Date(); x.fillStyle = '#f8fafc'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.font = `700 34px ${FONT}`; x.fillText(d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'), 128, 78); x.font = `600 12px ${FONT}`; x.fillStyle = '#cbd5e1'; x.fillText('🔒 잠김 · 자리 비움', 128, 104); x.textAlign = 'left'; intern.scrTex.needsUpdate = true; }
 const IACTS = { sneak: ['(쇼핑… 아니 엑셀 중) 📊', 'sneak', 16], focus: ['(집중 모드) ⌨️', 'doc', 20], nap: ['…zzZ 💤', 'off', 14], game: ['한 판만 더… 🎮', 'game', 11], snack: ['(바스락바스락) 🍿', 'shop', 9], video: ['ㅋㅋㅋㅋㅋ 이거 뭐야', 'video', 12], spin: ['우와아아~ 🌀', 'video', 4], plane: ['날아라~ ✈️', 'doc', 5], doodle: ['(과제 대신 낙서 중) ✏️', 'doc', 8] };
-const ILIST = ['nap', 'video', 'game', 'sneak', 'snack', 'nap', 'spin', 'sneak', 'plane', 'video', 'game', 'doodle'];
+IACTS.tomato = ['(가져온 토마토 하나 🍅)', 'doc', 7];
+const ILIST = ['nap', 'video', 'game', 'sneak', 'snack', 'tomato', 'nap', 'spin', 'sneak', 'plane', 'video', 'game', 'doodle', 'tomato'];
+/* she eats one of the tomatoes she brought: out of the bag by her chair, bite by bite, then back to work */
+const iTom = (() => { const g = new THREE.Group(); scene.add(g); const b = new THREE.Mesh(new THREE.SphereGeometry(.03, 16, 12), M(0xdc2626, { roughness: .35 })); b.scale.y = .85; g.add(b); const c = new THREE.Mesh(new THREE.ConeGeometry(.014, .012, 5), M(0x15803d, { roughness: .7 })); c.position.y = .026; g.add(c); g.visible = false; g.userData.bite = { axis: 'y', L: .026 }; return g; })();
+async function tomatoSnack() { if (heldI || !tbag || !tbag.g.visible || iHeld === 'tbag') return; const k = intern.act; iTom.visible = true; heldI = iTom; intern.pose = 'snack';
+  for (let i = 0; i < 12 && intern.act === k && !inter.on && intern.where === 'desk'; i++) { if (i === 4 && Math.random() < .6) sayI(['역시 우리 집 토마토가 최고 🍅', '(와앙) 달다!! 😋', '선배님도 하나 드실래요? 🍅'][Math.floor(Math.random() * 3)], 1.8); await wait(.5); }
+  if (heldI === iTom) heldI = null; iTom.visible = false; if (intern.pose === 'snack') intern.pose = null; }
 let iN = 0;
 function setIAct(a) { intern.act = a; intern.actT = IACTS[a][2] * (.8 + Math.random() * .4); drawLaptop(IACTS[a][1]); if (Math.random() < .7) sayI(IACTS[a][0], 1.8);
   if (a === 'plane') setTimeout(throwPlane, 1800);
+  if (a === 'tomato') { if (!tbag || !tbag.g.visible) { intern.actT = 0; return; } tomatoSnack(); }
   if (a === 'spin' && !away && !busy && W.state === 'sit' && Math.random() < .6) setTimeout(() => intern.act === 'spin' && !away && !busy && W.state === 'sit' && say(['…저기요? 😑', '의자 부서진다… 😤', '나도 저 나이 땐…'][Math.floor(Math.random() * 3)], 1.6), 1400); }
 async function throwPlane() { if (!intern.here || intern.act !== 'plane' || inter.on) return; I.R.hand.getWorldPosition(tmp); const p0 = tmp.clone(), p1 = new THREE.Vector3(1.2 + Math.random(), .02, 2.6 + Math.random());
   plane.visible = true; await step(1.6, u => { plane.position.lerpVectors(p0, p1, u); plane.position.y = lerp(p0.y, p1.y, u) + Math.sin(u * Math.PI) * .9; plane.lookAt(lerp(p0.x, p1.x, u + .02), plane.position.y - .01, lerp(p0.z, p1.z, u + .02)); });
@@ -3190,6 +3202,7 @@ function internPose(dt, t) {
   const k = REDUCE ? 1 : 1 - Math.exp(-dt * 9);
   for (const key in P) iCur[key] = iCur[key] == null ? P[key] : lerp(iCur[key], P[key], k);
   I.pelvis.position.y = iCur.py; I.spine.rotation.x = iCur.sp; I.spine.rotation.z = iCur.sz; I.head.rotation.set(iCur.hx, iCur.hy, iCur.hz || 0);
+  { /* while he is talking, she glances his way (head only, clamped), then back to her screen */ let to = 0; if (sayT > 0 && !W.out && intern.where === 'desk' && !intern.walking && I.root.visible) { const a = Math.atan2(W.x - intern.x, W.z - intern.z) - intern.yaw; to = clamp(Math.atan2(Math.sin(a), Math.cos(a)), -.75, .75); } internPose.look = (internPose.look || 0) + (to - (internPose.look || 0)) * Math.min(1, dt * 3.5); I.head.rotation.y += internPose.look; }
   unclip(I.L, iCur, 'lx', 'lz', 'lex', 'ly', I_BOX); unclip(I.R, iCur, 'rx', 'rz', 'rex', 'ry', I_BOX);
   I.R.sh.scale.y = iArmS; I.R.hand.scale.y = 1 / iArmS; if (holdWatch) { I.R.hand.getWorldPosition(watch3d.position); watch3d.position.lerp(camera.position, .07); watch3d.lookAt(camera.position); }
   I.L.sh.rotation.set(iCur.lx, iCur.ly, iCur.lz); I.L.el.rotation.x = iCur.lex; I.R.sh.rotation.set(iCur.rx, iCur.ry, iCur.rz); I.R.el.rotation.x = iCur.rex;
@@ -3668,6 +3681,7 @@ async function internArrive() {
     if (doorA > -.1) await doorTo(-.16, .9);
     await walkI([DIN]); intern.yawT = yawOut(); await wait(.25);
     sayI(TB.wk ? '좋은 주말 아침이에요~ 🙋‍♀️' : one(['안녕하세요~ 출근했습니다! 🙋‍♀️', '좋은 아침이에요 선배님! ☀️', '굿모닝~ 🍅']), 1.6);
+    try { if (A.S.set.dog !== 0 && !dogStop() && !dog.hold && !(dog.sayT > 0)) { dog.wag = 2.6; setTimeout(() => { if (!dogStop() && !(dog.sayT > 0)) sayD(['멍! 🐾 (꼬리 살랑살랑)', '왈! 왔어요? 🐶'][Math.floor(Math.random() * 2)], 1.4); }, 1700); } } catch (e) { } /* the dog notices her coming in */
     await doorTo(0, .9); sfx.thunk(); openers.clear();
     await walkI([[4.2, 1.1], [3.6, 1.55], INT_SEAT]);
     intern.yawT = Math.PI / 2; await wait(.45);                       // turn to the side of the desk
@@ -3790,7 +3804,7 @@ const dog = (() => {
   mesh(new THREE.CylinderGeometry(.015, .015, .14, 8), bm, bone, 0, 0, 0, false).rotation.z = Math.PI / 2; for (const sx of [-1, 1]) for (const sz of [-1, 1]) mesh(new THREE.SphereGeometry(.022, 8, 6), bm, bone, sx * .07, 0, sz * .016, false);
   swapModel('models/bone.glb', bone, bone.children.slice(), m => m.position.y = -.02);
   const bowl = mesh(new THREE.CylinderGeometry(.11, .085, .06, 18, 1, true), M(0x94a3b8, { metalness: .8, roughness: .25, side: THREE.DoubleSide }), bedG, -.82, .03, -.24, false);
-  mesh(new THREE.CircleGeometry(.094, 24), M(0x7dd3fc, { roughness: .1, transparent: true, opacity: .8 }), bedG, -.82, .045, -.24, false).rotation.x = -Math.PI / 2;
+  const water = mesh(new THREE.CircleGeometry(.094, 24), M(0x7dd3fc, { roughness: .1, transparent: true, opacity: .8 }), bedG, -.82, .045, -.24, false); water.rotation.x = -Math.PI / 2; bedG.userData.water = water;
   swapModel('models/bowl.glb', bedG, [bowl], m => m.position.set(-.82, 0, -.24));
   const S0 = { hipY: .42, pitch: 0, fl: 0, bl: 0, fk: 0, bk: 0, hp: 0, hy: 0, hz: 0, tailUp: -.35, tailY: 0, jaw: 0, roll: 0, rollY: 0, bend: 0, fs: 0, bs: 0, fks: 0, bks: 0, neck: 0, cx: 0, cz: 0 };
   const aimNeck = () => { _nv.subVectors(head.position, nk.position); const l = _nv.length() || 1; nk.quaternion.setFromUnitVectors(_ny, _nv.divideScalar(l)); nk.scale.set(1, l / .17, 1); return l; };
@@ -3882,8 +3896,11 @@ async function dogDrink() {
   const bw = new THREE.Vector3(); dog.bowl.getWorldPosition(bw);
   await dogGo([bw.x - .02, bw.z + .55]); faceTo(bw.x, bw.z); await wait(.3); dog.pose = 'drink'; dog.wag = 1.2;
   for (let i = 0; i < 7; i++) { await wait(.35); if (alarmOn() && i % 2) noise(.05, 1200, 500, .025); }
-  dog.pose = 'stand'; sayD(['(할짝할짝) 💧', '캬~ 시원하다 💦'][Math.floor(Math.random() * 2)], 1.3); await wait(.5);
+  dog.pose = 'stand'; sayD(['(할짝할짝) 💧', '캬~ 시원하다 💦'][Math.floor(Math.random() * 2)], 1.3); waterSet(Math.max(.25, waterLv() - .18)); await wait(.5);
 }
+/* the water goes down a bit with every drink and is topped up each morning */
+function waterLv() { try { const s = JSON.parse(localStorage.getItem('onepct.water') || 'null'); return s && s.d === A.today() ? s.v : 1; } catch (e) { return 1; } }
+function waterSet(v) { try { localStorage.setItem('onepct.water', JSON.stringify({ d: A.today(), v })); } catch (e) { } const w = dog.bedG && dog.bedG.userData.water; if (w) { w.position.y = .014 + .031 * v; w.scale.setScalar(.8 + .2 * v); } }
 async function dogLife() {
   for (;;) {
     try {
@@ -3989,7 +4006,7 @@ async function playBall() {
     D.hold = true; D.wag = 2.2; for (let i = 0; i < 60 && D.acting; i++) await wait(.2); if (D.acting) { await settle(8); return; }
     sayD('공이다!! 🎾', 1.3); await settle(2.5);
     for (let i = 0; i < 4 && ball.state !== 'held'; i++) { const p = ball.mesh.position, a = Math.atan2(D.x - p.x, D.z - p.z); await dogGo([p.x + Math.sin(a) * .34, p.z + Math.cos(a) * .34], true); await settle(3); if (Math.hypot(D.x - ball.mesh.position.x, D.z - ball.mesh.position.z) < 1) { faceTo(ball.mesh.position.x, ball.mesh.position.z); D.pose = 'drink'; await wait(.7); ball.take(); } }
-    if (ball.state !== 'held') { D.pose = 'stand'; return; }
+    if (ball.state !== 'held') { D.pose = 'stand'; /* out of reach (behind furniture / in a corner): it rolls back out toward the middle, so it never stays stuck */ if (ball.state === 'rest') { const p = ball.mesh.position.clone(); ball.take(); ball.mesh.position.set(p.x * .72, .1, p.z * .72); ball.drop(); sayD('낑… 🐾 (공이 안 닿아요)', 1.5); } return; }
     D.pose = 'stand'; await wait(.3); await dogGo([BALL_HOME[0] + .1, BALL_HOME[1] - .45], false); faceTo(BALL_HOME[0], BALL_HOME[1]); D.pose = 'drink'; await wait(.8);
     ball.mesh.position.set(BALL_HOME[0], .1, BALL_HOME[1]); ball.drop(); D.pose = 'sit'; D.wag = 2.2; sayD(['한 번 더! 🎾', '(헥헥) 또 던져 주세요!'][Math.floor(Math.random() * 2)], 1.6); await wait(2); D.pose = 'stand';
   } finally { D.hold = false; ballBusy = false; }
@@ -4312,6 +4329,7 @@ const bookCover = (() => { const c = document.createElement('canvas'); c.width =
   for (const [x, n] of [[-.29, 3], [.29, 2]]) for (let i = 0; i < n; i++) { const c = M(COLS[(i * 5 + (x > 0 ? 3 : 0)) % COLS.length], { roughness: .7 });
     mesh(new THREE.BoxGeometry(.2 - i * .02, .035, .16), [c, c, c, c, pageM, c], bookStand, x, .8 + .0125 + .0175 + i * .036, .02).rotation.y = (i % 2 ? .08 : -.06); }
 }
+try { waterSet(waterLv()); } catch (e) { }
 dressFurniture({ gltf: gltfL, renderer, scene, bedG: dog.bedG, bedOld: dog.bedOld, stand: bookStand, keep: bookStand.userData.book, isLite: () => lite, done: () => { BP.case = null; } });
 const RULES_CSS = document.createElement('style'); RULES_CSS.textContent = `.rules{position:fixed;inset:0;z-index:60;background:rgba(2,6,23,0);transition:background .5s,backdrop-filter .5s}
 .rules.on{background:rgba(2,6,23,.62);backdrop-filter:blur(3px)}
@@ -4443,7 +4461,7 @@ const ETHOS_CSS = document.createElement('style'); ETHOS_CSS.textContent = `.eth
 .ethos .seal i{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 38% 34%,#d2453a,#8e1a14 62%,#5e0d09);box-shadow:0 4px 10px rgba(60,0,0,.45),inset 0 -3px 6px rgba(0,0,0,.35),inset 0 3px 5px rgba(255,160,140,.35);display:grid;place-items:center;font:700 34px/1 Georgia,serif;color:rgba(255,215,200,.55);text-shadow:0 -1px 0 rgba(0,0,0,.4)}
 .ethos .seal i:nth-child(1){clip-path:polygon(0 0,58% 0,44% 38%,60% 62%,40% 100%,0 100%)}.ethos .seal i:nth-child(2){clip-path:polygon(58% 0,100% 0,100% 100%,40% 100%,60% 62%,44% 38%)}
 .ethos .bar{display:flex;gap:8px;justify-content:flex-end;align-items:center;padding:10px 14px;border-top:1px solid rgba(120,90,40,.18);flex-wrap:wrap}
-.ethos .bar button{border:0;border-radius:999px;padding:9px 14px;font:600 13px system-ui,sans-serif;cursor:pointer;background:#3b2414;color:#f7efdc}
+.ethos .bar button{border:0;border-radius:999px;padding:9px 14px;min-height:44px;font:600 13px system-ui,sans-serif;cursor:pointer;background:#3b2414;color:#f7efdc}
 .ethos .bar .lg,.ethos .bar .wr{background:rgba(59,36,20,.1);color:#3b2414}.ethos .bar .lg{margin-right:auto}
 @media (max-width:430px){.ethos .bar{flex-wrap:nowrap;gap:6px;padding:9px 10px}.ethos .bar button{padding:9px 10px;font-size:12px;white-space:nowrap}}
 .ethos .hint{position:fixed;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));text-align:center;font:600 12px system-ui,sans-serif;color:rgba(255,226,180,.65);pointer-events:none;transition:opacity .5s}
